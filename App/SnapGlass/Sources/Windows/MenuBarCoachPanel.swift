@@ -304,11 +304,12 @@ struct MenuBarCoachView: View {
     private var fullBody: some View {
         VStack(alignment: .leading, spacing: DS.Space.s8) {
             HStack(spacing: DS.Space.s8) {
-                Image(systemName: "camera.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                MenuBarOrbitMarkView(size: 13)
                     .frame(width: 22, height: 22)
-                    .background(Color.accentColor.opacity(0.16), in: RoundedRectangle(cornerRadius: DS.Corner.c6))
+                    .background(
+                        DS.Semantic.orbitAccent.opacity(0.16),
+                        in: RoundedRectangle(cornerRadius: DS.Corner.c6)
+                    )
                 Text(LocalizedStringKey(headline))
                     .font(DS.Typography.bodyStrong)
                     .fixedSize(horizontal: false, vertical: true)
@@ -341,9 +342,7 @@ struct MenuBarCoachView: View {
     /// L1: a single line, no triangle.
     private var compactBody: some View {
         HStack(spacing: DS.Space.s6) {
-            Image(systemName: "camera.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
+            MenuBarOrbitMarkView(size: 11)
             Text(LocalizedStringKey(headline))
                 .font(DS.Typography.captionStrong)
                 .lineLimit(1)
@@ -408,7 +407,7 @@ struct MenuBarCoachView: View {
     /// Localization key for the panel's subtitle.
     private var subtitle: String {
         switch content {
-        case .location: "The camera icon in the menu bar opens everything."
+        case .location: "The SnapGlass icon in the menu bar opens everything."
         case .tutorial(let shortcut): "Press %@ anywhere to grab part of the screen."
         }
     }

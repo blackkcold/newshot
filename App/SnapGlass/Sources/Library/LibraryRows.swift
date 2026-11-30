@@ -79,7 +79,7 @@ private struct LibraryListRow: View {
                     viewModel.toggleSelection(item.id)
                 } label: {
                     Image(systemName: checked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(checked ? Color.accentColor : .secondary)
+                        .foregroundStyle(checked ? DS.Semantic.orbitAccent : .secondary)
                         .frame(width: 20, height: 20)
                 }
                 .buttonStyle(.plain)
@@ -146,7 +146,7 @@ private struct LibraryListRow: View {
         .padding(.horizontal, 7)
         .frame(minHeight: 54)
         .background(
-            selected ? Color.accentColor.opacity(0.10) : Color.clear,
+            selected ? DS.Semantic.orbitAccent.opacity(0.10) : Color.clear,
             in: RoundedRectangle(cornerRadius: 7, style: .continuous)
         )
         .contentShape(Rectangle())
@@ -370,7 +370,7 @@ private struct LibraryGridCard: View {
         .overlay {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(
-                    selected ? Color.accentColor : Color.primary.opacity(0.08),
+                    selected ? DS.Semantic.orbitAccent : Color.primary.opacity(0.08),
                     lineWidth: selected ? 2 : 0.5
                 )
         }

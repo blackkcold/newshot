@@ -41,7 +41,7 @@ struct AudioRecordingPreferencesView: View {
 
     private var sourceCard: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "waveform", title: "Audio")
+            PreferencesCardHeader(systemImage: "slider.horizontal.3", title: "Source & Quality")
 
             Picker("Audio-only recording", selection: audioModeBinding) {
                 Text("System Audio").tag("system")
@@ -50,6 +50,8 @@ struct AudioRecordingPreferencesView: View {
             }
             .pickerStyle(.menu)
             .accessibilityHint(Text("Default for Next Recording"))
+
+            PreferencesCardCaption(text: "Default for Next Recording")
 
             Picker("Audio track layout", selection: outputLayoutBinding) {
                 Text("Mixed Track").tag("mixed")
@@ -71,7 +73,6 @@ struct AudioRecordingPreferencesView: View {
             PreferencesCardCaption(
                 text: "Audio track layout applies to audio-only recordings."
             )
-            PreferencesCardCaption(text: "Default for Next Recording")
         }
     }
 
@@ -104,9 +105,6 @@ struct AudioRecordingPreferencesView: View {
             }
 
             PreferencesCardCaption(
-                text: "This folder is used for audio-only recordings. Existing files are not moved."
-            )
-            PreferencesCardCaption(
                 text: "Changing the destination does not move existing recordings or create this folder."
             )
             PreferencesCardCaption(
@@ -134,7 +132,7 @@ struct AudioRecordingPreferencesView: View {
                     }
                 } icon: {
                     Image(systemName: "keyboard")
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.secondary)
                 }
 
                 Spacer(minLength: 0)

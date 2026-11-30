@@ -58,7 +58,7 @@ struct RecordingPreferencesView: View {
 
     private var screenCard: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "record.circle", title: "Screen Recording")
+            PreferencesCardHeader(systemImage: "slider.horizontal.3", title: "Source & Quality")
 
             Picker("Screen recording audio", selection: screenAudioModeBinding) {
                 Text("System Audio").tag("system")
@@ -68,6 +68,8 @@ struct RecordingPreferencesView: View {
             }
             .pickerStyle(.menu)
             .accessibilityHint(Text("Default for Next Recording"))
+
+            PreferencesCardCaption(text: "Default for Next Recording")
 
             Picker("Screen audio quality", selection: screenBitRateBinding) {
                 Text("Economy · 96 kbps").tag(96_000)
@@ -121,7 +123,6 @@ struct RecordingPreferencesView: View {
             PreferencesCardCaption(
                 text: "HEVC typically uses half the H.264 bitrate for a similar quality target."
             )
-            PreferencesCardCaption(text: "Default for Next Recording")
         }
     }
 
@@ -153,9 +154,6 @@ struct RecordingPreferencesView: View {
                     .disabled(!hasCustomDestination)
             }
 
-            PreferencesCardCaption(
-                text: "This folder is used for screen recordings. Existing files are not moved."
-            )
             PreferencesCardCaption(
                 text: "Changing the destination does not move existing recordings or create this folder."
             )

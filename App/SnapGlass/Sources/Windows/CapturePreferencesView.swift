@@ -61,11 +61,12 @@ struct CapturePreferencesView: View {
     var body: some View {
         ScrollView {
             PreferencesCardGrid {
-                screenshotShelfCard
                 afterCaptureCard
+                screenshotShelfCard
+                imageCard
+                savedFileCard
                 appearanceCard
                 displaysCard
-                imageCard
             }
         }
     }
@@ -228,6 +229,12 @@ struct CapturePreferencesView: View {
                     selection is canceled if a screen cannot be captured.
                     """
             )
+        }
+    }
+
+    private var savedFileCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "doc", title: "Saved file")
 
             Picker("Saved image format", selection: $imageFormat) {
                 Text("PNG (lossless)").tag(ImageFileFormat.png.rawValue)

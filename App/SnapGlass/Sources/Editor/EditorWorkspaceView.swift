@@ -106,7 +106,7 @@ struct EditorWorkspaceView: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isActive ? Color.accentColor.opacity(0.16) : Color.clear)
+                .fill(isActive ? DS.Semantic.orbitAccent.opacity(0.16) : Color.clear)
         )
         .contentShape(RoundedRectangle(cornerRadius: 6))
         .onTapGesture { workspace.activate(tab.id) }

@@ -1,3 +1,4 @@
+import AppKit
 import CaptureCore
 import SwiftUI
 
@@ -29,8 +30,7 @@ struct MenuBarStatusLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: indicator.systemImage)
-                .font(.system(size: 14, weight: .regular))
+            statusImage
 
             if indicator.showsRecordingDot {
                 recordingDot
@@ -49,6 +49,32 @@ struct MenuBarStatusLabel: View {
         .accessibilityLabel(Text("SnapGlass"))
         .accessibilityValue(accessibilityValue)
     }
+
+    @ViewBuilder
+    private var statusImage: some View {
+        if indicator == .camera, let orbitTemplateImage = Self.orbitTemplateImage {
+            Image(nsImage: orbitTemplateImage)
+                .renderingMode(.template)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 16, height: 16)
+        } else {
+            Image(systemName: indicator.systemImage)
+                .font(.system(size: 14, weight: .regular))
+        }
+    }
+
+    @MainActor
+    private static let orbitTemplateImage: NSImage? = {
+        guard
+            let url = Bundle.main.url(forResource: "MenuBarOrbitMark", withExtension: "svg"),
+            let image = NSImage(contentsOf: url)
+        else {
+            return nil
+        }
+        image.isTemplate = true
+        return image
+    }()
 
     private var accessibilityValue: Text {
         if hasUpdate && !indicator.showsRecordingDot {

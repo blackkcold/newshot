@@ -39,10 +39,10 @@ private struct AppearanceOptionButton: View {
             VStack(spacing: 10) {
                 Image(systemName: mode.systemImage)
                     .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.secondary)
                     .frame(width: 48, height: 48)
                     .background(
-                        isSelected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.08),
+                        isSelected ? DS.Semantic.orbitAccent.opacity(0.12) : Color.secondary.opacity(0.08),
                         in: Circle()
                     )
 
@@ -58,19 +58,19 @@ private struct AppearanceOptionButton: View {
 
                 Label("Selected", systemImage: "checkmark.circle.fill")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(DS.Semantic.orbitAccent)
                     .opacity(isSelected ? 1 : 0)
             }
             .frame(maxWidth: .infinity, minHeight: 150)
             .padding(12)
             .background(
-                isSelected ? Color.accentColor.opacity(0.08) : Color(nsColor: .controlBackgroundColor),
+                isSelected ? DS.Semantic.orbitAccent.opacity(0.08) : Color(nsColor: .controlBackgroundColor),
                 in: RoundedRectangle(cornerRadius: 12)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
                     .stroke(
-                        isSelected ? Color.accentColor : Color(nsColor: .separatorColor),
+                        isSelected ? DS.Semantic.orbitAccent : Color(nsColor: .separatorColor),
                         lineWidth: isSelected ? 2 : 1
                     )
             }

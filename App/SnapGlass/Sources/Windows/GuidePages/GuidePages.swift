@@ -16,7 +16,7 @@ struct LocationPage: View {
         VStack(alignment: .leading, spacing: DS.Space.s18) {
             GuidePageHeader(
                 title: "SnapGlass lives in the menu bar.",
-                subtitle: "Look for the camera icon on the right, near the clock."
+                subtitle: "Look for the SnapGlass icon on the right, near the clock."
             )
 
             MenuBarDiagram()
@@ -94,6 +94,7 @@ struct CapturePage: View {
                 Label("Try a capture", systemImage: "camera.viewfinder")
             }
             .buttonStyle(.borderedProminent)
+            .tint(DS.Semantic.orbitAccent)
             .controlSize(.large)
         }
     }

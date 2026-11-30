@@ -35,6 +35,8 @@
 "Replace clipboard with recognized text" = "Replace clipboard with recognized text";
 "When disabled, the captured image remains on the clipboard." = "When disabled, the captured image remains on the clipboard.";
 "Image" = "Image";
+"Saved file" = "Saved file";
+"Source & Quality" = "Source & Quality";
 "Include pointer" = "Include pointer";
 "Native Retina resolution" = "Native Retina resolution";
 "Selection style" = "Selection style";
@@ -1171,7 +1173,7 @@
 "Skip guide" = "Skip guide";
 "Next" = "Next";
 "SnapGlass lives in the menu bar." = "SnapGlass lives in the menu bar.";
-"Look for the camera icon on the right, near the clock." = "Look for the camera icon on the right, near the clock.";
+"Look for the SnapGlass icon on the right, near the clock." = "Look for the SnapGlass icon on the right, near the clock.";
 "I don't see it" = "I don't see it";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "If your menu bar is crowded, macOS may hide the icon in the overflow area.";
 "Open Control Center Settings" = "Open Control Center Settings";
@@ -1204,7 +1206,7 @@
 "Reserved by macOS" = "Reserved by macOS";
 "Used by another app" = "Used by another app";
 "SnapGlass is up here" = "SnapGlass is up here";
-"The camera icon in the menu bar opens everything." = "The camera icon in the menu bar opens everything.";
+"The SnapGlass icon in the menu bar opens everything." = "The SnapGlass icon in the menu bar opens everything.";
 "You're set — try a capture" = "You're set — try a capture";
 "Press %@ anywhere to grab part of the screen." = "Press %@ anywhere to grab part of the screen.";
 "SnapGlass is in the menu bar, top right." = "SnapGlass is in the menu bar, top right.";
@@ -1230,3 +1232,16 @@
 "The language pack for text recognition is not installed. Download it in Settings." = "The language pack for text recognition is not installed. Download it in Settings.";
 "The image is too large to recognize. Try a smaller area." = "The image is too large to recognize. Try a smaller area.";
 "Text recognition failed. Try again." = "Text recognition failed. Try again.";
+"Recording Settings" = "Recording Settings";
+"About & Updates" = "About & Updates";
+"Advanced" = "Advanced";
+"Choose screen and audio recording quality, sources, and save location." = "Choose screen and audio recording quality, sources, and save location.";
+"Version, credits, updates, and project links." = "Version, credits, updates, and project links.";
+"All Displays" = "All Displays";
+"Help" = "Help";
+"Audio Recording Source" = "Audio Recording Source";
+"Default for Next Audio Recording" = "Default for Next Audio Recording";
+"This Audio Recording" = "This Audio Recording";
+"Screenshot shelf is off in Preferences." = "Screenshot shelf is off in Preferences.";
+"No screenshots in the shelf yet." = "No screenshots in the shelf yet.";
+"Hidden while recording." = "Hidden while recording.";

@@ -4,6 +4,8 @@ import SwiftUI
 @MainActor
 final class PreferencesRouter: ObservableObject {
     @Published var selectedSection: PreferencesSection = .general
+    /// Which segment of the combined About & Updates page is showing.
+    @Published var aboutSegment: AboutPreferencesSegment = .about
 
     /// Set during app lifecycle; mirrors `CaptureViewModel.openWindow`.
     var openWindow: ((String) -> Void)?
@@ -13,14 +15,16 @@ final class PreferencesRouter: ObservableObject {
         openWindow?("preferences")
     }
 
-    /// Opens Preferences on the About tab.
+    /// Opens Preferences on the About segment of About & Updates.
     func presentAbout() {
-        present(section: .about)
+        aboutSegment = .about
+        present(section: .aboutAndUpdates)
     }
 
-    /// Opens Preferences on the Updates tab.
+    /// Opens Preferences on the Updates segment of About & Updates.
     func presentUpdates() {
-        present(section: .updates)
+        aboutSegment = .updates
+        present(section: .aboutAndUpdates)
     }
 
     /// Opens Preferences on the General tab.

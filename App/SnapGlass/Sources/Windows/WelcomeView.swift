@@ -153,7 +153,7 @@ struct WelcomeView: View {
                     page = candidate
                 } label: {
                     Circle()
-                        .fill(candidate == page ? Color.accentColor : Color.secondary.opacity(0.28))
+                        .fill(candidate == page ? DS.Semantic.orbitAccent : Color.secondary.opacity(0.28))
                         .frame(width: 6, height: 6)
                         .contentShape(Rectangle().inset(by: -6))
                 }

@@ -35,6 +35,8 @@
 "Replace clipboard with recognized text" = "用识别文字替换剪贴板内容";
 "When disabled, the captured image remains on the clipboard." = "关闭后，剪贴板中会保留截图图片。";
 "Image" = "图像";
+"Saved file" = "保存文件";
+"Source & Quality" = "来源与质量";
 "Include pointer" = "包含鼠标指针";
 "Native Retina resolution" = "原生 Retina 分辨率";
 "Selection style" = "选区样式";
@@ -1171,7 +1173,7 @@
 "Skip guide" = "跳过引导";
 "Next" = "下一步";
 "SnapGlass lives in the menu bar." = "SnapGlass 常驻在菜单栏。";
-"Look for the camera icon on the right, near the clock." = "请看屏幕右上角、时钟附近的相机图标。";
+"Look for the SnapGlass icon on the right, near the clock." = "请看屏幕右上角、时钟附近的 SnapGlass 图标。";
 "I don't see it" = "我没有看到";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "如果菜单栏图标很多，macOS 可能把它收进溢出区。";
 "Open Control Center Settings" = "打开控制中心设置";
@@ -1204,7 +1206,7 @@
 "Reserved by macOS" = "macOS 保留";
 "Used by another app" = "被其他应用占用";
 "SnapGlass is up here" = "SnapGlass 在上面";
-"The camera icon in the menu bar opens everything." = "菜单栏里的相机图标可以打开所有功能。";
+"The SnapGlass icon in the menu bar opens everything." = "菜单栏里的 SnapGlass 图标可以打开所有功能。";
 "You're set — try a capture" = "设置完成，试着截一张";
 "Press %@ anywhere to grab part of the screen." = "在任意位置按 %@ 即可截取屏幕的一部分。";
 "SnapGlass is in the menu bar, top right." = "SnapGlass 在菜单栏右上角。";
@@ -1230,3 +1232,16 @@
 "The language pack for text recognition is not installed. Download it in Settings." = "文字识别所需的语言包尚未安装。请在设置中下载。";
 "The image is too large to recognize. Try a smaller area." = "图片过大，无法识别。请缩小选区后重试。";
 "Text recognition failed. Try again." = "文字识别失败，请重试。";
+"Recording Settings" = "录制";
+"About & Updates" = "关于与更新";
+"Advanced" = "高级";
+"Choose screen and audio recording quality, sources, and save location." = "选择屏幕与音频录制的画质、来源和保存位置。";
+"Version, credits, updates, and project links." = "版本信息、致谢、更新与项目链接。";
+"All Displays" = "所有显示器";
+"Help" = "帮助";
+"Audio Recording Source" = "录音来源";
+"Default for Next Audio Recording" = "下次录音默认来源";
+"This Audio Recording" = "本次录音";
+"Screenshot shelf is off in Preferences." = "截图架已在设置中关闭。";
+"No screenshots in the shelf yet." = "截图架中还没有截图。";
+"Hidden while recording." = "录制期间已隐藏。";

@@ -4,14 +4,11 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case general
     case appearance
     case capture
-    case audioRecording
     case recording
     case ocr
     case shortcuts
     case history
-    case updates
-    case about
-    case developer
+    case aboutAndUpdates
 
     var id: String { rawValue }
 
@@ -20,30 +17,11 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .general: "General"
         case .appearance: "Appearance"
         case .capture: "Capture"
-        case .audioRecording: "Audio Recording"
-        case .recording: "Screen Recording"
+        case .recording: "Recording Settings"
         case .ocr: "OCR"
         case .shortcuts: "Shortcuts"
         case .history: "History"
-        case .updates: "Updates"
-        case .about: "About"
-        case .developer: "Developer"
-        }
-    }
-
-    var subtitle: LocalizedStringKey {
-        switch self {
-        case .general: "Language, startup, and everyday behaviour."
-        case .appearance: "Choose how SnapGlass looks across every window."
-        case .capture: "Control capture behaviour and image output."
-        case .audioRecording: "Choose audio sources, quality, and save location."
-        case .recording: "Choose video quality, screen audio, and save location."
-        case .ocr: "Tune recognition accuracy and language priority."
-        case .shortcuts: "Customize global keyboard shortcuts."
-        case .history: "Manage encrypted history, retention, and storage."
-        case .updates: "Check for new releases and download updates."
-        case .about: "Version, credits, and project links."
-        case .developer: "Configure diagnostics."
+        case .aboutAndUpdates: "About & Updates"
         }
     }
 
@@ -52,14 +30,11 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .appearance: "circle.lefthalf.filled"
         case .capture: "camera.viewfinder"
-        case .audioRecording: "waveform"
         case .recording: "record.circle"
         case .ocr: "text.viewfinder"
         case .shortcuts: "keyboard"
         case .history: "clock.arrow.circlepath"
-        case .updates: "arrow.down.circle"
-        case .about: "info.circle"
-        case .developer: "hammer"
+        case .aboutAndUpdates: "info.circle"
         }
     }
 }
@@ -109,11 +84,8 @@ struct PreferencesSidebarHeader: View {
     }
 
     private var logoView: some View {
-        Image(systemName: "camera.viewfinder")
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(Color.accentColor)
+        AppIdentityMark(size: 30)
             .frame(width: 32, height: 32)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
     }
 }
 
@@ -126,10 +98,12 @@ struct PreferencesSidebarLabel: View {
         HStack(spacing: 10) {
             Image(systemName: section.systemImage)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.secondary)
                 .frame(width: 26, height: 26)
                 .background(
-                    isSelected ? Color.accentColor.opacity(0.12) : Color.accentColor.opacity(0.06),
+                    isSelected
+                        ? DS.Semantic.orbitAccent.opacity(0.12)
+                        : DS.Semantic.orbitAccent.opacity(0.06),
                     in: RoundedRectangle(cornerRadius: 7)
                 )
 
@@ -146,33 +120,27 @@ struct PreferencesSidebarLabel: View {
     }
 }
 
+/// A single, always-visible page title. It stays in the content column so the
+/// current page is identifiable even when the sidebar is collapsed.
 struct PreferencesPageHeader: View {
     let section: PreferencesSection
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Image(systemName: section.systemImage)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 42, height: 42)
-                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(section.title)
-                    .font(.title2.weight(.semibold))
-                Text(section.subtitle)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            Text(section.title)
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
 
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 16)
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
+        .padding(.vertical, 14)
         .zIndex(1)
     }
 }

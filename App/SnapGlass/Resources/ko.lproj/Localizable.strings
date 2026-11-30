@@ -35,6 +35,8 @@
 "Replace clipboard with recognized text" = "클립보드를 인식된 텍스트로 바꾸기";
 "When disabled, the captured image remains on the clipboard." = "비활성화하면 캡처한 이미지가 클립보드에 남습니다.";
 "Image" = "이미지";
+"Saved file" = "저장 파일";
+"Source & Quality" = "소스 및 품질";
 "Include pointer" = "포인터 포함";
 "Native Retina resolution" = "네이티브 Retina 해상도";
 "Selection style" = "선택 스타일";
@@ -1171,7 +1173,7 @@
 "Skip guide" = "가이드 건너뛰기";
 "Next" = "다음";
 "SnapGlass lives in the menu bar." = "SnapGlass는 메뉴 막대에 상주합니다.";
-"Look for the camera icon on the right, near the clock." = "화면 오른쪽 위, 시계 근처의 카메라 아이콘을 찾아보세요.";
+"Look for the SnapGlass icon on the right, near the clock." = "화면 오른쪽 위, 시계 근처의 SnapGlass 아이콘을 찾아보세요.";
 "I don't see it" = "보이지 않아요";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "메뉴 막대가 복잡하면 macOS가 아이콘을 넘침 영역에 숨길 수 있습니다.";
 "Open Control Center Settings" = "제어 센터 설정 열기";
@@ -1204,7 +1206,7 @@
 "Reserved by macOS" = "macOS 예약됨";
 "Used by another app" = "다른 앱이 사용 중";
 "SnapGlass is up here" = "SnapGlass는 위쪽에 있습니다";
-"The camera icon in the menu bar opens everything." = "메뉴 막대의 카메라 아이콘에서 모든 기능을 열 수 있습니다.";
+"The SnapGlass icon in the menu bar opens everything." = "메뉴 막대의 SnapGlass 아이콘에서 모든 기능을 열 수 있습니다.";
 "You're set — try a capture" = "준비 완료 — 캡처해 보세요";
 "Press %@ anywhere to grab part of the screen." = "어디서나 %@ 키를 눌러 화면 일부를 캡처하세요.";
 "SnapGlass is in the menu bar, top right." = "SnapGlass는 메뉴 막대 오른쪽 위에 있습니다.";
@@ -1230,3 +1232,16 @@
 "The language pack for text recognition is not installed. Download it in Settings." = "텍스트 인식 언어 팩이 설치되어 있지 않습니다. 설정에서 다운로드하세요.";
 "The image is too large to recognize. Try a smaller area." = "이미지가 너무 커서 인식할 수 없습니다. 영역을 줄여 다시 시도하세요.";
 "Text recognition failed. Try again." = "텍스트 인식에 실패했습니다. 다시 시도하세요.";
+"Recording Settings" = "녹음 및 녹화";
+"About & Updates" = "정보 및 업데이트";
+"Advanced" = "고급";
+"Choose screen and audio recording quality, sources, and save location." = "화면 및 오디오 녹음 품질, 소스, 저장 위치를 선택하세요.";
+"Version, credits, updates, and project links." = "버전, 크레딧, 업데이트 및 프로젝트 링크.";
+"All Displays" = "모든 디스플레이";
+"Help" = "도움말";
+"Audio Recording Source" = "오디오 녹음 소스";
+"Default for Next Audio Recording" = "다음 오디오 녹음 기본값";
+"This Audio Recording" = "현재 오디오 녹음";
+"Screenshot shelf is off in Preferences." = "스크린샷 선반이 설정에서 꺼져 있습니다.";
+"No screenshots in the shelf yet." = "아직 선반에 스크린샷이 없습니다.";
+"Hidden while recording." = "녹음/녹화 중에는 숨겨집니다.";

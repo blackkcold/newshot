@@ -324,12 +324,12 @@ struct ToolPickerView: View {
         .buttonStyle(.plain)
         .background(
             RoundedRectangle(cornerRadius: DS.Corner.c6)
-                .fill(selectedTool == tool ? Color.accentColor.opacity(0.18) : .clear)
+                .fill(selectedTool == tool ? DS.Semantic.orbitAccent.opacity(0.18) : .clear)
         )
         .overlay(
             RoundedRectangle(cornerRadius: DS.Corner.c6)
                 .strokeBorder(
-                    selectedTool == tool ? Color.accentColor.opacity(0.5) : .clear,
+                    selectedTool == tool ? DS.Semantic.orbitAccent.opacity(0.5) : .clear,
                     lineWidth: 1
                 )
         )

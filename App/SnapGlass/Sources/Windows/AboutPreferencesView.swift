@@ -10,19 +10,10 @@ struct AboutPreferencesView: View {
             PreferencesCardGrid {
                 PreferencesCard {
                     VStack(spacing: 14) {
-                        Image(systemName: "camera.viewfinder")
-                            .font(.system(size: 44, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
-                            .frame(width: 84, height: 84)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 20))
+                        AppIdentityMark(size: 84)
 
-                        VStack(spacing: 4) {
-                            Text("SnapGlass")
-                                .font(.title2.weight(.semibold))
-                            Text(appVersion)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                        }
+                        Text("SnapGlass")
+                            .font(.title2.weight(.semibold))
 
                         Text(
                             LocalizedStringKey(
@@ -44,6 +35,7 @@ struct AboutPreferencesView: View {
                                 openWebsite()
                             }
                             .buttonStyle(.borderedProminent)
+                            .tint(DS.Semantic.orbitAccent)
 
                             Button("View on GitHub") {
                                 openGitHub()

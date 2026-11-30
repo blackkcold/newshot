@@ -43,17 +43,17 @@ struct TriValueControl: View {
                             .frame(minWidth: 40)
                             .background(
                                 isSelected
-                                    ? Color.accentColor.opacity(0.15)
+                                    ? DS.Semantic.orbitAccent.opacity(0.15)
                                     : Color(nsColor: .controlBackgroundColor),
                                 in: Capsule()
                             )
                             .overlay {
                                 Capsule().strokeBorder(
-                                    isSelected ? Color.accentColor : Color(nsColor: .separatorColor),
+                                    isSelected ? DS.Semantic.orbitAccent : Color(nsColor: .separatorColor),
                                     lineWidth: isSelected ? 1.5 : 1
                                 )
                             }
-                            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                            .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.primary)
                     }
                     .buttonStyle(.plain)
                     .help(Text(preset.formatted()) + Text(" ") + Text(unit))
@@ -88,8 +88,6 @@ struct TriValueControl: View {
                 )
             }
         }
-        .padding(14)
-        .glassSurface(in: .rounded(14))
         .onAppear {
             textFieldValue = String(value)
             sliderValue = Double(value)
