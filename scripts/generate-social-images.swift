@@ -36,45 +36,52 @@ private func roundedRect(_ rect: NSRect, radius: CGFloat) -> NSBezierPath {
     NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 }
 
-private func drawText(
-    _ text: String,
-    font: NSFont,
-    color: NSColor,
-    x: CGFloat,
-    top: CGFloat,
-    width: CGFloat,
-    lineHeight: CGFloat? = nil,
-    tracking: CGFloat = 0,
-    canvasHeight: CGFloat
-) -> CGFloat {
+private struct TextLine {
+    let text: String
+    let font: NSFont
+    let color: NSColor
+    let originX: CGFloat
+    let top: CGFloat
+    let width: CGFloat
+    var lineHeight: CGFloat?
+    var tracking: CGFloat = 0
+    let canvasHeight: CGFloat
+}
+
+private func drawText(_ line: TextLine) -> CGFloat {
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineBreakMode = .byWordWrapping
-    if let lineHeight {
+    if let lineHeight = line.lineHeight {
         paragraph.minimumLineHeight = lineHeight
         paragraph.maximumLineHeight = lineHeight
     }
 
     var attributes: [NSAttributedString.Key: Any] = [
-        .font: font,
-        .foregroundColor: color,
+        .font: line.font,
+        .foregroundColor: line.color,
         .paragraphStyle: paragraph,
     ]
-    if tracking != 0 {
-        attributes[.kern] = tracking
+    if line.tracking != 0 {
+        attributes[.kern] = line.tracking
     }
 
-    let attributed = NSAttributedString(string: text, attributes: attributes)
+    let attributed = NSAttributedString(string: line.text, attributes: attributes)
     let measured = attributed.boundingRect(
-        with: NSSize(width: width, height: 1000),
+        with: NSSize(width: line.width, height: 1000),
         options: [.usesLineFragmentOrigin, .usesFontLeading]
     )
     let height = ceil(measured.height)
-    let rect = NSRect(x: x, y: canvasHeight - top - height, width: width, height: height)
+    let rect = NSRect(
+        x: line.originX,
+        y: line.canvasHeight - line.top - height,
+        width: line.width,
+        height: height
+    )
     attributed.draw(
         with: rect,
         options: [.usesLineFragmentOrigin, .usesFontLeading]
     )
-    return top + height
+    return line.top + height
 }
 
 private func drawRadialGlow(
@@ -96,6 +103,16 @@ private func drawRadialGlow(
 }
 
 private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat) {
+    drawBackground(canvasWidth: canvasWidth, canvasHeight: canvasHeight)
+    drawBrandLockup(icon: icon, canvasHeight: canvasHeight)
+    drawHeadline(canvasHeight: canvasHeight)
+    drawDomainCapsule(canvasHeight: canvasHeight)
+    drawProductNote(canvasHeight: canvasHeight)
+    drawOrbitIcon(icon: icon, canvasHeight: canvasHeight)
+    drawActionBar(canvasHeight: canvasHeight)
+}
+
+private func drawBackground(canvasWidth: CGFloat, canvasHeight: CGFloat) {
     let background = NSRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight)
     srgb("#08080A").setFill()
     background.fill()
@@ -112,8 +129,9 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
         color: srgb("#AAA0FF", alpha: 0.16),
         canvasHeight: canvasHeight
     )
+}
 
-    // Brand lockup.
+private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
     let iconTile = NSRect(x: 72, y: canvasHeight - 58 - 54, width: 54, height: 54)
     icon.draw(
         in: iconTile,
@@ -125,15 +143,16 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
     )
 
     _ = drawText(
-        "SnapGlass",
-        font: .systemFont(ofSize: 29, weight: .bold),
-        color: srgb("#F5F5F7"),
-        x: 140,
-        top: 64,
-        width: 300,
-        tracking: -0.6,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "SnapGlass",
+            font: .systemFont(ofSize: 29, weight: .bold),
+            color: srgb("#F5F5F7"),
+            originX: 140,
+            top: 64,
+            width: 300,
+            tracking: -0.6,
+            canvasHeight: canvasHeight
+        ))
 
     // Availability dot and eyebrow.
     let dot = NSBezierPath(ovalIn: NSRect(x: 74, y: canvasHeight - 145 - 7, width: 7, height: 7))
@@ -141,52 +160,58 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
     dot.fill()
 
     _ = drawText(
-        "MACOS · OFFLINE-FIRST · MIT",
-        font: .systemFont(ofSize: 14, weight: .semibold),
-        color: srgb("#A1A1A6"),
-        x: 92,
-        top: 134,
-        width: 420,
-        tracking: 1.1,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "MACOS · OFFLINE-FIRST · MIT",
+            font: .systemFont(ofSize: 14, weight: .semibold),
+            color: srgb("#A1A1A6"),
+            originX: 92,
+            top: 134,
+            width: 420,
+            tracking: 1.1,
+            canvasHeight: canvasHeight
+        ))
+}
 
-    // Headline, solid colors only.
+private func drawHeadline(canvasHeight: CGFloat) {
     _ = drawText(
-        "Screenshots",
-        font: .systemFont(ofSize: 74, weight: .bold),
-        color: srgb("#F5F5F7"),
-        x: 72,
-        top: 178,
-        width: 640,
-        lineHeight: 78,
-        tracking: -2.4,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "Screenshots",
+            font: .systemFont(ofSize: 74, weight: .bold),
+            color: srgb("#F5F5F7"),
+            originX: 72,
+            top: 178,
+            width: 640,
+            lineHeight: 78,
+            tracking: -2.4,
+            canvasHeight: canvasHeight
+        ))
     _ = drawText(
-        "that go somewhere.",
-        font: .systemFont(ofSize: 74, weight: .bold),
-        color: srgb("#AAA0FF"),
-        x: 72,
-        top: 256,
-        width: 640,
-        lineHeight: 78,
-        tracking: -2.4,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "that go somewhere.",
+            font: .systemFont(ofSize: 74, weight: .bold),
+            color: srgb("#AAA0FF"),
+            originX: 72,
+            top: 256,
+            width: 640,
+            lineHeight: 78,
+            tracking: -2.4,
+            canvasHeight: canvasHeight
+        ))
 
     _ = drawText(
-        "Capture, scrolling capture, OCR, and recording in one\nworkflow. Recognition stays on your Mac.",
-        font: .systemFont(ofSize: 20, weight: .regular),
-        color: srgb("#A1A1A6"),
-        x: 72,
-        top: 368,
-        width: 560,
-        lineHeight: 30,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "Capture, scrolling capture, OCR, and recording in one\nworkflow. Recognition stays on your Mac.",
+            font: .systemFont(ofSize: 20, weight: .regular),
+            color: srgb("#A1A1A6"),
+            originX: 72,
+            top: 368,
+            width: 560,
+            lineHeight: 30,
+            canvasHeight: canvasHeight
+        ))
+}
 
-    // URL pill.
+private func drawDomainCapsule(canvasHeight: CGFloat) {
     let domainFont = NSFont.systemFont(ofSize: 15, weight: .semibold)
     let domain = NSAttributedString(
         string: "blackkcold.github.io/",
@@ -210,20 +235,23 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
     pillText.draw(
         at: NSPoint(x: pillRect.minX + 14, y: pillRect.minY + 10)
     )
+}
 
-    // Small product note, no version number.
+private func drawProductNote(canvasHeight: CGFloat) {
     _ = drawText(
-        "UNIVERSAL · NO TELEMETRY",
-        font: .systemFont(ofSize: 12, weight: .semibold),
-        color: srgb("#8A8A90"),
-        x: 860,
-        top: 64,
-        width: 270,
-        tracking: 1,
-        canvasHeight: canvasHeight
-    )
+        TextLine(
+            text: "UNIVERSAL · NO TELEMETRY",
+            font: .systemFont(ofSize: 12, weight: .semibold),
+            color: srgb("#8A8A90"),
+            originX: 860,
+            top: 64,
+            width: 270,
+            tracking: 1,
+            canvasHeight: canvasHeight
+        ))
+}
 
-    // Orbit rings and app icon.
+private func drawOrbitIcon(icon: NSImage, canvasHeight: CGFloat) {
     let ringCenter = NSPoint(x: 946, y: canvasHeight - 316)
     for (radius, alpha, lineWidth) in [
         (CGFloat(238), CGFloat(0.13), CGFloat(1.5)),
@@ -257,8 +285,9 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
         hints: [.interpolation: NSImageInterpolation.high]
     )
     NSGraphicsContext.restoreGraphicsState()
+}
 
-    // Action-bar hint under the icon.
+private func drawActionBar(canvasHeight: CGFloat) {
     let barRect = NSRect(x: 786, y: canvasHeight - 520 - 50, width: 326, height: 50)
     srgb("#1E1E21", alpha: 0.96).setFill()
     roundedRect(barRect, radius: 14).fill()
@@ -367,10 +396,8 @@ guard let icon = NSImage(contentsOf: iconURL) else {
 }
 
 var allSucceeded = true
-for output in outputs {
-    if !render(icon: icon, output: output, root: root) {
-        allSucceeded = false
-    }
+for output in outputs where !render(icon: icon, output: output, root: root) {
+    allSucceeded = false
 }
 
 exit(allSucceeded ? 0 : 1)

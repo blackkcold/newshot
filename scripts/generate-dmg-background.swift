@@ -56,12 +56,18 @@ if let glow = NSGradient(
     glow.draw(fromCenter: glowCenter, radius: 0, toCenter: glowCenter, radius: 210, options: [])
 }
 
+private struct OrbitRing {
+    let width: CGFloat
+    let height: CGFloat
+    let alpha: CGFloat
+}
+
 // Concentric orbit arcs sit in the header only; they never reach the icon band.
 let orbitCenter = NSPoint(x: 400, y: 500)
-let orbits: [(width: CGFloat, height: CGFloat, alpha: CGFloat)] = [
-    (720, 260, 0.05),
-    (600, 210, 0.07),
-    (480, 160, 0.09),
+private let orbits: [OrbitRing] = [
+    OrbitRing(width: 720, height: 260, alpha: 0.05),
+    OrbitRing(width: 600, height: 210, alpha: 0.07),
+    OrbitRing(width: 480, height: 160, alpha: 0.09),
 ]
 for orbit in orbits {
     let rect = NSRect(
