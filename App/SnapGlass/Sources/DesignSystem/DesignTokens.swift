@@ -8,6 +8,28 @@ import SwiftUI
 /// 这里的数值先与迁移前的实现逐项对齐，再作为后续调整的唯一入口。
 /// 画布（`NSView.draw`）和 AppKit 控件也能直接读取这些 CGFloat。
 enum DS {
+    enum Semantic {
+        /// Orbit 品牌语义强调色，按宿主外观适配并保持不透明。
+        static let orbitAccent = Color(
+            nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+                if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+                    return NSColor(
+                        srgbRed: 170.0 / 255.0,
+                        green: 160.0 / 255.0,
+                        blue: 255.0 / 255.0,
+                        alpha: 1
+                    )
+                }
+                return NSColor(
+                    srgbRed: 81.0 / 255.0,
+                    green: 69.0 / 255.0,
+                    blue: 174.0 / 255.0,
+                    alpha: 1
+                )
+            })
+        )
+    }
+
     enum Corner {
         static let c4: CGFloat = 4
         static let c6: CGFloat = 6

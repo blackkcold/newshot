@@ -35,6 +35,8 @@
 "Replace clipboard with recognized text" = "認識した文字でクリップボードを置き換える";
 "When disabled, the captured image remains on the clipboard." = "無効にすると、撮影した画像がクリップボードに残ります。";
 "Image" = "画像";
+"Saved file" = "保存ファイル";
+"Source & Quality" = "ソースと品質";
 "Include pointer" = "ポインタを含める";
 "Native Retina resolution" = "ネイティブRetina解像度";
 "Selection style" = "選択スタイル";
@@ -1171,7 +1173,7 @@
 "Skip guide" = "ガイドをスキップ";
 "Next" = "次へ";
 "SnapGlass lives in the menu bar." = "SnapGlass はメニューバーに常駐します。";
-"Look for the camera icon on the right, near the clock." = "画面右上、時計の近くにあるカメラアイコンを探してください。";
+"Look for the SnapGlass icon on the right, near the clock." = "画面右上、時計の近くにある SnapGlass のアイコンを探してください。";
 "I don't see it" = "見つかりません";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "メニューバーが混み合っていると、macOS がアイコンをあふれ領域に隠すことがあります。";
 "Open Control Center Settings" = "コントロールセンター設定を開く";
@@ -1204,7 +1206,7 @@
 "Reserved by macOS" = "macOS が予約";
 "Used by another app" = "他のアプリが使用中";
 "SnapGlass is up here" = "SnapGlass はここにあります";
-"The camera icon in the menu bar opens everything." = "メニューバーのカメラアイコンからすべてを開けます。";
+"The SnapGlass icon in the menu bar opens everything." = "メニューバーの SnapGlass のアイコンからすべてを開けます。";
 "You're set — try a capture" = "準備完了 — 撮影してみましょう";
 "Press %@ anywhere to grab part of the screen." = "どこでも %@ を押すと画面の一部を撮影できます。";
 "SnapGlass is in the menu bar, top right." = "SnapGlass はメニューバーの右上にあります。";
@@ -1230,3 +1232,16 @@
 "The language pack for text recognition is not installed. Download it in Settings." = "テキスト認識の言語パックがインストールされていません。設定からダウンロードしてください。";
 "The image is too large to recognize. Try a smaller area." = "画像が大きすぎて認識できません。範囲を小さくして再試行してください。";
 "Text recognition failed. Try again." = "テキスト認識に失敗しました。再試行してください。";
+"Recording Settings" = "録音と録画";
+"About & Updates" = "情報とアップデート";
+"Advanced" = "詳細";
+"Choose screen and audio recording quality, sources, and save location." = "画面収録と音声録音の画質、ソース、保存先を選択します。";
+"Version, credits, updates, and project links." = "バージョン、クレジット、アップデート、プロジェクトリンク。";
+"All Displays" = "すべてのディスプレイ";
+"Help" = "ヘルプ";
+"Audio Recording Source" = "音声録音のソース";
+"Default for Next Audio Recording" = "次回の音声録音のデフォルト";
+"This Audio Recording" = "今回の音声録音";
+"Screenshot shelf is off in Preferences." = "スクリーンショットシェルフは設定でオフになっています。";
+"No screenshots in the shelf yet." = "シェルフにはまだスクリーンショットがありません。";
+"Hidden while recording." = "録画・録音中は非表示です。";

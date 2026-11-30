@@ -1,9 +1,14 @@
 import SharedKit
 import SwiftUI
 
-// MARK: - Developer Preferences
+// MARK: - Advanced Preferences
 
-struct DeveloperPreferencesView: View {
+/// The advanced cards shown at the end of the General preferences page.
+///
+/// These controls used to have their own navigation target. They still write the
+/// same `@AppStorage` keys and keep the developer-mode gate; only the container
+/// changed, so the cards stay discoverable in the ordinary settings scroll.
+struct AdvancedPreferencesCards: View {
     @AppStorage(PreferenceKeys.developerMode)
     private var devMode = PreferenceDefaults.developerMode
     @AppStorage(PreferenceKeys.engineComparison)
@@ -12,30 +17,28 @@ struct DeveloperPreferencesView: View {
     private var shareCanvasPreview = PreferenceDefaults.editorShareCanvasPreview
 
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
+        VStack(alignment: .leading, spacing: PreferencesSpacing.cardGap) {
+            PreferencesCard {
+                PreferencesCardHeader(systemImage: "hammer", title: "Advanced") {
+                    statusBadge(enabled: devMode)
+                }
+                Toggle("Enable Developer Mode", isOn: $devMode)
+            }
+
+            if devMode {
                 PreferencesCard {
-                    PreferencesCardHeader(systemImage: "hammer", title: "Developer Mode") {
-                        statusBadge(enabled: devMode)
-                    }
-                    Toggle("Enable Developer Mode", isOn: $devMode)
+                    PreferencesCardHeader(systemImage: "gearshape.2", title: "Diagnostics")
+
+                    Toggle("Enable Engine Comparison", isOn: $engineComparison)
                 }
 
-                if devMode {
-                    PreferencesCard {
-                        PreferencesCardHeader(systemImage: "gearshape.2", title: "Diagnostics")
+                PreferencesCard {
+                    PreferencesCardHeader(systemImage: "rectangle.on.rectangle", title: "Editor Canvas")
 
-                        Toggle("Enable Engine Comparison", isOn: $engineComparison)
-                    }
-
-                    PreferencesCard {
-                        PreferencesCardHeader(systemImage: "rectangle.on.rectangle", title: "Editor Canvas")
-
-                        Toggle(
-                            "Show the share appearance on the editor canvas",
-                            isOn: $shareCanvasPreview
-                        )
-                    }
+                    Toggle(
+                        "Show the share appearance on the editor canvas",
+                        isOn: $shareCanvasPreview
+                    )
                 }
             }
         }

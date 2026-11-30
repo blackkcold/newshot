@@ -33,26 +33,75 @@ NSGraphicsContext.saveGraphicsState()
 NSGraphicsContext.current = context
 context.cgContext.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
 
-let bounds = NSRect(origin: .zero, size: pointSize)
-let gradient = NSGradient(colors: [
-    NSColor(calibratedRed: 0.035, green: 0.055, blue: 0.11, alpha: 1),
-    NSColor(calibratedRed: 0.06, green: 0.16, blue: 0.29, alpha: 1),
-    NSColor(calibratedRed: 0.035, green: 0.32, blue: 0.44, alpha: 1),
-])
-gradient?.draw(in: bounds, angle: 18)
+// Orbit palette: deep night base, indigo glow, lavender accents.
+let orbitIndigo = NSColor(srgbRed: 81.0 / 255.0, green: 69.0 / 255.0, blue: 174.0 / 255.0, alpha: 1)
+let orbitLavender = NSColor(srgbRed: 170.0 / 255.0, green: 160.0 / 255.0, blue: 255.0 / 255.0, alpha: 1)
 
-NSColor.white.withAlphaComponent(0.035).setFill()
-for row in 0..<7 {
-    for column in 0..<11 where (row + column).isMultiple(of: 3) {
-        let rect = NSRect(
-            x: CGFloat(column) * 82 - 20,
-            y: CGFloat(row) * 76 - 18,
-            width: 120,
-            height: 120
-        )
-        NSBezierPath(ovalIn: rect).fill()
-    }
+let bounds = NSRect(origin: .zero, size: pointSize)
+let nightColors = [
+    NSColor(srgbRed: 8.0 / 255.0, green: 8.0 / 255.0, blue: 10.0 / 255.0, alpha: 1),
+    NSColor(srgbRed: 20.0 / 255.0, green: 17.0 / 255.0, blue: 40.0 / 255.0, alpha: 1),
+    NSColor(srgbRed: 30.0 / 255.0, green: 24.0 / 255.0, blue: 64.0 / 255.0, alpha: 1),
+]
+NSGradient(colors: nightColors)?.draw(in: bounds, angle: 18)
+
+// Soft header glow stays above y = 310, clear of the Finder icon band.
+let glowCenter = NSPoint(x: 400, y: 520)
+let glowStart = NSColor(srgbRed: 114.0 / 255.0, green: 99.0 / 255.0, blue: 205.0 / 255.0, alpha: 0.30)
+if let glow = NSGradient(
+    colorsAndLocations: (glowStart, 0.0),
+    (orbitIndigo.withAlphaComponent(0.12), 0.55),
+    (orbitIndigo.withAlphaComponent(0.0), 1.0)
+) {
+    glow.draw(fromCenter: glowCenter, radius: 0, toCenter: glowCenter, radius: 210, options: [])
 }
+
+// Concentric orbit arcs sit in the header only; they never reach the icon band.
+let orbitCenter = NSPoint(x: 400, y: 500)
+let orbits: [(width: CGFloat, height: CGFloat, alpha: CGFloat)] = [
+    (720, 260, 0.05),
+    (600, 210, 0.07),
+    (480, 160, 0.09),
+]
+for orbit in orbits {
+    let rect = NSRect(
+        x: orbitCenter.x - orbit.width / 2,
+        y: orbitCenter.y - orbit.height / 2,
+        width: orbit.width,
+        height: orbit.height
+    )
+    orbitLavender.withAlphaComponent(orbit.alpha).setStroke()
+    let path = NSBezierPath(ovalIn: rect)
+    path.lineWidth = 1
+    path.stroke()
+}
+
+// Viewfinder corner brackets echo the Orbit mark around the title block.
+let titleFrame = NSRect(x: 148, y: 366, width: 504, height: 104)
+let bracketLength: CGFloat = 16
+let brackets = NSBezierPath()
+brackets.lineWidth = 1.5
+brackets.lineCapStyle = .round
+brackets.lineJoinStyle = .round
+
+brackets.move(to: NSPoint(x: titleFrame.minX, y: titleFrame.maxY - bracketLength))
+brackets.line(to: NSPoint(x: titleFrame.minX, y: titleFrame.maxY))
+brackets.line(to: NSPoint(x: titleFrame.minX + bracketLength, y: titleFrame.maxY))
+
+brackets.move(to: NSPoint(x: titleFrame.maxX - bracketLength, y: titleFrame.maxY))
+brackets.line(to: NSPoint(x: titleFrame.maxX, y: titleFrame.maxY))
+brackets.line(to: NSPoint(x: titleFrame.maxX, y: titleFrame.maxY - bracketLength))
+
+brackets.move(to: NSPoint(x: titleFrame.maxX, y: titleFrame.minY + bracketLength))
+brackets.line(to: NSPoint(x: titleFrame.maxX, y: titleFrame.minY))
+brackets.line(to: NSPoint(x: titleFrame.maxX - bracketLength, y: titleFrame.minY))
+
+brackets.move(to: NSPoint(x: titleFrame.minX + bracketLength, y: titleFrame.minY))
+brackets.line(to: NSPoint(x: titleFrame.minX, y: titleFrame.minY))
+brackets.line(to: NSPoint(x: titleFrame.minX, y: titleFrame.minY + bracketLength))
+
+orbitLavender.withAlphaComponent(0.18).setStroke()
+brackets.stroke()
 
 let centered = NSMutableParagraphStyle()
 centered.alignment = .center
@@ -86,7 +135,7 @@ arrow.line(to: NSPoint(x: 468, y: 227))
 arrow.lineWidth = 5
 arrow.lineCapStyle = .round
 arrow.lineJoinStyle = .round
-NSColor.white.withAlphaComponent(0.78).setStroke()
+NSColor(srgbRed: 201.0 / 255.0, green: 196.0 / 255.0, blue: 255.0 / 255.0, alpha: 0.90).setStroke()
 arrow.stroke()
 
 let hintAttributes: [NSAttributedString.Key: Any] = [

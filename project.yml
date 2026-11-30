@@ -15,7 +15,7 @@ settings:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     ALWAYS_SEARCH_USER_PATHS: NO
-    MARKETING_VERSION: "1.9.3"
+    MARKETING_VERSION: "1.9.4"
     CURRENT_PROJECT_VERSION: "13"
   configs:
     Debug:
@@ -60,6 +60,8 @@ targets:
           - Routing
           - CLI
       - path: App/SnapGlass/Resources/AppIcon.icns
+        buildPhase: resources
+      - path: App/SnapGlass/Resources/MenuBarOrbitMark.svg
         buildPhase: resources
       - path: App/SnapGlass/Resources/en.lproj
         buildPhase: resources

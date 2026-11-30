@@ -47,26 +47,18 @@ struct MenuBarView: View {
         .globalKeyboardShortcut(.captureFullscreen)
         .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
 
-        Button("All Displays Capture") {
-            viewModel.captureAllDisplays()
+        Menu("All Displays") {
+            Button("All Displays Capture") {
+                viewModel.captureAllDisplays()
+            }
+            .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
+
+            Button("All Displays (One per Display)") {
+                viewModel.captureEachDisplay()
+            }
+            .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
         }
         .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
-
-        Button("All Displays (One per Display)") {
-            viewModel.captureEachDisplay()
-        }
-        .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
-
-        Divider()
-
-        Button(viewModel.isScreenshotShelfVisible ? "Hide Screenshot Shelf" : "Show Screenshot Shelf") {
-            viewModel.toggleScreenshotShelf()
-        }
-        .globalKeyboardShortcut(.screenshotShelf)
-        .disabled(!viewModel.canToggleScreenshotShelf)
-
-        recordingAction
-        audioSourceMenu
 
         if viewModel.isScrollCaptureActive {
             Button {
@@ -87,6 +79,26 @@ struct MenuBarView: View {
         }
 
         Divider()
+
+        recordingAction
+        audioSourceMenu
+
+        Divider()
+
+        Button {
+            viewModel.toggleScreenshotShelf()
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(screenshotShelfToggleTitle)
+                if let reason = screenshotShelfUnavailableReason {
+                    Text(verbatim: reason)
+                        .font(DS.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .globalKeyboardShortcut(.screenshotShelf)
+        .disabled(!viewModel.canToggleScreenshotShelf)
 
         Button("OCR from Clipboard") {
             viewModel.ocrFromClipboard()
@@ -109,41 +121,36 @@ struct MenuBarView: View {
         }
         .keyboardShortcut(",", modifiers: .command)
 
-        // "Where is it?" is a question about location, not a request to re-read the
-        // guide: the coach answers it without claiming onboarding is unfinished.
-        Button("Where is SnapGlass?") {
-            onboarding.showCoach()
-        }
-
         Divider()
 
-        MenuBarTipsSection(
-            tip: onboarding.menuTip,
-            argument: onboarding.areaShortcutLabel,
-            onAct: { tip in
-                perform(tip)
-            },
-            onShowGuide: {
+        Menu("Help") {
+            // "Where is it?" is a question about location, not a request to re-read the
+            // guide: the coach answers it without claiming onboarding is unfinished.
+            Button("Where is SnapGlass?") {
+                onboarding.showCoach()
+            }
+
+            MenuBarTipsSection(onShowGuide: {
                 // A replay, not a reset: the completion marker stays so the next launch
                 // still treats this user as onboarded.
                 onboarding.replayGuide()
+            })
+
+            Divider()
+
+            // On a first run the permission window is suppressed so it cannot appear on
+            // top of the guide; this row is how the user grants later.
+            Button("Screen Recording Permission…") {
+                AppWindowPresenter.present(id: "permission") {
+                    openWindow(id: "permission")
+                }
             }
-        )
 
-        Divider()
-
-        // On a first run the permission window is suppressed so it cannot appear on
-        // top of the guide; this row is how the user grants later.
-        Button("Screen Recording Permission…") {
-            AppWindowPresenter.present(id: "permission") {
-                openWindow(id: "permission")
+            Button("Check for Updates...") {
+                updater.presentUpdate()
             }
+            .disabled(updater.state.isChecking)
         }
-
-        Button("Check for Updates...") {
-            updater.presentUpdate()
-        }
-        .disabled(updater.state.isChecking)
 
         Divider()
 
@@ -235,8 +242,8 @@ struct MenuBarView: View {
         let items = RecordingMenuModel.modeItems(defaultMode: defaultMode, currentMode: currentMode)
             .filter { $0.mode != .none }
 
-        return Menu("Audio Source") {
-            Section("Default for Next Recording") {
+        return Menu("Audio Recording Source") {
+            Section("Default for Next Audio Recording") {
                 ForEach(items, id: \.mode) { item in
                     Button {
                         viewModel.setDefaultAudioRecordingMode(item.mode)
@@ -247,7 +254,7 @@ struct MenuBarView: View {
             }
 
             if viewModel.isAudioRecordingActive {
-                Section("This Recording") {
+                Section("This Audio Recording") {
                     ForEach(items, id: \.mode) { item in
                         Button {
                             Task { await viewModel.applyAudioSourceMode(item.mode) }
@@ -260,24 +267,28 @@ struct MenuBarView: View {
         }
     }
 
-    /// Runs a tip's action and records it as shown.
+    private var screenshotShelfToggleTitle: LocalizedStringKey {
+        viewModel.isScreenshotShelfVisible
+            ? LocalizedStringKey("Hide Screenshot Shelf")
+            : LocalizedStringKey("Show Screenshot Shelf")
+    }
+
+    /// Why the screenshot shelf toggle is unavailable, when it is.
     ///
-    /// The shelf tip must call `showScreenshotShelf()`, not `toggleScreenshotShelf()`:
-    /// the toggle shows "Close the editor to show the screenshot shelf" while the
-    /// editor is open, so the button would answer a promise with a refusal.
-    ///
-    /// - Parameter tip: The tip the user acted on.
-    private func perform(_ tip: OnboardingTip) {
-        onboarding.recordTipShown(tip.id)
-        switch tip.id {
-        case OnboardingTips.area.id:
-            viewModel.captureArea()
-        case OnboardingTips.shelf.id:
-            viewModel.showScreenshotShelf()
-        default:
-            // Not actionable; nothing to run.
-            break
+    /// `canToggle` is `isEnabled && hasItems && !isRecordingShelfHidden`, and the
+    /// first two factors are published separately, so each branch below states a
+    /// fact the app already knows. The last branch is the only remaining cause,
+    /// not a guess. Returned as a second line on the same item because native menu
+    /// tooltips on disabled items are not reliable; the entry itself stays.
+    private var screenshotShelfUnavailableReason: String? {
+        guard !viewModel.canToggleScreenshotShelf else { return nil }
+        if !viewModel.isScreenshotShelfEnabled {
+            return AppLocalization.string("Screenshot shelf is off in Preferences.")
         }
+        if !viewModel.hasScreenshotShelfItems {
+            return AppLocalization.string("No screenshots in the shelf yet.")
+        }
+        return AppLocalization.string("Hidden while recording.")
     }
 
     private func menuModeLabel(_ item: RecordingMenuModeItem, isSelected: Bool) -> some View {

@@ -2,7 +2,8 @@ import HistoryCore
 import SwiftUI
 
 struct HistoryStorageDashboard: View {
-    let storageSizeGB: Double
+    @Binding var storageSizeGB: Double
+    let onCapacityCommit: () -> Void
 
     @State private var stats: HistoryStats?
     @State private var colorCount: Int?
@@ -15,7 +16,7 @@ struct HistoryStorageDashboard: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Image(systemName: "chart.pie.fill")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(.secondary)
                 Text("Storage Overview")
                     .font(.headline)
                 Spacer()
@@ -27,6 +28,10 @@ struct HistoryStorageDashboard: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
+
+            capacityControl
+
+            Divider()
 
             if isLoading {
                 HStack {
@@ -48,9 +53,37 @@ struct HistoryStorageDashboard: View {
                     .padding(.vertical, 24)
             }
         }
-        .padding(14)
-        .glassSurface(in: .rounded(14))
+        .padding(DS.Space.s14)
+        .flatPreferencesSurface(cornerRadius: DS.Corner.c14)
         .task { await refresh() }
+    }
+
+    /// The capacity limit lives beside the usage figures instead of in a second
+    /// card that repeated the same number. It stays available while statistics
+    /// are loading or unavailable.
+    private var capacityControl: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Maximum storage") {
+                HStack(spacing: 2) {
+                    Text(storageSizeGB, format: .number.precision(.fractionLength(1)))
+                        .font(.body.weight(.semibold))
+                        .monospacedDigit()
+                    Text(" GB")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Slider(
+                value: $storageSizeGB,
+                in: 0.1...10.0,
+                step: 0.1,
+                onEditingChanged: { isDragging in
+                    guard !isDragging else { return }
+                    onCapacityCommit()
+                }
+            )
+            .accessibilityLabel(Text("Maximum storage"))
+        }
     }
 
     @ViewBuilder
@@ -190,10 +223,7 @@ struct HistoryStorageDashboard: View {
             .gaugeStyle(.accessoryCircularCapacity)
             .tint(ratio > 0.85 ? .red : (ratio > 0.6 ? .orange : .green))
             .frame(width: 90, height: 90)
-
-            Text("of \(capGB.formatted(.number.precision(.fractionLength(1)))) GB limit")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .accessibilityLabel(Text("Storage used"))
         }
         .frame(maxWidth: .infinity)
     }

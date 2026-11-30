@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A sketch of the menu bar with the camera icon highlighted.
+/// A sketch of the menu bar with the Orbit menu-bar icon highlighted.
 ///
 /// Drawn rather than screenshotted: the real icon position depends on how many
 /// other menu-bar items the user runs, so a screenshot would show the wrong place
@@ -25,14 +25,12 @@ struct MenuBarDiagram: View {
                         .fill(.secondary.opacity(0.22))
                         .frame(width: 8, height: 8)
                 }
-                // The highlighted camera icon.
+                // The highlighted menu-bar icon.
                 ZStack {
                     RoundedRectangle(cornerRadius: DS.Corner.c6)
-                        .fill(Color.accentColor.opacity(0.18))
+                        .fill(DS.Semantic.orbitAccent.opacity(0.18))
                         .frame(width: 26, height: 20)
-                    Image(systemName: "camera.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                    MenuBarOrbitMarkView(size: 11)
                 }
                 Circle()
                     .fill(.secondary.opacity(0.22))
@@ -44,7 +42,7 @@ struct MenuBarDiagram: View {
             .overlay(alignment: .bottom) {
                 // The pointer, so the highlight is unambiguous.
                 Triangle()
-                    .fill(Color.accentColor.opacity(0.55))
+                    .fill(DS.Semantic.orbitAccent.opacity(0.55))
                     .frame(width: 10, height: 6)
                     .offset(x: 78, y: 6)
             }
@@ -97,7 +95,7 @@ struct CaptureFlowDiagram: View {
                             .frame(width: 72, height: 56)
                         Image(systemName: step.symbol)
                             .font(.system(size: 22, weight: .regular))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(DS.Semantic.orbitAccent)
                     }
                     Text(step.caption)
                         .font(DS.Typography.caption)

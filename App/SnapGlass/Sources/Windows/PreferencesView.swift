@@ -5,35 +5,45 @@ import SharedKit
 import SwiftUI
 
 struct PreferencesView: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var router: PreferencesRouter
     @State private var isSidebarCollapsed = false
     @State private var windowWidth = PreferencesSpacing.idealWindowWidth
 
     var body: some View {
-        GlassGroup {
-            HStack(alignment: .top, spacing: 12) {
-                sidebar
+        HStack(alignment: .top, spacing: 12) {
+            sidebar
 
-                content
-            }
-            .frame(
-                minWidth: PreferencesSpacing.minWindowWidth,
-                idealWidth: PreferencesSpacing.idealWindowWidth,
-                maxWidth: .infinity,
-                minHeight: PreferencesSpacing.minWindowHeight,
-                idealHeight: PreferencesSpacing.idealWindowHeight,
-                maxHeight: .infinity
-            )
-            .padding(12)
-            .background(.ultraThinMaterial)
-            .overlay(alignment: .topLeading) { windowTint }
-            .background { windowSizeReader }
+            content
         }
+        .frame(
+            minWidth: PreferencesSpacing.minWindowWidth,
+            idealWidth: PreferencesSpacing.idealWindowWidth,
+            maxWidth: .infinity,
+            minHeight: PreferencesSpacing.minWindowHeight,
+            idealHeight: PreferencesSpacing.idealWindowHeight,
+            maxHeight: .infinity
+        )
+        .padding(12)
+        .background { windowBackground }
+        .background { windowSizeReader }
+        .environment(\.usesFlatPreferencesSurfaces, true)
         .containerShape(
             RoundedRectangle(
                 cornerRadius: PreferencesSpacing.resolvedWindowCornerRadius(forWidth: windowWidth)
             )
         )
+    }
+
+    /// The window keeps a single material layer. With Reduce Transparency the
+    /// material is replaced by an opaque system colour instead of a faint tint.
+    @ViewBuilder
+    private var windowBackground: some View {
+        if reduceTransparency {
+            Color(nsColor: .windowBackgroundColor)
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
     }
 
     private var windowSizeReader: some View {
@@ -46,15 +56,6 @@ struct PreferencesView: View {
                     }
                 }
         }
-        .allowsHitTesting(false)
-    }
-
-    private var windowTint: some View {
-        LinearGradient(
-            colors: [Color.accentColor.opacity(0.08), .clear],
-            startPoint: .topLeading,
-            endPoint: .center
-        )
         .allowsHitTesting(false)
     }
 
@@ -85,8 +86,12 @@ struct PreferencesView: View {
         }
         .frame(width: isSidebarCollapsed ? 56 : 212)
         .frame(maxHeight: .infinity)
-        .glassSurface(in: .concentric(minimumRadius: 16), fallbackMaterial: .thinMaterial)
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(width: 1)
+                .allowsHitTesting(false)
+        }
         .animation(.easeInOut(duration: 0.2), value: isSidebarCollapsed)
     }
 
@@ -101,14 +106,11 @@ struct PreferencesView: View {
                 case .general: GeneralPreferencesView()
                 case .appearance: AppearancePreferencesView()
                 case .capture: CapturePreferencesView()
-                case .audioRecording: AudioRecordingPreferencesView()
-                case .recording: RecordingPreferencesView()
+                case .recording: RecordingPreferencesPage()
                 case .ocr: OCRPreferencesView()
                 case .shortcuts: ShortcutsPreferencesView()
                 case .history: HistoryPreferencesView()
-                case .updates: UpdatesPreferencesView()
-                case .about: AboutPreferencesView()
-                case .developer: DeveloperPreferencesView()
+                case .aboutAndUpdates: AboutAndUpdatesPreferencesPage()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -118,6 +120,8 @@ struct PreferencesView: View {
 }
 
 private struct PreferencesSidebarRow: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     let section: PreferencesSection
     let isSelected: Bool
     let collapsed: Bool
@@ -128,12 +132,9 @@ private struct PreferencesSidebarRow: View {
             HStack(spacing: 10) {
                 Image(systemName: section.systemImage)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.secondary)
                     .frame(width: 26, height: 26)
-                    .background(
-                        isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 7)
-                    )
+                    .accessibilityHidden(true)
 
                 if !collapsed {
                     Text(section.title)
@@ -142,25 +143,30 @@ private struct PreferencesSidebarRow: View {
                         .foregroundStyle(isSelected ? Color.primary : Color.secondary)
 
                     Spacer(minLength: 0)
-
-                    if isSelected {
-                        Circle()
-                            .fill(Color.accentColor)
-                            .frame(width: 6, height: 6)
-                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
             .padding(.horizontal, collapsed ? 0 : 8)
             .padding(.vertical, 6)
             .contentShape(Rectangle())
-            .glassInteractive(
-                in: .rounded(8),
-                tinted: isSelected
+            .background(
+                selectionBackground,
+                in: RoundedRectangle(cornerRadius: DS.Corner.c8, style: .continuous)
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(section.title))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Selection is carried by a quiet fill plus weight and icon colour, never by
+    /// transparency alone. Reduce Transparency uses a real system selection fill.
+    private var selectionBackground: Color {
+        guard isSelected else { return .clear }
+        if reduceTransparency {
+            return Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
+        }
+        return DS.Semantic.orbitAccent.opacity(0.14)
     }
 }
 
@@ -181,6 +187,8 @@ struct GeneralPreferencesView: View {
                 startupCard
 
                 dockCard
+
+                AdvancedPreferencesCards()
             }
         }
         .task {
@@ -291,6 +299,7 @@ struct OCRPreferencesView: View {
     private var confidenceThreshold = PreferenceDefaults.ocrConfidenceThreshold
     @AppStorage(PreferenceKeys.ocrEngine)
     private var engine = PreferenceDefaults.ocrEngine
+    @State private var showsLanguageDetails = false
 
     var body: some View {
         ScrollView {
@@ -309,6 +318,12 @@ struct OCRPreferencesView: View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "text.viewfinder", title: "Recognition")
 
+            Picker("OCR Engine:", selection: $engine) {
+                Text("Apple Vision").tag("vision")
+                Text("Tesseract (Vision fallback)").tag("tesseract")
+            }
+            .pickerStyle(.menu)
+
             Picker("Language Priority:", selection: $languagePriority) {
                 Text("Automatic").tag("auto")
                 Text("English First").tag("en")
@@ -320,26 +335,55 @@ struct OCRPreferencesView: View {
 
             Divider()
 
-            VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
-                Text("Enabled Languages")
-                    .font(.headline)
-
-                ForEach(OCRLanguageOption.allCases) { option in
-                    Toggle(option.displayName, isOn: enabledBinding(for: option.code))
+            DisclosureGroup(isExpanded: $showsLanguageDetails) {
+                VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
+                    ForEach(OCRLanguageOption.allCases) { option in
+                        Toggle(option.displayName, isOn: enabledBinding(for: option.code))
+                    }
                 }
+                .padding(.top, 4)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text("Enabled Languages")
+                            .font(.subheadline.weight(.semibold))
 
-                PreferencesCardCaption(
-                    text: LocalizedStringKey(
-                        "Disable languages you rarely use to prevent visually similar characters "
-                            + "(such as Japanese kanji and Chinese hanzi) from being misrecognized."
-                    ))
+                        Spacer(minLength: 0)
+
+                        Text(
+                            verbatim:
+                                "\(enabledLanguages.count)/\(OCRLanguageOption.allCases.count)"
+                        )
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    }
+
+                    enabledLanguageSummary
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
-            Picker("OCR Engine:", selection: $engine) {
-                Text("Apple Vision").tag("vision")
-                Text("Tesseract (Vision fallback)").tag("tesseract")
-            }
-            .pickerStyle(.menu)
+            PreferencesCardCaption(
+                text: LocalizedStringKey(
+                    "Disable languages you rarely use to prevent visually similar characters "
+                        + "(such as Japanese kanji and Chinese hanzi) from being misrecognized."
+                ))
+        }
+    }
+
+    /// Names the languages that are actually on, so collapsing the switches never
+    /// hides the current selection; VoiceOver reads the same names from the label.
+    private var enabledLanguageSummary: Text {
+        let enabled = OCRLanguageOption.allCases.filter { enabledLanguages.contains($0.code) }
+        guard !enabled.isEmpty else { return Text("None") }
+
+        return enabled.enumerated().reduce(Text("")) { summary, item in
+            summary
+                + (item.offset == 0 ? Text("") : Text(", "))
+                + Text(item.element.displayName)
         }
     }
 
@@ -465,7 +509,7 @@ struct ShortcutsPreferencesView: View {
                 } icon: {
                     Image(systemName: "pin")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.secondary)
                         .frame(width: 18)
                 }
                 .frame(width: 200, alignment: .leading)
@@ -505,7 +549,7 @@ struct ShortcutsPreferencesView: View {
             } icon: {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 18)
             }
             .frame(width: 200, alignment: .leading)

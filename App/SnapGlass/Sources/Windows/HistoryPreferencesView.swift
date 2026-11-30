@@ -44,8 +44,6 @@ struct HistoryPreferencesView: View {
 
                 retentionCard
 
-                storageCard
-
                 colorHistoryCard
 
                 saveCard
@@ -80,7 +78,9 @@ struct HistoryPreferencesView: View {
     }
 
     private var dashboardCard: some View {
-        HistoryStorageDashboard(storageSizeGB: storageSize)
+        HistoryStorageDashboard(storageSizeGB: $storageSize) {
+            requestPolicyChange()
+        }
     }
 
     private var retentionCard: some View {
@@ -112,6 +112,8 @@ struct HistoryPreferencesView: View {
             }
 
             if !keepIndefinitely {
+                Divider()
+
                 TriValueControl(
                     title: "Retention period",
                     unit: "days",
@@ -131,34 +133,6 @@ struct HistoryPreferencesView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Check the application support folder permissions")
-        }
-    }
-
-    private var storageCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "internaldrive", title: "Maximum storage")
-
-            LabeledContent {
-                HStack(spacing: 2) {
-                    Text(storageSize, format: .number.precision(.fractionLength(1)))
-                        .font(.body.weight(.semibold))
-                        .monospacedDigit()
-                    Text(" GB")
-                        .foregroundColor(.secondary)
-                }
-            } label: {
-                Text("Capacity")
-            }
-
-            Slider(
-                value: $storageSize,
-                in: 0.1...10.0,
-                step: 0.1,
-                onEditingChanged: { isDragging in
-                    guard !isDragging else { return }
-                    requestPolicyChange()
-                }
-            )
         }
     }
 

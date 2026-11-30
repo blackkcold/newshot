@@ -132,14 +132,14 @@ struct LibrarySidebar: View {
                 Text("\(viewModel.count(for: section))")
                     .font(DS.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(selected ? Color.accentColor : .secondary)
+                    .foregroundStyle(selected ? DS.Semantic.orbitAccent : .secondary)
             }
             .font(DS.Typography.body)
-            .foregroundStyle(selected ? Color.accentColor : .primary)
+            .foregroundStyle(selected ? DS.Semantic.orbitAccent : .primary)
             .padding(.horizontal, 7)
             .frame(minHeight: 28)
             .background(
-                selected ? Color.accentColor.opacity(0.13) : Color.clear,
+                selected ? DS.Semantic.orbitAccent.opacity(0.13) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 6, style: .continuous)
             )
             .contentShape(Rectangle())

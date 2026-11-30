@@ -82,10 +82,8 @@ struct PermissionGuideView: View {
         VStack(spacing: 20) {
             Spacer()
 
-            // 图标
-            Image(systemName: "camera.viewfinder")
-                .font(.system(size: 48))
-                .foregroundColor(.accentColor)
+            // 图标：与关于页、Dock 使用同一枚应用图标表示 SnapGlass 身份。
+            AppIdentityMark(size: 72)
 
             // 标题
             Text("Screen Capture Required")

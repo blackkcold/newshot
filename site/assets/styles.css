@@ -3,8 +3,8 @@
 :root {
   color-scheme: light;
   --bg: #f5f5f7;
-  --bg-glow-a: rgba(10, 132, 255, 0.14);
-  --bg-glow-b: rgba(94, 92, 230, 0.12);
+  --bg-glow-a: rgba(81, 69, 174, 0.14);
+  --bg-glow-b: rgba(170, 160, 255, 0.12);
   --surface: #ffffff;
   --surface-2: #f0f0f3;
   --surface-3: #e8e8ed;
@@ -13,10 +13,11 @@
   --muted-2: #636366;
   --line: rgba(0, 0, 0, 0.09);
   --line-strong: rgba(0, 0, 0, 0.14);
-  --accent: #0a84ff;
-  --accent-2: #5e5ce6;
-  --accent-soft: rgba(10, 132, 255, 0.1);
+  --accent: #5145AE;
+  --accent-soft: rgba(81, 69, 174, 0.12);
   --accent-contrast: #ffffff;
+  --accent-shadow: rgba(81, 69, 174, 0.24);
+  --accent-shadow-strong: rgba(81, 69, 174, 0.32);
   --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.07);
   --shadow-md: 0 20px 50px rgba(0, 0, 0, 0.11);
   --shadow-lg: 0 36px 90px rgba(0, 0, 0, 0.18);
@@ -31,8 +32,8 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #08080a;
-  --bg-glow-a: rgba(10, 132, 255, 0.2);
-  --bg-glow-b: rgba(94, 92, 230, 0.17);
+  --bg-glow-a: rgba(170, 160, 255, 0.16);
+  --bg-glow-b: rgba(81, 69, 174, 0.22);
   --surface: #141417;
   --surface-2: #1b1b20;
   --surface-3: #24242b;
@@ -41,9 +42,11 @@
   --muted-2: #8a8a90;
   --line: rgba(255, 255, 255, 0.1);
   --line-strong: rgba(255, 255, 255, 0.18);
-  --accent: #4da3ff;
-  --accent-2: #8b87ff;
-  --accent-soft: rgba(77, 163, 255, 0.14);
+  --accent: #AAA0FF;
+  --accent-soft: rgba(170, 160, 255, 0.16);
+  --accent-contrast: #0B0A14;
+  --accent-shadow: rgba(170, 160, 255, 0.18);
+  --accent-shadow-strong: rgba(170, 160, 255, 0.26);
   --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 20px 50px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 36px 90px rgba(0, 0, 0, 0.55);
@@ -111,6 +114,13 @@ button {
   left: 0;
 }
 
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .container {
   width: min(1120px, calc(100% - 48px));
   margin-inline: auto;
@@ -157,15 +167,15 @@ button {
   border-radius: 9px;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, #2f8cff 0%, #5e5ce6 58%, #9a5cff 100%);
-  box-shadow: 0 6px 16px rgba(10, 132, 255, 0.28);
-  color: #fff;
+  box-shadow: 0 6px 16px var(--accent-shadow);
   flex: none;
+  overflow: hidden;
 }
 
-.logo-mark svg {
-  width: 18px;
-  height: 18px;
+.logo-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .nav-links {
@@ -315,10 +325,7 @@ button {
 }
 
 .gradient-text {
-  background: linear-gradient(100deg, var(--accent) 0%, var(--accent-2) 62%, #c05cff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent);
 }
 
 .hero-lead {
@@ -339,15 +346,15 @@ button {
 
 .primary-button {
   padding: 12px 22px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--accent);
   color: var(--accent-contrast);
-  box-shadow: 0 12px 28px rgba(10, 132, 255, 0.28);
+  box-shadow: 0 12px 28px var(--accent-shadow);
   font-size: 15px;
 }
 
 .primary-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 34px rgba(10, 132, 255, 0.34);
+  box-shadow: 0 18px 34px var(--accent-shadow-strong);
 }
 
 .primary-button svg,
@@ -479,7 +486,7 @@ button {
 }
 
 .shot-b {
-  background: linear-gradient(135deg, #a78bfa 0%, #5e5ce6 100%);
+  background: linear-gradient(135deg, #AAA0FF 0%, #5145AE 100%);
 }
 
 .shot-c {
@@ -904,8 +911,8 @@ button {
   padding: 44px;
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(620px 340px at 0% 0%, rgba(10, 132, 255, 0.34), transparent 68%),
-    radial-gradient(560px 320px at 100% 100%, rgba(94, 92, 230, 0.3), transparent 70%),
+    radial-gradient(620px 340px at 0% 0%, rgba(81, 69, 174, 0.38), transparent 68%),
+    radial-gradient(560px 320px at 100% 100%, rgba(170, 160, 255, 0.2), transparent 70%),
     linear-gradient(150deg, #0b0b0f 0%, #14141a 100%);
   color: #f5f5f7;
   box-shadow: var(--shadow-lg);

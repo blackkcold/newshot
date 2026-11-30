@@ -11,8 +11,8 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "PingFang SC", sans-serif;
       background:
-        radial-gradient(700px 520px at 8% 0%, rgba(10, 132, 255, 0.38), transparent 68%),
-        radial-gradient(620px 520px at 100% 100%, rgba(94, 92, 230, 0.34), transparent 70%),
+        radial-gradient(700px 520px at 8% 0%, rgba(81, 69, 174, 0.42), transparent 68%),
+        radial-gradient(620px 520px at 100% 100%, rgba(170, 160, 255, 0.18), transparent 70%),
         linear-gradient(145deg, #08080a 0%, #101017 100%);
       color: #f5f5f7;
       -webkit-font-smoothing: antialiased;
@@ -47,12 +47,12 @@
       width: 46px;
       height: 46px;
       border-radius: 13px;
-      display: grid;
-      place-items: center;
-      background: linear-gradient(140deg, #2f8cff 0%, #5e5ce6 58%, #9a5cff 100%);
-      box-shadow: 0 12px 28px rgba(10, 132, 255, 0.36);
+      display: block;
+      overflow: hidden;
+      flex: none;
+      box-shadow: 0 12px 28px rgba(81, 69, 174, 0.4);
     }
-    .logo svg { width: 28px; height: 28px; }
+    .logo img { width: 100%; height: 100%; display: block; }
     .eyebrow {
       margin-top: 34px;
       display: flex;
@@ -73,10 +73,7 @@
       font-weight: 700;
     }
     .gradient {
-      background: linear-gradient(100deg, #4da3ff 0%, #8b87ff 60%, #c05cff 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      color: #AAA0FF;
     }
     p {
       margin: 24px 0 0;
@@ -98,7 +95,7 @@
       font-weight: 600;
       color: #d8d8de;
     }
-    .url strong { color: #8ec5ff; font-weight: 600; }
+    .url strong { color: #AAA0FF; font-weight: 600; }
 
     .right {
       position: relative;
@@ -132,7 +129,7 @@
     .shot:nth-child(2) { transform: rotate(1.2deg) translateY(-6px); }
     .shot:nth-child(3) { transform: rotate(3deg) translateY(1px); }
     .a { background: linear-gradient(135deg, #f7a06d 0%, #e15b5b 100%); }
-    .b { background: linear-gradient(135deg, #a78bfa 0%, #5e5ce6 100%); outline: 2px dashed rgba(255, 255, 255, 0.72); outline-offset: 4px; }
+    .b { background: linear-gradient(135deg, #AAA0FF 0%, #5145AE 100%); outline: 2px dashed rgba(255, 255, 255, 0.72); outline-offset: 4px; }
     .c { background: linear-gradient(135deg, #6ab3ff 0%, #3b82f6 62%, #3450d8 100%); }
     .shot::before {
       content: "";
@@ -190,10 +187,7 @@
     <div class="left">
       <div class="brand">
         <span class="logo">
-          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round">
-            <circle cx="12" cy="12" r="4.2"/>
-            <path d="M12 3.5v2.1M12 18.4v2.1M3.5 12h2.1M18.4 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/>
-          </svg>
+          <img src="assets/favicon.svg" alt="" width="46" height="46">
         </span>
         <span>SnapGlass</span>
       </div>
