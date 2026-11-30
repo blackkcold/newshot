@@ -10,6 +10,8 @@ struct MenuBarView: View {
     @EnvironmentObject private var router: PreferencesRouter
     @EnvironmentObject private var updater: UpdaterManager
     @EnvironmentObject private var onboarding: OnboardingRuntime
+    @AppStorage(PreferenceKeys.fogMenuEnabled)
+    private var fogMenuEnabled = PreferenceDefaults.fogMenuEnabled
 
     var body: some View {
         if let update = updater.availableUpdate {
@@ -59,6 +61,14 @@ struct MenuBarView: View {
             .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
         }
         .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
+
+        if fogMenuEnabled {
+            Button("Quick Menu") {
+                viewModel.toggleFogMenu()
+            }
+            .globalKeyboardShortcut(.fogQuickMenu)
+            .disabled(viewModel.isCapturing || viewModel.isScrollCaptureActive)
+        }
 
         if viewModel.isScrollCaptureActive {
             Button {
