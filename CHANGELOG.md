@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-11-30
+
+### Added
+-
+
+### Fixed
+-
+
+### Changed
+-
+
 ### Added
 - 深雾快捷菜单：按 `⌃⌥Space`（可在「设置 → 快捷键 → Quick Menu」改）在鼠标附近打开一个无环、无扇区线的径向菜单，8 个纯图标动作复用现有的区域/窗口/全屏截图、屏幕/音频录制、剪贴板 OCR、截图架与历史图库入口；面板不激活 SnapGlass，指针方向高亮、其余退灰，中心死区不选中任何项。动作数量可设为 4–8 项、顺序可调；不可用的动作保留原位置并退灰，在中心名称与 VoiceOver 中说明原因，确认时不会静默失败。执行动作前面板先 `orderOut` 并重设 `sharingType = .none`，再沉降一帧后调用原入口，因此不会进入 SnapGlass 自己的截图或录屏。支持 Esc/方向键/Tab/Return/数字键、VoiceOver 标签与播报、降低动效与降低透明度、多屏边缘夹取。未新增任何系统权限；第三方录屏软件仍可能录到面板，不在控制范围内。
 
