@@ -45,18 +45,20 @@ guard sourceImage.size.width > 0, sourceImage.size.width == sourceImage.size.hei
 }
 
 for iconSize in iconSizes {
-    guard let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: iconSize.pixels,
-        pixelsHigh: iconSize.pixels,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    ) else {
+    guard
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: iconSize.pixels,
+            pixelsHigh: iconSize.pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    else {
         fail("could not allocate \(iconSize.pixels)x\(iconSize.pixels) bitmap")
     }
 

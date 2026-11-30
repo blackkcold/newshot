@@ -11,22 +11,24 @@ enum DS {
     enum Semantic {
         /// Orbit 品牌语义强调色，按宿主外观适配并保持不透明。
         static let orbitAccent = Color(
-            nsColor: NSColor(name: nil, dynamicProvider: { appearance in
-                if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+            nsColor: NSColor(
+                name: nil,
+                dynamicProvider: { appearance in
+                    if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+                        return NSColor(
+                            srgbRed: 170.0 / 255.0,
+                            green: 160.0 / 255.0,
+                            blue: 255.0 / 255.0,
+                            alpha: 1
+                        )
+                    }
                     return NSColor(
-                        srgbRed: 170.0 / 255.0,
-                        green: 160.0 / 255.0,
-                        blue: 255.0 / 255.0,
+                        srgbRed: 81.0 / 255.0,
+                        green: 69.0 / 255.0,
+                        blue: 174.0 / 255.0,
                         alpha: 1
                     )
-                }
-                return NSColor(
-                    srgbRed: 81.0 / 255.0,
-                    green: 69.0 / 255.0,
-                    blue: 174.0 / 255.0,
-                    alpha: 1
-                )
-            })
+                })
         )
     }
 
