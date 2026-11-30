@@ -381,6 +381,7 @@ struct ShortcutsPreferencesView: View {
         ScrollView {
             PreferencesCardGrid {
                 globalShortcutsCard
+                QuickMenuPreferencesCard()
                 areaSelectionCard
             }
         }

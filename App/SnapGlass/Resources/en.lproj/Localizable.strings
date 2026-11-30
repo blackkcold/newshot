@@ -241,6 +241,45 @@
 
 "Capture Next Scroll Frame (%lld)" = "Capture Next Scroll Frame (%lld)";
 
+// MARK: - Quick Menu
+
+"Quick Menu" = "Quick Menu";
+"Quick menu, %d actions" = "Quick menu, %d actions";
+"Press Return to run" = "Press Return to run";
+"A capture is in progress." = "A capture is in progress.";
+"A scrolling capture is in progress." = "A scrolling capture is in progress.";
+"A recording is in progress." = "A recording is in progress.";
+"The screenshot shelf is turned off." = "The screenshot shelf is turned off.";
+"The screenshot shelf is unavailable right now." = "The screenshot shelf is unavailable right now.";
+"Close the editor to use the screenshot shelf." = "Close the editor to use the screenshot shelf.";
+"Enable Quick Menu" = "Enable Quick Menu";
+"Show a quick menu of actions at the pointer." = "Show a quick menu of actions at the pointer.";
+"Shortcut" = "Shortcut";
+"No shortcut set." = "No shortcut set.";
+"Actions" = "Actions";
+"Hidden" = "Hidden";
+"Move %@ up" = "Move %@ up";
+"Move %@ down" = "Move %@ down";
+"Reset Quick Menu" = "Reset Quick Menu";
+"Unavailable actions keep their position and appear dimmed." = "Unavailable actions keep their position and appear dimmed.";
+"Quick Menu Preview" = "Quick Menu Preview";
+"Open Quick Menu Preview" = "Open Quick Menu Preview";
+"Diameter" = "Diameter";
+"Ring radius" = "Ring radius";
+"Fade start" = "Fade start";
+"Fade end" = "Fade end";
+"Rest opacity" = "Rest opacity";
+"Dimmed opacity" = "Dimmed opacity";
+"Unavailable opacity" = "Unavailable opacity";
+"Dead zone" = "Dead zone";
+"Simulate reduced motion" = "Simulate reduced motion";
+"Simulate reduced transparency" = "Simulate reduced transparency";
+"Simulate unavailable" = "Simulate unavailable";
+"Copy Diagnostics" = "Copy Diagnostics";
+"Export PNG…" = "Export PNG…";
+"Diagnostics copied." = "Diagnostics copied.";
+"Export failed." = "Export failed.";
+
 // MARK: - Permission Guide
 
 "Permission granted" = "Permission granted";

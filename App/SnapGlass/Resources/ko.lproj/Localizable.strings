@@ -241,6 +241,45 @@
 
 "Capture Next Scroll Frame (%lld)" = "다음 스크롤 프레임 캡처(%lld)";
 
+// MARK: - Quick Menu
+
+"Quick Menu" = "빠른 메뉴";
+"Quick menu, %d actions" = "빠른 메뉴, %d개 동작";
+"Press Return to run" = "Return 키로 실행";
+"A capture is in progress." = "캡처가 진행 중입니다.";
+"A scrolling capture is in progress." = "스크롤 캡처가 진행 중입니다.";
+"A recording is in progress." = "녹화가 진행 중입니다.";
+"The screenshot shelf is turned off." = "스크린샷 보관함이 꺼져 있습니다.";
+"The screenshot shelf is unavailable right now." = "스크린샷 보관함을 지금 사용할 수 없습니다.";
+"Close the editor to use the screenshot shelf." = "스크린샷 보관함을 사용하려면 편집기를 닫으십시오.";
+"Enable Quick Menu" = "빠른 메뉴 사용";
+"Show a quick menu of actions at the pointer." = "포인터 위치에 동작 빠른 메뉴를 표시합니다.";
+"Shortcut" = "단축키";
+"No shortcut set." = "설정된 단축키가 없습니다.";
+"Actions" = "동작";
+"Hidden" = "숨김";
+"Move %@ up" = "%@ 위로 이동";
+"Move %@ down" = "%@ 아래로 이동";
+"Reset Quick Menu" = "빠른 메뉴 초기화";
+"Unavailable actions keep their position and appear dimmed." = "사용할 수 없는 동작은 위치를 유지한 채 흐리게 표시됩니다.";
+"Quick Menu Preview" = "빠른 메뉴 미리보기";
+"Open Quick Menu Preview" = "빠른 메뉴 미리보기 열기";
+"Diameter" = "지름";
+"Ring radius" = "아이콘 반지름";
+"Fade start" = "페이드 시작";
+"Fade end" = "페이드 끝";
+"Rest opacity" = "정지 불투명도";
+"Dimmed opacity" = "흐림 불투명도";
+"Unavailable opacity" = "사용 불가 불투명도";
+"Dead zone" = "데드 존 반지름";
+"Simulate reduced motion" = "동작 줄이기 시뮬레이션";
+"Simulate reduced transparency" = "투명도 줄이기 시뮬레이션";
+"Simulate unavailable" = "사용 불가 시뮬레이션";
+"Copy Diagnostics" = "진단 정보 복사";
+"Export PNG…" = "PNG 내보내기…";
+"Diagnostics copied." = "진단 정보를 복사했습니다.";
+"Export failed." = "내보내기에 실패했습니다.";
+
 // MARK: - Permission Guide
 
 "Permission granted" = "권한이 부여되었습니다";

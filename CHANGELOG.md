@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- 深雾快捷菜单：按 `⌃⌥Space`（可在「设置 → 快捷键 → Quick Menu」改）在鼠标附近打开一个无环、无扇区线的径向菜单，8 个纯图标动作复用现有的区域/窗口/全屏截图、屏幕/音频录制、剪贴板 OCR、截图架与历史图库入口；面板不激活 SnapGlass，指针方向高亮、其余退灰，中心死区不选中任何项。动作数量可设为 4–8 项、顺序可调；不可用的动作保留原位置并退灰，在中心名称与 VoiceOver 中说明原因，确认时不会静默失败。执行动作前面板先 `orderOut` 并重设 `sharingType = .none`，再沉降一帧后调用原入口，因此不会进入 SnapGlass 自己的截图或录屏。支持 Esc/方向键/Tab/Return/数字键、VoiceOver 标签与播报、降低动效与降低透明度、多屏边缘夹取。未新增任何系统权限；第三方录屏软件仍可能录到面板，不在控制范围内。
+
 ### Fixed
 - 发版脚本会在发版分支上直接打 tag：`bump-version.sh` 原本自己执行 `git tag vX.Y.Z`，而 `main` 只接受 PR 且以 squash 合并，分支上的提交会被丢弃 —— 这个 tag 因此指向一个不在 main 历史里的提交，推上去的也不是 main 的祖先。现在脚本只负责改版本号并提交，tag 由发版流程在合并后的提交上创建（见 `Docs/RELEASE.md`）。
 - `bump-version.sh` 的 CHANGELOG 插入静默失效且失败会留下半改的工作区：插入锚点写的是 `## [0.1.0]`，而 `CHANGELOG.md` 里没有这一行，`sed` 匹配不到就什么都不做、也不报错；而版本号文件在插入之前就被改写了，一旦插入失败退出，工作区已经处于「版本号改了、CHANGELOG 没改」的半途状态。现在改为在 `## [Unreleased]` 下插入，缺锚点或 `project.yml` 缺 `MARKETING_VERSION` 时**先**报错退出，不写任何文件。

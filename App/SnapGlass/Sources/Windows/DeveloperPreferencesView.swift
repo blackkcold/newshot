@@ -36,6 +36,17 @@ struct DeveloperPreferencesView: View {
                             isOn: $shareCanvasPreview
                         )
                     }
+
+                    #if DEBUG
+                        PreferencesCard {
+                            PreferencesCardHeader(systemImage: "circle.hexagongrid", title: "Quick Menu Preview")
+
+                            Button("Open Quick Menu Preview") {
+                                FogMenuPreviewPresenter.show()
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    #endif
                 }
             }
         }

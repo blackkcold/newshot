@@ -81,6 +81,15 @@ public final class CaptureViewModel: ObservableObject {
     /// Closure to open a specific window by ID
     public var openWindow: ((String) -> Void)?
 
+    /// The fog quick menu controller, created on first use.
+    ///
+    /// Lazy because most sessions never open the menu, and the controller builds
+    /// a panel window the first time it presents.
+    lazy var fogMenuController = FogMenuController(
+        surfaceFactory: { FogMenuPanel() },
+        dispatcher: { [weak self] in self }
+    )
+
     /// Called once a capture has been published to the shelf.
     ///
     /// Onboarding uses it to advance the post-permission tutorial, which is chained:
@@ -187,6 +196,10 @@ public final class CaptureViewModel: ObservableObject {
 
         HotKeyManager.shared.onScreenshotShelf = { [weak self] in
             self?.toggleScreenshotShelf()
+        }
+
+        HotKeyManager.shared.onFogQuickMenu = { [weak self] in
+            self?.toggleFogMenu()
         }
     }
 

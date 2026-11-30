@@ -27,6 +27,16 @@ extension KeyboardShortcuts.Name {
 
     /// Optional shortcut for starting an audio-only recording. No key is registered by default.
     public static let audioRecording = Self("audioRecording")
+
+    /// Shortcut that opens the fog quick menu (Default: ⌃⌥Space).
+    ///
+    /// The default is stored into `UserDefaults` the first time this name is
+    /// created, which is why the menu can be discoverable without a first-run
+    /// setup step. Users can clear or change it in Settings.
+    public static let fogQuickMenu = Self(
+        "fogQuickMenu",
+        default: .init(.space, modifiers: [.control, .option])
+    )
 }
 
 // MARK: - HotKeyManager
@@ -60,10 +70,18 @@ public final class HotKeyManager: ObservableObject {
     /// Action triggered when the optional audio-recording shortcut is pressed.
     public var onAudioRecording: (() -> Void)?
 
+    /// Action triggered when the fog quick menu shortcut is pressed.
+    public var onFogQuickMenu: (() -> Void)?
+
+    /// Token for the defaults observer that keeps the fog menu registration in sync.
+    private var fogMenuDefaultsObserver: (any NSObjectProtocol)?
+
     // MARK: - Initialization
 
     private init() {
         setupShortcuts()
+        refreshFogMenuRegistration()
+        observeFogMenuPreferences()
     }
 
     // MARK: - Setup
@@ -95,6 +113,52 @@ public final class HotKeyManager: ObservableObject {
 
         KeyboardShortcuts.onKeyUp(for: .audioRecording) { [weak self] in
             self?.onAudioRecording?()
+        }
+
+        KeyboardShortcuts.onKeyUp(for: .fogQuickMenu) { [weak self] in
+            self?.onFogQuickMenu?()
+        }
+    }
+
+    // MARK: - Fog Quick Menu Registration
+
+    /// Applies the stored enable flag and shortcut to the fog quick menu hot key.
+    ///
+    /// `KeyboardShortcuts` registers a name as soon as a handler is attached, so
+    /// a disabled menu would still steal its combination. Disabling the name
+    /// returns the combination to the system and to other apps; enabling it again
+    /// happens whenever Settings, the menu bar, or a defaults change flips the
+    /// flag or assigns a new shortcut.
+    public func refreshFogMenuRegistration() {
+        let isEnabled =
+            FogMenuPreferences.load().isEnabled
+            && KeyboardShortcuts.getShortcut(for: .fogQuickMenu) != nil
+        if isEnabled {
+            KeyboardShortcuts.enable(.fogQuickMenu)
+        } else {
+            KeyboardShortcuts.disable(.fogQuickMenu)
+        }
+    }
+
+    /// Stops observing preference changes.
+    ///
+    /// Safe to call more than once. The shared instance never needs it; it exists
+    /// so previews and focused tests can tear the manager down cleanly.
+    public func invalidate() {
+        guard let observer = fogMenuDefaultsObserver else { return }
+        NotificationCenter.default.removeObserver(observer)
+        fogMenuDefaultsObserver = nil
+    }
+
+    private func observeFogMenuPreferences() {
+        fogMenuDefaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshFogMenuRegistration()
+            }
         }
     }
 }

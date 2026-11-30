@@ -297,6 +297,18 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 
 ---
 
+## 深雾快捷菜单（Fog Quick Menu）
+
+- 纯模型在 `Packages/SharedKit/Sources/FogMenu`：动作目录、配置清洗（4–8 项、8 项全量顺序、未知/重复丢弃）、可用性与打开守卫、视觉 token 与动效解析、角度/死区/夹取几何。SharedKit 不依赖 AppKit/SwiftUI。
+- 呈现层在 `App/SnapGlass/Sources/FogMenu`：`FogMenuModel`（`ObservableObject`）、`FogMenuView` / `FogMenuItemView`（SwiftUI）、`FogMenuSurface` 协议与 `NSVisualEffectView` 深雾表面（径向 alpha 掩膜）、`FogMenuPanel`（非激活 `NSPanel`）、`FogMenuController`（状态机、键盘/鼠标监视器、生命周期观察者）。
+- 动作分发只有一个入口：`CaptureViewModel` 实现 `FogMenuActionDispatching`，每个槽位调用菜单栏已有的方法，不复制截图/录屏/OCR/历史逻辑。
+- “不入镜”的顺序是硬约束：`dismiss` 先停呈现并移除输入监视器与观察者 → 等待关闭动画 → `orderOut` → 重设 `sharingType`（Showcase 模式除外）→ 沉降（`settleDelay`，总等待 ≤ 250ms）→ 释放面板 → 才执行动作。
+- 坐标约定：`FogMenuLayout` 使用面板局部坐标（左上原点、y 向下、槽位 0 在正上方）；只有 `clampedOrigin(preferredCenter:panelSize:visibleFrame:margin:)` 使用 AppKit 屏幕坐标并返回左下角原点。
+- 深雾来自系统材质 + 径向 alpha 掩膜，不使用任何屏幕取帧；降低透明度时改为不透明底色 + 窄羽化；降低动效时所有时长归零且不缩放，但沉降保留。
+- DEBUG 预览（`FogMenuPreviewPanel`）在合成背景上托管真实的 `FogMenuView`，可调参、模拟不可用/降动效/降透明度并导出 PNG，不进入 Release 构建路径。
+
+---
+
 ## 技术选型
 
 | 域 | 选择 |
