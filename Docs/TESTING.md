@@ -138,4 +138,6 @@ ls -l ~/Movies/SnapGlass/Recordings/.SnapGlassSessions/
 - 真实 AppKit 绘制：`App/SnapGlass/EditorTests` 的离屏渲染用例；
 - 真实录制路径/权限/主线程：新增 `scripts/agent-scenarios/*.json`，必要时扩展 `AgentScenario` 与 `AgentRunner`。
 
+深雾快捷菜单本轮**未新增**自动化测试：配置清洗、可用性、几何与关闭顺序只经过编译/类型检查与静态复核；真实快捷键、多屏/接缝、截图与录屏“不入镜”、VoiceOver、降低动效/透明度由用户人工验收。
+
 最后更新：2026-11-23

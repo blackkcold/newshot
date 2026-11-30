@@ -243,6 +243,45 @@
 
 "Capture Next Scroll Frame (%lld)" = "次のスクロールフレームを撮影（%lld）";
 
+// MARK: - Quick Menu
+
+"Quick Menu" = "クイックメニュー";
+"Quick menu, %d actions" = "クイックメニュー、%d 個のアクション";
+"Press Return to run" = "Return キーで実行";
+"A capture is in progress." = "キャプチャを実行中です。";
+"A scrolling capture is in progress." = "スクロールキャプチャを実行中です。";
+"A recording is in progress." = "録画を実行中です。";
+"The screenshot shelf is turned off." = "スクリーンショットシェルフはオフです。";
+"The screenshot shelf is unavailable right now." = "スクリーンショットシェルフは現在使用できません。";
+"Close the editor to use the screenshot shelf." = "スクリーンショットシェルフを使うにはエディタを閉じてください。";
+"Enable Quick Menu" = "クイックメニューを有効にする";
+"Show a quick menu of actions at the pointer." = "ポインタの位置にアクションのクイックメニューを表示します。";
+"Shortcut" = "ショートカット";
+"No shortcut set." = "ショートカットが設定されていません。";
+"Actions" = "アクション";
+"Hidden" = "非表示";
+"Move %@ up" = "%@ を上へ移動";
+"Move %@ down" = "%@ を下へ移動";
+"Reset Quick Menu" = "クイックメニューをリセット";
+"Unavailable actions keep their position and appear dimmed." = "使用できないアクションは位置を保ったまま淡色表示になります。";
+"Quick Menu Preview" = "クイックメニュープレビュー";
+"Open Quick Menu Preview" = "クイックメニュープレビューを開く";
+"Diameter" = "直径";
+"Ring radius" = "アイコンの半径";
+"Fade start" = "フェード開始";
+"Fade end" = "フェード終了";
+"Rest opacity" = "静止時の不透明度";
+"Dimmed opacity" = "淡色時の不透明度";
+"Unavailable opacity" = "使用不可時の不透明度";
+"Dead zone" = "デッドゾーン半径";
+"Simulate reduced motion" = "低減モーションをシミュレート";
+"Simulate reduced transparency" = "透明度低減をシミュレート";
+"Simulate unavailable" = "使用不可をシミュレート";
+"Copy Diagnostics" = "診断情報をコピー";
+"Export PNG…" = "PNG を書き出す…";
+"Diagnostics copied." = "診断情報をコピーしました。";
+"Export failed." = "書き出しに失敗しました。";
+
 // MARK: - Permission Guide
 
 "Permission granted" = "権限が付与されました";

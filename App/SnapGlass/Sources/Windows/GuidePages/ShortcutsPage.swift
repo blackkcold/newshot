@@ -101,7 +101,7 @@ struct GuideShortcutRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if let badge = badge(for: conflict) {
+                if let badge = ShortcutConflictPresentation.badge(for: conflict) {
                     Image(systemName: badge.symbol)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(badge.tint)
@@ -112,7 +112,7 @@ struct GuideShortcutRow: View {
                     .fixedSize()
             }
 
-            if let message = message(for: conflict) {
+            if let message = ShortcutConflictPresentation.message(for: conflict) {
                 HStack(spacing: DS.Space.s4) {
                     Text(message.text)
                         .font(DS.Typography.caption)
@@ -125,74 +125,5 @@ struct GuideShortcutRow: View {
         .padding(.horizontal, DS.Space.s12)
         .padding(.vertical, DS.Space.s10)
         .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: DS.Corner.c10))
-    }
-
-    /// The small status icon shown beside the recorder.
-    ///
-    /// A struct rather than a tuple: three members in a tuple trips the linter, and
-    /// named fields read better at the call site.
-    private struct ConflictBadge {
-        let symbol: String
-        let tint: Color
-        let labelKey: String
-    }
-
-    private func badge(for conflict: ShortcutConflict?) -> ConflictBadge? {
-        // Unwrap before switching: `ShortcutConflict.none` and `Optional.none`
-        // share a name, and in a switch over an optional the compiler resolves
-        // `.none` to the optional case, which silently makes the conflict case
-        // unreachable.
-        guard let conflict else { return nil }
-        switch conflict {
-        case .none, .unknown:
-            return nil
-        case .duplicateInApp:
-            return ConflictBadge(
-                symbol: "exclamationmark.triangle.fill",
-                tint: .orange,
-                labelKey: "Duplicate shortcut"
-            )
-        case .systemReserved:
-            return ConflictBadge(
-                symbol: "exclamationmark.triangle.fill",
-                tint: .orange,
-                labelKey: "Reserved by macOS"
-            )
-        case .takenByAnotherApp:
-            return ConflictBadge(
-                symbol: "exclamationmark.triangle.fill",
-                tint: .orange,
-                labelKey: "Used by another app"
-            )
-        }
-    }
-
-    /// Explanation under the row, with what the user can do about it.
-    private func message(for conflict: ShortcutConflict?) -> (text: String, tint: Color)? {
-        guard let conflict else { return nil }
-        switch conflict {
-        case .duplicateInApp(let action):
-            // The action name is a localization key, so it has to be localized before
-            // being substituted into the sentence.
-            return (
-                String(
-                    format: AppLocalization.string("Already used by %@."),
-                    AppLocalization.string(action)
-                ),
-                .orange
-            )
-        case .systemReserved:
-            return (AppLocalization.string("macOS reserves this combination. Choose another one."), .orange)
-        case .takenByAnotherApp:
-            // "May not work" rather than "will not work": the other app may have
-            // quit and left the registration behind, so forbidding it outright
-            // would trap the user for no reason.
-            return (
-                AppLocalization.string("Another app may already use this combination, so it may not work."),
-                .orange
-            )
-        case .none, .unknown:
-            return nil
-        }
     }
 }

@@ -243,6 +243,45 @@
 
 "Capture Next Scroll Frame (%lld)" = "截图下一滚动帧（%lld）";
 
+// MARK: - Quick Menu
+
+"Quick Menu" = "快捷菜单";
+"Quick menu, %d actions" = "快捷菜单，%d 个操作";
+"Press Return to run" = "按 Return 运行";
+"A capture is in progress." = "正在截图。";
+"A scrolling capture is in progress." = "正在滚动截图。";
+"A recording is in progress." = "正在录制。";
+"The screenshot shelf is turned off." = "截图架已关闭。";
+"The screenshot shelf is unavailable right now." = "截图架当前不可用。";
+"Close the editor to use the screenshot shelf." = "关闭编辑器后可使用截图架。";
+"Enable Quick Menu" = "启用快捷菜单";
+"Show a quick menu of actions at the pointer." = "在指针位置显示操作快捷菜单。";
+"Shortcut" = "快捷键";
+"No shortcut set." = "未设置快捷键。";
+"Actions" = "操作";
+"Hidden" = "已隐藏";
+"Move %@ up" = "将 %@ 上移";
+"Move %@ down" = "将 %@ 下移";
+"Reset Quick Menu" = "重置快捷菜单";
+"Unavailable actions keep their position and appear dimmed." = "不可用的操作保留原位置并显示为灰色。";
+"Quick Menu Preview" = "快捷菜单预览";
+"Open Quick Menu Preview" = "打开快捷菜单预览";
+"Diameter" = "直径";
+"Ring radius" = "图标半径";
+"Fade start" = "渐隐起点";
+"Fade end" = "渐隐终点";
+"Rest opacity" = "静止不透明度";
+"Dimmed opacity" = "退灰不透明度";
+"Unavailable opacity" = "不可用不透明度";
+"Dead zone" = "死区半径";
+"Simulate reduced motion" = "模拟降低动效";
+"Simulate reduced transparency" = "模拟降低透明度";
+"Simulate unavailable" = "模拟不可用";
+"Copy Diagnostics" = "复制诊断信息";
+"Export PNG…" = "导出 PNG…";
+"Diagnostics copied." = "诊断信息已复制。";
+"Export failed." = "导出失败。";
+
 // MARK: - Permission Guide
 
 "Permission granted" = "已授予权限";

@@ -66,8 +66,10 @@ enum ShortcutConflictProbe {
         }
 
         // Release the app's own registration so the probe measures reality rather
-        // than colliding with SnapGlass itself.
-        let wasEnabled = KeyboardShortcuts.getShortcut(for: name) != nil
+        // than colliding with SnapGlass itself. `isEnabled(for:)` is true only
+        // when the slot is actually registered, so a disabled menu is not
+        // re-registered just because it was probed.
+        let wasEnabled = KeyboardShortcuts.isEnabled(for: name)
         if wasEnabled {
             KeyboardShortcuts.disable(name)
         }
@@ -83,7 +85,7 @@ enum ShortcutConflictProbe {
     /// - Parameter excluded: The slot being changed.
     /// - Returns: One assignment per slot that currently holds a shortcut.
     static func otherAssignments(excluding excluded: KeyboardShortcuts.Name) -> [ShortcutAssignment] {
-        Self.slots.compactMap { slot in
+        Self.allSlots.compactMap { slot in
             guard slot.name.rawValue != excluded.rawValue,
                 let shortcut = KeyboardShortcuts.getShortcut(for: slot.name)
             else { return nil }
@@ -105,4 +107,29 @@ enum ShortcutConflictProbe {
         Slot(name: .captureWindow, actionKey: "Window Capture"),
         Slot(name: .screenRecording, actionKey: "Screen Recording"),
     ]
+
+    /// Every shortcut slot the app can register, for duplicate detection.
+    ///
+    /// The audio-only slot has no default and the fog menu slot does, so both are
+    /// included: otherwise assigning their combinations to another action would
+    /// silently steal them.
+    static let allSlots: [Slot] = {
+        let slots: [Slot] = [
+            Slot(name: .captureArea, actionKey: "Area Capture"),
+            Slot(name: .captureWindow, actionKey: "Window Capture"),
+            Slot(name: .captureFullscreen, actionKey: "Fullscreen Capture"),
+            Slot(name: .ocrFromClipboard, actionKey: "OCR from Clipboard"),
+            Slot(name: .screenshotShelf, actionKey: "Toggle Screenshot Shelf"),
+            Slot(name: .screenRecording, actionKey: "Start Screen Recording"),
+            Slot(name: .audioRecording, actionKey: "Start Audio Recording"),
+            Slot(name: .fogQuickMenu, actionKey: "Quick Menu"),
+        ]
+        #if DEBUG
+            assert(
+                Set(slots.map(\.name.rawValue)).count == slots.count,
+                "Shortcut slots must not repeat a raw value"
+            )
+        #endif
+        return slots
+    }()
 }

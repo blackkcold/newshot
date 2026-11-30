@@ -120,6 +120,13 @@ public enum PreferenceKeys {
     /// Screen corner used by the floating recording control panel.
     public static let recordingHUDCorner = "recording_hudCorner"
 
+    /// Whether the fog quick menu is available.
+    public static let fogMenuEnabled = "fogMenu_enabled"
+    /// Number of actions shown by the fog quick menu, from four to eight.
+    public static let fogMenuItemCount = "fogMenu_itemCount"
+    /// Comma-separated `FogMenuActionID` raw values in display order.
+    public static let fogMenuActionOrder = "fogMenu_actionOrder"
+
     /// Preferred OCR language; `auto` keeps the enabled-language order unchanged.
     public static let ocrLanguagePriority = "ocr_languagePriority"
     /// Languages OCR may use, in priority order, as compact language codes.
@@ -255,6 +262,18 @@ public enum PreferenceDefaults {
     public static let recordingRevealOnFinish = false
     /// Keep the recording control panel in the top-trailing corner by default.
     public static let recordingHUDCorner = "topTrailing"
+
+    /// Offer the fog quick menu by default.
+    public static let fogMenuEnabled = true
+    /// Show all eight actions by default.
+    public static let fogMenuItemCount = 8
+    /// Follow ``FogMenuActionID/defaultOrder`` until the user rearranges the menu.
+    ///
+    /// Kept as the canonical comma-separated string so a fresh install reads the
+    /// same value the model declares, without a second ordering source.
+    public static var fogMenuActionOrder: String {
+        FogMenuActionID.defaultOrder.map(\.rawValue).joined(separator: ",")
+    }
 
     /// Choose the OCR priority language automatically by default.
     public static let ocrLanguagePriority = "auto"
