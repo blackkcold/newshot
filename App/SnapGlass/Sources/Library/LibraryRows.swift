@@ -335,6 +335,14 @@ private struct LibraryGridCard: View {
     var body: some View {
         let selected = viewModel.selectedItemID == item.id
         VStack(alignment: .leading, spacing: 0) {
+            // The cover's size comes from the grid column, never from the image.
+            //
+            // `Color.clear` has no intrinsic size, so the container takes the
+            // column width and a fixed 108pt height. The thumbnail is an overlay:
+            // its own aspect ratio cannot widen the card, and `scaledToFill` is
+            // cropped by `.clipped()` at the column edge instead of pushing into
+            // the next column.
+            //
             // Badges are overlays on the cover, not ZStack children.
             //
             // As ZStack children they needed `maxHeight: .infinity` to sit at the
@@ -343,9 +351,10 @@ private struct LibraryGridCard: View {
             // collapse to the cover and clip the caption block — the cramped,
             // overlapping grid users saw. Anchoring to the cover keeps the card
             // height exactly 108 + text.
-            cover
+            Color.clear
                 .frame(height: 108)
                 .frame(maxWidth: .infinity)
+                .overlay { cover }
                 .clipped()
                 .overlay(alignment: .topLeading) { badgeRow }
                 .overlay(alignment: .bottomTrailing) { durationBadge }
