@@ -45,9 +45,12 @@ struct QuickMenuPreferencesCard: View {
 
                 Spacer(minLength: 0)
 
-                KeyboardShortcuts.Recorder(for: .fogQuickMenu, onChange: { _ in
-                    syncShortcutAndConflict()
-                })
+                KeyboardShortcuts.Recorder(
+                    for: .fogQuickMenu,
+                    onChange: { _ in
+                        syncShortcutAndConflict()
+                    }
+                )
                 .fixedSize()
             }
 

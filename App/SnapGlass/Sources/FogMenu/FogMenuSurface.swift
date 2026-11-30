@@ -143,11 +143,12 @@ enum FogMenuMask {
         let radius = CGFloat(pixelSize) / 2 * endRatio
         let center = CGPoint(x: CGFloat(pixelSize) / 2, y: CGFloat(pixelSize) / 2)
 
-        let colors = [
-            CGColor(red: 1, green: 1, blue: 1, alpha: 1),
-            CGColor(red: 1, green: 1, blue: 1, alpha: 1),
-            CGColor(red: 1, green: 1, blue: 1, alpha: 0),
-        ] as CFArray
+        let colors =
+            [
+                CGColor(red: 1, green: 1, blue: 1, alpha: 1),
+                CGColor(red: 1, green: 1, blue: 1, alpha: 1),
+                CGColor(red: 1, green: 1, blue: 1, alpha: 0),
+            ] as CFArray
         let locations: [CGFloat] = [0, startLocation, 1]
         guard
             let gradient = CGGradient(
