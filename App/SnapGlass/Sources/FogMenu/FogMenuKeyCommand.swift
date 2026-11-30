@@ -55,7 +55,7 @@ enum FogMenuKeyCommand: Equatable {
         case 123: return .direction(.left)
         case 124: return .direction(.right)
         case 125: return .direction(.down)
-        case 126: return .direction(.up)
+        case 126: return .direction(.upward)
         case 48: return .step(modifiers.contains(.shift) ? -1 : 1)
         case 36, 76: return .confirm
         default: return nil

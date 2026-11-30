@@ -4,7 +4,7 @@ import Foundation
 /// One of the four cardinal directions used by the arrow keys.
 public enum FogMenuDirection: CaseIterable, Sendable {
     /// Up on screen.
-    case up
+    case upward
     /// Right on screen.
     case right
     /// Down on screen.
@@ -173,7 +173,7 @@ public enum FogMenuLayout {
 
         let target: Double
         switch direction {
-        case .up: target = -Double.pi / 2
+        case .upward: target = -Double.pi / 2
         case .right: target = 0
         case .down: target = Double.pi / 2
         case .left: target = Double.pi
