@@ -24,7 +24,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/snapocr/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="MIT License">
+    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="Apache-2.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -78,22 +78,23 @@ The system screenshot gives you an image. SnapGlass gives you a finished workflo
 
 ---
 
-## What's new in v1.9
-
-### A double-click that no longer does nothing
-
-- **A four-page welcome guide** on first launch: where the icon lives, shortcuts you can record right there, what happens after a capture, and which permission recording needs. Jump by page dot, switch with `←`/`→`, advance with `Return`; closing with `Esc` or the red button is not "done", so the next launch resumes on the same page.
-- **Three Dock modes**: while windows are open, always, or never. Changeable from the guide's checkbox and from Settings → General → Dock, and applied immediately.
-- **A menu-bar coach** that points at the icon after the guide closes. When the screen has no room it degrades — full panel, single-line strip, centred card, and finally an accessibility announcement — instead of silently disappearing.
-- **Shortcut conflict detection** across three sources: duplicates inside the app, combinations macOS reserves, and one real Carbon registration attempt. A conflict shows a badge and an explanation, rather than letting you record a shortcut that never fires.
-- **Relaunching no longer does nothing**: it restores recording controls, reopens an unfinished guide, brings an existing window forward, or opens Settings, depending on state.
-- **A three-step tutorial after permission is granted**: the menu bar names the shortcut, the editor shows a bottom banner, then the shelf shows its drag hint — one step at a time.
-
-See the [CHANGELOG](CHANGELOG.md) for the full list.
-
----
-
 ## Features
+
+### The quick menu: eight actions, right where the pointer is
+
+Press <kbd>⌃</kbd> + <kbd>⌥</kbd> + <kbd>Space</kbd> and the menu opens on the display the pointer is on:
+
+<p align="center">
+  <img src="Docs/images/readme/quick-menu.png" alt="Illustration of the quick menu: eight actions arranged in a ring over a blurred desktop" width="860">
+</p>
+<p align="center"><sub>Illustration: eight actions in a ring around a dead zone. The live backdrop is a real-time blur of the desktop.</sub></p>
+
+- **Eight actions around the ring**: area, window, fullscreen, screen recording, audio recording, OCR from clipboard, the shelf, and history. Every one reuses an existing entry point, and the old shortcuts stay.
+- **Direction highlights, centre is dead**: the pointed-at action lights up, the rest dim, and the centre names it. Parking the pointer in the middle selects nothing.
+- **Close first, then act**: the panel is ordered out and settles for a frame before the action runs, so captures and recordings never include the menu itself.
+- **Real-time backdrop blur**: the desktop behind the panel is blurred directly — no screenshot, no Screen Recording permission. Where the system does not allow it, the menu falls back to a system material with a one-line notice.
+- **Size and blur are adjustable**: compact, standard, and large ring presets, plus a continuous 10–36 blur radius. Small displays converge automatically.
+- **Mouse, keyboard, and VoiceOver all work**: arrow keys change direction, Return confirms, number keys jump straight in; Esc or a click on empty space closes without running anything.
 
 ### Capture and scrolling capture
 
@@ -265,7 +266,7 @@ Get the latest build from [Releases](https://github.com/blackkcold/snapocr/relea
 
 ```bash
 # Verify the downloaded DMG
-shasum -a 256 -c SnapGlass-v1.9.1.dmg.sha256
+shasum -a 256 -c SnapGlass-*.dmg.sha256
 ```
 
 > [!WARNING]
@@ -451,4 +452,8 @@ Contributions are welcome. Please read the [Contributing Guide](Docs/CONTRIBUTIN
 
 ## License
 
-[MIT License](LICENSE) © SnapGlass Contributors
+[Apache License 2.0](LICENSE) © SnapGlass Contributors
+
+Open source under Apache-2.0: use it commercially, modify it, redistribute it. Distributions must keep `LICENSE` and [NOTICE](NOTICE) and state which files were changed. The name and icon are not licensed with the code — see [TRADEMARK.md](TRADEMARK.md).
+
+Versions up to v1.11.0 were published under the MIT License and are unaffected by this change. First-time contributors agree to the [CLA](Docs/CLA.md), and every commit needs a `Signed-off-by` line.

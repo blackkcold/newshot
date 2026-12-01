@@ -1,0 +1,40 @@
+name: DCO
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  signed-off-by:
+    name: Every commit has a Signed-off-by line
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Signed-off-by
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF" --depth=50 || \
+            git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+          missing=0
+          while IFS= read -r sha; do
+            body="$(git log -1 --format=%B "$sha")"
+            if ! grep -qiE '^Signed-off-by: .+ <[^<>@ ]+@[^<> ]+>' <<<"$body"; then
+              subject="$(git log -1 --format=%s "$sha")"
+              echo "::error::commit ${sha:0:7} is missing Signed-off-by: ${subject}"
+              missing=1
+            fi
+          done < <(git rev-list --no-merges "origin/$BASE_REF"..HEAD)
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the trailer with: git commit --amend -s (or git rebase --signoff)"
+            exit 1
+          fi

@@ -1,0 +1,8 @@
+# Contributors who have signed the CLA (Docs/CLA.md).
+#
+# One GitHub username per line, exactly as it appears in their pull request.
+# Maintainers (OWNER / MEMBER / COLLABORATOR) are exempt and need no entry here.
+#
+# A maintainer adds the line after the contributor confirms in the pull request
+# with: "I have read the CLA and I agree to it."
+blackkcold

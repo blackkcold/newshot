@@ -5,65 +5,145 @@ import SwiftUI
 // MARK: - About
 
 struct AboutPreferencesView: View {
+    @State private var presentedDocument: AboutLegalDocument?
+
     var body: some View {
         ScrollView {
             PreferencesCardGrid {
-                PreferencesCard {
-                    VStack(spacing: 14) {
-                        AppIdentityMark(size: 84)
-
-                        Text("SnapGlass")
-                            .font(.title2.weight(.semibold))
-
-                        Text(
-                            LocalizedStringKey(
-                                """
-                                Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. \
-                                No telemetry; Apple Vision runs on-device.
-                                """
-                            )
-                        )
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                        Divider()
-
-                        HStack(spacing: 10) {
-                            Button("Website") {
-                                openWebsite()
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(DS.Semantic.orbitAccent)
-
-                            Button("View on GitHub") {
-                                openGitHub()
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                }
-
-                PreferencesCard {
-                    PreferencesCardHeader(systemImage: "checkmark.seal", title: "Version")
-
-                    LabeledContent("App version") {
-                        Text(appVersion)
-                            .monospacedDigit()
-                    }
-                    LabeledContent("Build") {
-                        Text(appBuild)
-                            .monospacedDigit()
-                    }
-
-                    PreferencesCardCaption(text: copyright)
-                }
+                identityCard
+                versionCard
+                legalCard
             }
         }
+        .sheet(item: $presentedDocument) { document in
+            AboutLegalSheet(document: document)
+        }
     }
+
+    // MARK: Identity
+
+    private var identityCard: some View {
+        PreferencesCard {
+            VStack(spacing: 14) {
+                AppIdentityMark(size: 84)
+
+                Text("SnapGlass")
+                    .font(.title2.weight(.semibold))
+
+                Text(
+                    LocalizedStringKey(
+                        """
+                        Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. \
+                        No telemetry; Apple Vision runs on-device.
+                        """
+                    )
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+                Divider()
+
+                HStack(spacing: 10) {
+                    Button("Website") {
+                        openWebsite()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(DS.Semantic.orbitAccent)
+
+                    Button("View on GitHub") {
+                        openGitHub()
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+        }
+    }
+
+    // MARK: Version
+
+    private var versionCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(
+                systemImage: "checkmark.seal",
+                title: "Version"
+            ) {
+                Button("Release Notes") {
+                    openReleaseNotes()
+                }
+                .buttonStyle(.link)
+            }
+
+            LabeledContent("App version") {
+                Text(appVersion)
+                    .monospacedDigit()
+            }
+            LabeledContent("Build") {
+                Text(appBuild)
+                    .monospacedDigit()
+            }
+            LabeledContent("macOS version") {
+                Text(systemVersion)
+                    .monospacedDigit()
+            }
+
+            PreferencesCardCaption(text: copyright)
+        }
+    }
+
+    // MARK: Legal
+
+    private var legalCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "doc.text", title: "Licenses")
+
+            legalRow(
+                title: Text(verbatim: "Apache License 2.0"),
+                detail: AppLocalization.string("SnapGlass is open source under this license."),
+                document: .license
+            )
+
+            legalRow(
+                title: Text(verbatim: "NOTICE"),
+                detail: AppLocalization.string("Attribution and third-party components."),
+                document: .notice
+            )
+
+            PreferencesCardCaption(
+                text: "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)."
+            )
+        }
+    }
+
+    private func legalRow(
+        title: Text,
+        detail: String,
+        document: AboutLegalDocument
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .font(.callout)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+
+            Button("Open") {
+                presentedDocument = document
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
+    // MARK: Values
 
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
@@ -73,9 +153,16 @@ struct AboutPreferencesView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
     }
 
-    private var copyright: LocalizedStringKey {
-        "Copyright © SnapGlass Contributors. Released under the MIT License."
+    private var systemVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
     }
+
+    private var copyright: LocalizedStringKey {
+        "Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0."
+    }
+
+    // MARK: Actions
 
     private func openWebsite() {
         guard let url = URL(string: "https://blackkcold.github.io/snapocr/") else { return }
@@ -85,6 +172,103 @@ struct AboutPreferencesView: View {
     private func openGitHub() {
         guard let url = URL(string: "https://github.com/blackkcold/snapocr") else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    private func openReleaseNotes() {
+        guard let url = URL(string: "https://github.com/blackkcold/snapocr/releases") else { return }
+        NSWorkspace.shared.open(url)
+    }
+}
+
+// MARK: - Legal documents
+
+enum AboutLegalDocument: String, Identifiable {
+    case license = "LICENSE"
+    case notice = "NOTICE"
+
+    var id: String { rawValue }
+
+    /// The license text ships inside the app bundle so the distributed copy
+    /// always carries its own terms; a build without the file falls back to the
+    /// repository instead of showing an empty sheet.
+    var bodyText: String? {
+        guard
+            let url = Bundle.main.url(forResource: rawValue, withExtension: nil),
+            let text = try? String(contentsOf: url, encoding: .utf8),
+            !text.isEmpty
+        else {
+            return nil
+        }
+        return text
+    }
+
+    var repositoryURL: URL? {
+        switch self {
+        case .license:
+            URL(string: "https://github.com/blackkcold/snapocr/blob/main/LICENSE")
+        case .notice:
+            URL(string: "https://github.com/blackkcold/snapocr/blob/main/NOTICE")
+        }
+    }
+}
+
+private struct AboutLegalSheet: View {
+    let document: AboutLegalDocument
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(verbatim: document.rawValue)
+                    .font(.headline)
+
+                Spacer(minLength: 0)
+
+                Button("Close") {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            content
+        }
+        .frame(minWidth: 560, idealWidth: 620, minHeight: 420, idealHeight: 520)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let text = document.bodyText {
+            ScrollView {
+                Text(verbatim: text)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+            }
+        } else {
+            VStack(spacing: 12) {
+                Image(systemName: "doc.questionmark")
+                    .font(.system(size: 28))
+                    .foregroundStyle(.secondary)
+
+                Text("This build is missing the license file.")
+                    .font(.callout)
+
+                if let url = document.repositoryURL {
+                    Button("View on GitHub") {
+                        NSWorkspace.shared.open(url)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(24)
+        }
     }
 }
 

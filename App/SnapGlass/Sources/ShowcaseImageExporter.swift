@@ -1,6 +1,7 @@
 #if DEBUG
     import AppKit
     import CaptureCore
+    import CoreImage
     import SharedKit
     import SwiftUI
 
@@ -65,6 +66,8 @@
             write(render(actionBarView()), name: "action-bar.png", to: directory)
             write(shareAppearanceImage(), name: "share-appearance.png", to: directory)
             write(recordingStageImage(), name: "recording-hud.png", to: directory)
+            write(quickMenuImage(localeIdentifier: "zh-Hans"), name: "quick-menu.png", to: directory)
+            write(quickMenuImage(localeIdentifier: "en"), name: "quick-menu.en.png", to: directory)
 
             let window = demoEditorImage()
             if let window {
@@ -490,6 +493,153 @@
             } else {
                 UserDefaults.standard.removeObject(forKey: key)
             }
+        }
+    }
+
+    /// Offscreen rendering for the quick menu. Kept in an extension so the
+    /// exporter's main body stays under the type-length limit.
+    extension ShowcaseImageExporter {
+
+        // MARK: - Fog quick menu
+
+        /// Builds the quick menu exactly as it is laid out at runtime, then draws
+        /// it over a blurred desktop stand-in.
+        ///
+        /// The live surface is a private `CABackdropLayer` at the panel root, so
+        /// an offscreen render cannot reproduce it. The stand-in is a synthetic
+        /// desktop put through a real Gaussian blur plus a radial darkening veil,
+        /// which is why the README and the site call the result an illustration
+        /// rather than a screenshot. Geometry, icons, focus ring, and the centre
+        /// label all come from `FogMenuView` itself, not a redrawn mock.
+        private static func quickMenuImage(localeIdentifier: String) -> NSImage? {
+            let size = CGSize(width: 660, height: 460)
+            let style = FogMenuVisualStyle.standard
+            let effects = FogMenuResolvedEffects(
+                openDuration: 0,
+                closeDuration: 0,
+                hoverDuration: 0,
+                highlightScale: 1,
+                usesTranslucentSurface: true,
+                isHighContrast: false,
+                settleDelay: 0.05
+            )
+            let items = FogMenuActionID.defaultOrder.map {
+                FogMenuItem(action: $0, isAvailable: true, unavailableReason: nil)
+            }
+            let model = FogMenuModel(
+                items: items,
+                style: style,
+                effects: effects,
+                locale: Locale(identifier: localeIdentifier),
+                material: .hudWindow,
+                blurRadius: FogMenuPreferences.defaultBlurRadius,
+                usesLiveBlur: true
+            )
+            model.isPresented = true
+            // Resting state on purpose: the dimmed state does not survive the
+            // offscreen `cacheDisplay` capture (its layer opacity comes back
+            // nearly black), and a screenshot that misrepresents the dimming
+            // would be worse than one without a highlight. The caption says so.
+            model.highlightedIndex = nil
+
+            let veil = Circle()
+                .fill(
+                    RadialGradient(
+                        gradient: Gradient(stops: [
+                            .init(color: .black.opacity(0.62), location: 0),
+                            .init(color: .black.opacity(0.52), location: 0.74),
+                            .init(color: .black.opacity(0.28), location: 0.92),
+                            .init(color: .clear, location: 1),
+                        ]),
+                        center: .center,
+                        startRadius: 0,
+                        endRadius: style.panelDiameter / 2 + 10
+                    )
+                )
+                .frame(width: (style.panelDiameter + 20) * 1.08, height: (style.panelDiameter + 20) * 1.08)
+                .allowsHitTesting(false)
+
+            let view = ZStack {
+                if let desktop = blurredDesktopImage(size: size) {
+                    Image(nsImage: desktop)
+                        .resizable()
+                        .frame(width: size.width, height: size.height)
+                }
+
+                veil
+
+                FogMenuView(model: model, onSelect: { _ in }, onDismiss: {})
+                    .allowsHitTesting(false)
+            }
+            .frame(width: size.width, height: size.height)
+
+            return hostedImage(
+                view,
+                size: size,
+                background: NSColor(srgbRed: 0.03, green: 0.04, blue: 0.07, alpha: 1),
+                settle: 0.3
+            )
+        }
+
+        /// A synthetic desktop (gradient plus two window cards) passed through
+        /// `CIGaussianBlur`. Nothing here reads the screen.
+        private static func blurredDesktopImage(size: CGSize) -> NSImage? {
+            let base = NSImage(size: size)
+            base.lockFocus()
+
+            let gradient = NSGradient(colors: [
+                NSColor(srgbRed: 0.13, green: 0.15, blue: 0.26, alpha: 1),
+                NSColor(srgbRed: 0.03, green: 0.04, blue: 0.07, alpha: 1),
+            ])
+            gradient?.draw(in: NSRect(origin: .zero, size: size), angle: -72)
+
+            let windowOne = NSRect(x: 40, y: 226, width: 316, height: 186)
+            let windowTwo = NSRect(x: 330, y: 92, width: 292, height: 172)
+            for (rect, tint) in [
+                (windowOne, NSColor(srgbRed: 0.52, green: 0.58, blue: 0.80, alpha: 0.42)),
+                (windowTwo, NSColor(srgbRed: 0.42, green: 0.48, blue: 0.72, alpha: 0.34)),
+            ] {
+                let path = NSBezierPath(roundedRect: rect, xRadius: 14, yRadius: 14)
+                tint.setFill()
+                path.fill()
+
+                let titleBar = NSRect(x: rect.minX, y: rect.maxY - 26, width: rect.width, height: 26)
+                NSColor(srgbRed: 0.34, green: 0.38, blue: 0.56, alpha: 0.45).setFill()
+                NSBezierPath(roundedRect: titleBar, xRadius: 8, yRadius: 8).fill()
+
+                NSColor(srgbRed: 0.26, green: 0.30, blue: 0.46, alpha: 0.42).setFill()
+                for line in 0..<5 {
+                    let lineY = rect.maxY - 56 - CGFloat(line) * 22
+                    NSBezierPath(
+                        roundedRect: NSRect(
+                            x: rect.minX + 20,
+                            y: lineY,
+                            width: rect.width - 40 - CGFloat(line % 3) * 34,
+                            height: 8
+                        ),
+                        xRadius: 4,
+                        yRadius: 4
+                    ).fill()
+                }
+            }
+
+            base.unlockFocus()
+
+            guard
+                let tiff = base.tiffRepresentation,
+                let source = CIImage(data: tiff),
+                let blur = CIFilter(name: "CIGaussianBlur")
+            else { return nil }
+
+            blur.setValue(source, forKey: kCIInputImageKey)
+            blur.setValue(16, forKey: kCIInputRadiusKey)
+
+            guard
+                let output = blur.outputImage,
+                let cgImage = CIContext().createCGImage(output, from: source.extent)
+            else { return nil }
+
+            return NSImage(cgImage: cgImage, size: size)
         }
     }
 #endif

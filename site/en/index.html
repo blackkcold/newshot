@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SnapGlass — Screenshot, Scrolling Capture, OCR &amp; Screen Recording for macOS</title>
-  <meta name="description" content="SnapGlass is an open-source, offline-first screenshot tool for macOS: a shelf that drags out as files, scrolling capture, on-device Apple Vision OCR with next-step actions, share-ready styling, screen and audio recording. No telemetry, MIT licensed.">
+  <meta name="description" content="SnapGlass is an open-source, offline-first screenshot tool for macOS: a shelf that drags out as files, scrolling capture, on-device Apple Vision OCR with next-step actions, share-ready styling, screen and audio recording. No telemetry, Apache-2.0 licensed.">
   <meta name="keywords" content="macOS screenshot, scrolling capture, OCR, screen recording, audio recording, barcode scanner, screenshot tool, offline, privacy, open source, SnapGlass">
   <meta name="author" content="SnapGlass Contributors">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
@@ -151,6 +151,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#workflow">Workflow</a>
         <a href="#features">Features</a>
+        <a href="#showcase">Interface</a>
         <a href="#download">Download</a>
         <a href="#faq">FAQ</a>
       </nav>
@@ -173,7 +174,7 @@
     <section class="hero">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow"><span class="dot"></span>macOS 13+ · Universal · MIT</span>
+          <span class="eyebrow"><span class="dot"></span>macOS 13+ · Universal · Apache-2.0</span>
           <h1>Screenshots that<br><span class="gradient-text">go somewhere.</span></h1>
           <p class="hero-lead">SnapGlass turns capture, scrolling long shots, OCR, barcodes, screen recording, and audio recording into one workflow. Recognition happens on your Mac — no telemetry, no background uploads.</p>
 
@@ -189,7 +190,7 @@
           </div>
 
           <div class="hero-meta">
-            <span>v1.9.4</span><span class="sep"></span>
+            <span>macOS 13+</span><span class="sep"></span>
             <span>Apple Silicon / Intel</span><span class="sep"></span>
             <span>No telemetry</span>
           </div>
@@ -223,7 +224,7 @@
         </div>
         <div class="trust-item">
           <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>MIT licensed</strong>auditable source and data paths</div>
+          <div><strong>Apache-2.0 licensed</strong>auditable source and data paths</div>
         </div>
       </div>
     </div>
@@ -331,69 +332,123 @@
       </div>
     </section>
 
-    <section class="section" id="interface">
+    <section class="section" id="showcase">
       <div class="container">
         <div class="section-head">
           <p class="kicker">Interface</p>
-          <h2>Real macOS interaction.<br>No web wrapper.</h2>
-          <p>The action bar appears next to the selection; OCR results offer the next step. Chinese UI shown.</p>
+          <h2>Real macOS interaction,<br>not a web mock.</h2>
+          <p>Scroll sideways, one at a time. The interface is the app itself; illustrations are labelled.</p>
         </div>
 
-        <div class="gallery-grid">
-          <figure class="shot-card">
-            <img src="../assets/images/action-bar.png" alt="SnapGlass selection action bar: copy image, recognize barcode, edit screenshot, pin image" width="1015" height="221" loading="lazy">
-            <figcaption><strong>Selection action bar</strong><span>Four destinations after mouse-up</span></figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="../assets/images/ocr-actions.png" alt="SnapGlass OCR banner offering to copy a verification code" width="652" height="216" loading="lazy">
-            <figcaption><strong>OCR smart actions</strong><span>Copy the code directly</span></figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="../assets/images/share-appearance.png" alt="SnapGlass editor share appearance: background, padding, radius, and shadow previewed on the canvas" width="1600" height="1000" loading="lazy">
-            <figcaption><strong>Share appearance</strong><span>Live canvas preview</span></figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="../assets/images/recording-hud.png" alt="SnapGlass recording HUD: red recording frame and capsule controls" width="1600" height="1013" loading="lazy">
-            <figcaption><strong>Recording HUD</strong><span>Red frame + capsule</span></figcaption>
-          </figure>
+        <div class="showcase" data-showcase tabindex="0" role="group" aria-roledescription="carousel" aria-label="Interface examples">
+          <div class="showcase-track" data-showcase-track>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">Quick menu</p>
+                <h3>Eight actions, right by the pointer</h3>
+                <p>One global shortcut opens the menu on the display the pointer is on.</p>
+                <ul>
+                  <li>Eight actions around a ring, order and count adjustable</li>
+                  <li>Direction highlights, the centre is a dead zone</li>
+                  <li>Closes before acting, so captures and recordings never include it</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-desktop">
+                <img src="../assets/images/quick-menu.png" alt="Illustration of the quick menu: eight actions in a ring" width="1320" height="920" loading="lazy">
+                <figcaption>Illustration: eight actions in a ring over a real-time blurred desktop</figcaption>
+              </figure>
+            </article>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">The shelf</p>
+                <h3>Stop hunting for the file</h3>
+                <p>Recent captures wait at the screen edge in order; drag one out and it becomes a file.</p>
+                <ul>
+                  <li>Drag out to a file without opening Finder</li>
+                  <li>Reorder by dragging, or drive it entirely from the keyboard</li>
+                  <li>Closing the window does not empty the shelf</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-canvas">
+                <img src="../assets/images/shelf.png" alt="The shelf and the selection action bar" width="1272" height="653" loading="lazy">
+                <figcaption>The shelf: recent captures at the screen edge, with the selection bar below</figcaption>
+              </figure>
+            </article>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">Action bar</p>
+                <h3>Four destinations, right after the drag</h3>
+                <p>Release the selection and the bar appears next to it: copy, scan a barcode, edit, pin.</p>
+                <ul>
+                  <li>Every action carries a shortcut</li>
+                  <li>The selection still drags, resizes in eight directions, and nudges with arrow keys</li>
+                  <li>PNG, or JPEG with adjustable quality</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-strip">
+                <img src="../assets/images/action-bar.png" alt="Selection action bar: copy, scan barcode, edit, pin" width="1015" height="221" loading="lazy">
+                <figcaption>Selection action bar: copy, scan barcode, edit, pin</figcaption>
+              </figure>
+            </article>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">OCR actions</p>
+                <h3>Read the text, offer the next step</h3>
+                <p>Recognition runs on-device. Codes, links, and addresses become buttons you can press.</p>
+                <ul>
+                  <li>Apple Vision, entirely local</li>
+                  <li>Recognition language selectable</li>
+                  <li>Results go straight to the clipboard or into the editor</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-strip">
+                <img src="../assets/images/ocr-actions.png" alt="OCR actions: the banner offers to copy the code it found" width="652" height="216" loading="lazy">
+                <figcaption>A verification code is recognised and offered for copying</figcaption>
+              </figure>
+            </article>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">Share appearance</p>
+                <h3>The same image, said differently</h3>
+                <p>Background, padding, radius, shadow, and stroke preview live before you commit.</p>
+                <ul>
+                  <li>Templates and custom values side by side</li>
+                  <li>The canvas is the export</li>
+                  <li>You copy the styled image, not the raw capture</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-canvas">
+                <img src="../assets/images/share-appearance.png" alt="Editor share appearance previewing background, padding, radius, and shadow" width="1600" height="1000" loading="lazy">
+                <figcaption>Editor share appearance: background, padding, radius, and shadow preview live</figcaption>
+              </figure>
+            </article>
+            <article class="showcase-card">
+              <div class="showcase-copy">
+                <p class="kicker">Recording</p>
+                <h3>See exactly what is being recorded</h3>
+                <p>A red frame marks the capture area and the capsule controls float on top.</p>
+                <ul>
+                  <li>Area, window, or full screen</li>
+                  <li>System audio and microphone toggled separately</li>
+                  <li>Preview before keeping the take</li>
+                </ul>
+              </div>
+              <figure class="showcase-visual is-canvas">
+                <img src="../assets/images/recording-hud.png" alt="Recording HUD: red capture frame and capsule controls" width="1600" height="1013" loading="lazy">
+                <figcaption>Recording HUD: red capture frame and capsule controls</figcaption>
+              </figure>
+            </article>
+          </div>
+          <div class="showcase-controls">
+            <button type="button" class="showcase-arrow" data-showcase-prev aria-label="Previous">&#8592;</button>
+            <div class="showcase-dots" data-showcase-dots></div>
+            <button type="button" class="showcase-arrow" data-showcase-next aria-label="Next">&#8594;</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section">
-      <div class="container">
-        <div class="new-band">
-          <div>
-            <p class="kicker">v1.9</p>
-            <h2>A double-click that<br>no longer does nothing.</h2>
-            <p>First launch shows where the icon lives, lets you record shortcuts, and explains what happens after a capture.</p>
-          </div>
-          <div class="new-list">
-            <div class="new-item">
-              <span class="badge">1.9</span>
-              <div>
-                <h3>A four-page welcome guide</h3>
-                <p>Where the icon lives, shortcuts you can record on the spot, what happens after a capture, and which permission recording needs. Esc is not "done" — the next launch resumes on the same page.</p>
-              </div>
-            </div>
-            <div class="new-item">
-              <span class="badge">1.9</span>
-              <div>
-                <h3>A menu-bar coach and three Dock modes</h3>
-                <p>The coach points at the icon after the guide closes and degrades by available space instead of vanishing. The Dock icon can stay, follow windows, or never appear.</p>
-              </div>
-            </div>
-            <div class="new-item">
-              <span class="badge">1.9</span>
-              <div>
-                <h3>Shortcut conflict detection</h3>
-                <p>Duplicates in the app, combinations macOS reserves, and one real Carbon registration attempt. A conflict shows a badge and an explanation instead of recording a shortcut that never fires.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+
 
     <section class="section" id="download">
       <div class="container">
@@ -401,8 +456,8 @@
           <div>
             <p class="kicker" style="color:#AAA0FF">Download</p>
             <h2>Put the workflow<br>on your Mac.</h2>
-            <p>SnapGlass v1.9.4 · Universal. macOS 13.0 or later. On first launch, allow it in System Settings → Privacy &amp; Security.</p>
-            <div class="download-note">Fixed self-signed certificate · Sparkle in-place updates · SHA-256 checksum in the release · MIT license</div>
+            <p>Universal (Apple Silicon and Intel). macOS 13.0 or later. On first launch, allow it in System Settings → Privacy &amp; Security.</p>
+            <div class="download-note">Fixed self-signed certificate · Sparkle in-place updates · SHA-256 checksum in the release · Apache-2.0 license</div>
           </div>
           <div class="download-actions">
             <a class="primary-button" href="https://github.com/blackkcold/snapocr/releases/latest">
@@ -410,7 +465,7 @@
               Download DMG
             </a>
             <div class="download-links">
-              <a href="https://github.com/blackkcold/snapocr/releases/download/v1.9.4/SnapGlass-v1.9.4.dmg.sha256" target="_blank" rel="noopener">SHA-256</a>
+              <a href="https://github.com/blackkcold/snapocr/releases/latest" target="_blank" rel="noopener">SHA-256</a>
               <a href="https://github.com/blackkcold/snapocr/releases/latest/download/appcast.xml" target="_blank" rel="noopener">appcast</a>
               <a href="https://github.com/blackkcold/snapocr/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
             </div>
@@ -488,12 +543,12 @@
           <a href="https://github.com/blackkcold/snapocr/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
           <a href="https://github.com/blackkcold/snapocr/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
           <a href="https://github.com/blackkcold/snapocr/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">Security</a>
-          <a href="https://github.com/blackkcold/snapocr/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+          <a href="https://github.com/blackkcold/snapocr/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0 License</a>
         </nav>
       </div>
 
       <div class="footer-bottom">
-        <span>© 2026 SnapGlass Contributors · MIT License</span>
+        <span>© 2026 SnapGlass Contributors · Apache-2.0 License</span>
         <span>Made with SwiftUI · Not affiliated with Apple</span>
       </div>
     </div>

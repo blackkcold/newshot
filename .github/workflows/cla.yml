@@ -1,0 +1,69 @@
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  signature:
+    name: Contributor signed the CLA
+    runs-on: ubuntu-latest
+    steps:
+      # The base ref is checked out on purpose: this job only reads
+      # .github/cla-signatures.txt from the target branch and never runs code
+      # from the pull request.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+
+      - name: Check signature
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          ASSOCIATION: ${{ github.event.pull_request.author_association }}
+        run: |
+          set -euo pipefail
+
+          if [ "$AUTHOR_TYPE" = "Bot" ]; then
+            echo "Bot pull request, skipping."
+            exit 0
+          fi
+
+          case "$ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR)
+              echo "$AUTHOR is a maintainer of this repository."
+              exit 0
+              ;;
+          esac
+
+          if [ -f .github/cla-signatures.txt ] && grep -qxF "$AUTHOR" .github/cla-signatures.txt; then
+            echo "$AUTHOR has signed the CLA."
+            exit 0
+          fi
+
+          already_flagged="$(gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name' | grep -cx 'cla:required' || true)"
+
+          if [ "$already_flagged" -eq 0 ]; then
+            gh pr comment "$PR" --repo "$REPO" --body "$(cat <<'BODY'
+          Thanks for the pull request. Before it can be merged, please read [Docs/CLA.md](../blob/main/Docs/CLA.md) and confirm you agree by replying with:
+
+          ```
+          I have read the CLA and I agree to it.
+          ```
+
+          A maintainer will add your GitHub username to `.github/cla-signatures.txt`. You only need to do this once.
+          BODY
+            )"
+            gh pr edit "$PR" --repo "$REPO" --add-label "cla:required"
+          fi
+
+          echo "::error::$AUTHOR has not signed the CLA (see Docs/CLA.md)."
+          exit 1

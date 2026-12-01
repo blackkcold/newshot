@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-01
+
+> 许可证切换到 Apache-2.0；README 与官网回到纯产品介绍，界面示例可以左右翻。
+
+### Added
+- `NOTICE`：署名要求、许可沿革（v1.11.0 及以前为 MIT）、第三方组件清单；随 App 与 DMG 分发。
+- `TRADEMARK.md`：名称、图标、字标不随代码授权，衍生品不得暗示官方背书。
+- `Docs/CLA.md` 与 `.github/cla-signatures.txt`：简版 CLA，保留版权，只授予可再许可的版权与专利许可。
+- `.github/workflows/dco.yml`、`.github/workflows/cla.yml`：任一提交缺 `Signed-off-by` 即失败；未签 CLA 的首次贡献自动评论并打标签。
+- 关于窗口新增「许可与致谢」卡：直接打开随包分发的 `LICENSE` 与 `NOTICE`，列出第三方组件；读不到文件时降级为 GitHub 链接。版本卡补 macOS 版本与 Release Notes 入口。
+- `Info.plist` 新增 `NSHumanReadableCopyright`。
+- `ShowcaseImageExporter` 新增快捷菜单示意图导出（`quick-menu.png`，1320×920）：用 `FogMenuView` 与同一套视觉参数离屏渲染，底板是合成桌面经真实高斯模糊，图注标明「示意图」。
+- 官网新增「界面」横向 showcase：六张功能卡、箭头、进度点与键盘左右键，无 JS 时降级为纵向堆叠。
+
+### Changed
+- 许可证由 MIT 变更为 **Apache License 2.0**（`LICENSE` 全文替换，未加自定义段落）。v1.11.0 及更早版本仍为 MIT，变更不追溯；边界说明写在 `NOTICE`，避免 GitHub 许可证识别失败。
+- `scripts/build.sh` 把 `LICENSE`、`NOTICE`、`TRADEMARK.md` 复制进 `Contents/Resources`，使下载的 DMG 自带许可证副本（Apache-2.0 §4(a)）。
+- README 中英文版删除整节版本更新说明，补「快捷菜单」功能节与 ⌃⌥Space 快捷键，正文不再写死版本号；许可证节改为 Apache-2.0 并说明署名与 CLA。
+- 官网把截图图片墙改为横向滚动 showcase，图片按功能定制构图并显式保持原始宽高比；删除 v1.9 版本宣传带、hero 与下载区的写死版本号，SHA-256 链接指向 `releases/latest`。
+- 贡献指南补「许可与贡献授权」一节，PR 模板加 DCO 与 CLA 勾选项。
+
+### Fixed
+- 官网截图非等比拉伸：CSS 用列宽撑满图片、HTML 又锁死高度，四张比例差异极大的图被压成同一高度。现在统一 `height:auto` 并保留宽高属性防布局抖动。
+- 官网英文页所有图片 404：相对路径拼成了 `assets/...`，实际应为 `../assets/...`。
+
+> 许可证切换为 Apache-2.0，署名与贡献授权补齐；README 与官网改为纯产品介绍。
+
+### Changed
+- 许可证由 MIT 变更为 **Apache License 2.0**（`LICENSE` 全文替换，未加自定义段落）。v1.11.0 及更早版本仍为 MIT，变更不追溯；边界说明写在 `NOTICE`，避免 GitHub 许可证识别失败。
+- 关于窗口的版权行改为 Apache-2.0，并新增「许可与致谢」卡：可直接打开随包分发的 `LICENSE` 与 `NOTICE`，列出第三方组件（KeyboardShortcuts、Sparkle）。读不到文件时降级为 GitHub 链接，不显示空页。版本卡补 macOS 版本与 Release Notes 入口；更新能力仍留在「设置 → 更新」，不重复造第二个检查更新按钮。
+- README 中英文版删除整节版本更新说明，补「快捷菜单」功能节与 ⌃⌥Space 快捷键，正文不再写死版本号；许可证节改为 Apache-2.0 并说明署名与 CLA。
+- 官网把截图图片墙改为横向滚动 showcase：每屏一张功能卡，图片按功能定制构图，全部显式保持原始宽高比（此前的非等比拉伸来自 CSS 宽度配死 HTML 高度）。新增快捷菜单、删除 v1.9 版本宣传带与写死的版本号，下载区的 SHA-256 链接指向 `releases/latest`。
+- 官网英文页的图片路径改为 `../assets/`：此前相对路径把 `/en/` 拼进了资源地址，图片实际 404。
+
+### Added
+- `NOTICE`：署名要求、许可沿革、第三方组件清单；随 App 与 DMG 分发。
+- `TRADEMARK.md`：名称、图标、字标不随代码授权，衍生品不得暗示官方背书。
+- `Docs/CLA.md` 与 `.github/cla-signatures.txt`：简版 CLA（保留版权、授予可再许可的版权与专利许可）。
+- `.github/workflows/dco.yml`、`.github/workflows/cla.yml`：DCO 缺 `Signed-off-by` 即失败；未签 CLA 的首次贡献自动评论并打标签。
+- `scripts/build.sh` 把 `LICENSE`、`NOTICE`、`TRADEMARK.md` 复制进 `Contents/Resources`，使下载的 DMG 自带许可证副本（Apache-2.0 §4(a)）。
+- `Info.plist` 新增 `NSHumanReadableCopyright`。
+- `ShowcaseImageExporter` 新增快捷菜单示意图导出（`quick-menu.png`）：用 `FogMenuView` 与同一套视觉参数离屏渲染，底板是合成桌面经真实高斯模糊，图注标明「示意图」。
+
 ## [1.11.0] - 2026-12-01
 
 > 快捷菜单尺寸与模糊可调：三档环径、无极模糊，标签保持可读。

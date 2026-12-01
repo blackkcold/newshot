@@ -260,3 +260,29 @@ func process(engine: OCRProtocol) async throws { ... }
 // ❌ 避免：依赖具体实现
 func process(engine: VisionOCREngine) async throws { ... }
 ```
+
+---
+
+## 许可与贡献授权
+
+提交 PR 需要同时满足两件事，二者不重复：
+
+1. **DCO**：每个提交带 `Signed-off-by` 行，证明代码来源合法。
+   ```bash
+   git commit -s -m "feat(scope): description"
+   git rebase --signoff origin/main   # 补历史提交
+   ```
+   `.github/workflows/dco.yml` 会在 PR 上强制检查，缺一行即失败。
+
+2. **CLA**：首次贡献需阅读 [CLA.md](./CLA.md) 并在 PR 里回复
+   `I have read the CLA and I agree to it.`，维护者会把用户名加入
+   `.github/cla-signatures.txt`。CLA 只授予再许可权，不转让版权。
+
+`.github/workflows/cla.yml` 会自动检测并提示。仓库的 OWNER / MEMBER /
+COLLABORATOR 免签。
+
+### 许可证
+
+项目自 v1.12.0 起使用 **Apache License 2.0**，见 `LICENSE` 与 `NOTICE`；
+v1.11.0 及更早版本仍为 MIT。新增文件不需要逐个加版权头，`NOTICE` 是署名的
+单一来源。提交的第三方代码必须在 PR 中标注来源与许可证，且与本项目兼容。
