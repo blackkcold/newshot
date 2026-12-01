@@ -292,6 +292,15 @@
 "Under window background" = "ウインドウ背景の下";
 "Used when the live blur is off or unavailable." = "ライブブラーがオフ、または利用できない場合に使用します。";
 "Blur unavailable. Using the system material." = "ぼかしを利用できません。システムのマテリアルを使用します。";
+"Ring Size" = "リングサイズ";
+"Ring Size Standard" = "標準";
+"Compact" = "コンパクト";
+"Large" = "大";
+"Blur Amount" = "ぼかしの強さ";
+"The whole menu scales with the ring; small screens fit it automatically." =
+    "メニュー全体がリングに合わせて拡大縮小します。小さい画面では自動的に収まります。";
+"Applies the next time the menu opens. Only the live blur is affected." =
+    "次にメニューを開いたときに反映されます。ライブぼかしのみに影響します。";
 
 // MARK: - Permission Guide
 

@@ -292,6 +292,15 @@
 "Under window background" = "Under window background";
 "Used when the live blur is off or unavailable." = "Used when the live blur is off or unavailable.";
 "Blur unavailable. Using the system material." = "Blur unavailable. Using the system material.";
+"Ring Size" = "Ring Size";
+"Ring Size Standard" = "Standard";
+"Compact" = "Compact";
+"Large" = "Large";
+"Blur Amount" = "Blur Amount";
+"The whole menu scales with the ring; small screens fit it automatically." =
+    "The whole menu scales with the ring; small screens fit it automatically.";
+"Applies the next time the menu opens. Only the live blur is affected." =
+    "Applies the next time the menu opens. Only the live blur is affected.";
 
 // MARK: - Permission Guide
 

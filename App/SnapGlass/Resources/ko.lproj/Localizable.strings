@@ -292,6 +292,15 @@
 "Under window background" = "윈도우 배경 아래";
 "Used when the live blur is off or unavailable." = "실시간 흐림이 꺼져 있거나 사용할 수 없을 때 사용됩니다.";
 "Blur unavailable. Using the system material." = "흐림을 사용할 수 없습니다. 시스템 재질을 사용합니다.";
+"Ring Size" = "링 크기";
+"Ring Size Standard" = "표준";
+"Compact" = "컴팩트";
+"Large" = "대형";
+"Blur Amount" = "흐림 정도";
+"The whole menu scales with the ring; small screens fit it automatically." =
+    "메뉴 전체가 링에 맞춰 함께 조정되며, 화면이 작으면 자동으로 맞춰집니다.";
+"Applies the next time the menu opens. Only the live blur is affected." =
+    "다음에 메뉴를 열 때 적용되며, 실시간 흐림에만 영향을 줍니다.";
 
 // MARK: - Permission Guide
 

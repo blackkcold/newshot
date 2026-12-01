@@ -138,9 +138,7 @@ ls -l ~/Movies/SnapGlass/Recordings/.SnapGlassSessions/
 - 真实 AppKit 绘制：`App/SnapGlass/EditorTests` 的离屏渲染用例；
 - 真实录制路径/权限/主线程：新增 `scripts/agent-scenarios/*.json`，必要时扩展 `AgentScenario` 与 `AgentRunner`。
 
-深雾快捷菜单的纯逻辑回归测试位于 `Packages/SharedKit/Tests/FogMenu*Tests.swift`（Swift Testing）：`FogMenuLayoutTests`（4–8 槽位、死区/外半径边界、方向与最近角度、换向、夹取/负坐标/接缝/非法输入）、`FogMenuConfigurationTests`（4–8 夹取、去重补齐、默认/损坏存储/重置、保存往返）、`FogMenuVisualStyleTests`（小屏硬下限、`validated` 修复、降动态/降透明度/提高对比度与 settle 保留）、`FogMenuAvailabilityTests`（逐动作规则、原因优先级、保留槽位、打开守卫）。**这些用例目前只做过编译，尚未运行**：`swift build --build-tests --package-path Packages/SharedKit` 通过不等于测试通过。
-
-App 侧尚未接入测试 target：`FogMenuController` 的关闭顺序与离屏校验、`FogMenuPanel` 的呈现 token、`FogMenuModel` 的槽位映射、`FogMenuKeyCommand` 的解码、`CaptureViewModel` 的历史单次呈现与截图/录屏互斥都没有自动化用例；接入需要改 `project.yml` 并重新生成工程，本轮未做。真实快捷键、截图/录屏“不入镜”、VoiceOver、材质/对比度/浅色外观、多屏/负坐标/接缝/Retina 与小屏实机手感仍由用户人工验收。
+深雾快捷菜单的纯逻辑回归测试位于 `Packages/SharedKit/Tests/FogMenu*Tests.swift`（Swift Testing）：`FogMenuLayoutTests`（4–8 槽位、死区/外半径边界、方向与最近角度、换向、夹取/负坐标/接缝/非法输入）、`FogMenuConfigurationTests`（4–8 夹取、去重补齐、默认/损坏存储/重置、保存往返、尺寸预设往返/损坏回退、模糊半径默认/夹取/非有限值、Reset 保留模糊同意键）、`FogMenuVisualStyleTests`（小屏硬下限、`validated` 修复、三档尺寸缩放后的命中/标签不变量、`scaled(by:)` 非法输入、降动态/降透明度/提高对比度与 settle 保留）、`FogMenuAvailabilityTests`（逐动作规则、原因优先级、保留槽位、打开守卫）。当前 SharedKit 全量 168 个用例、其中 FogMenu 60 个已运行通过；App 侧仍无覆盖 `FogMenuController` / `FogMenuPanel` / 设置卡的测试 target，真实快捷键、截图/录屏“不入镜”、VoiceOver、材质/对比度/浅色外观、多屏/负坐标/接缝/Retina 与小屏实机手感仍由用户人工验收。
 
 快捷菜单的实时背景模糊与材质回退没有自动化测试：私有层树只能在已上屏的窗口里探测。本轮用隔离 spike 在 macOS 26.4.1 上验证了 `Backdrop` + `gaussianBlur`、`inputRadius` 读回 10/30/50、tint 均值差 <2%、移动背景两帧有差异；产品内仍由 `onCapability` 回退。默认关闭的同意键、关闭时随面板释放、降透明度不建模糊层都做了静态核对。该功能不再需要屏幕录制权限，因此“授权/拒绝/撤销”路径已不适用；实时模糊的真实观感、菜单自身是否入镜（录制排除仍由 `sharingType` 负责）、多显示器切换与两种回退材质在浅色/深色/彩色壁纸下的表现仍由用户人工验收。
 

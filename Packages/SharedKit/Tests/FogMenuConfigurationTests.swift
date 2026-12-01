@@ -191,6 +191,80 @@ struct FogMenuConfigurationTests {
                 == FogMenuConfiguration.minimumItemCount)
     }
 
+    /// The persisted raw values are a compatibility contract.
+    @Test func sizeRawValuesAreStable() {
+        #expect(FogMenuSize.allCases.map(\.rawValue) == ["compact", "standard", "large"])
+        #expect(Set(FogMenuSize.allCases.map(\.localizationKey)).count == FogMenuSize.allCases.count)
+    }
+
+    /// The size preset defaults to standard, round-trips, and rejects damage.
+    @Test func sizePresetRoundTripsAndDefaultsToStandard() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(FogMenuPreferences.size(in: defaults) == .standard)
+
+        FogMenuPreferences.setSize(.compact, in: defaults)
+        #expect(FogMenuPreferences.size(in: defaults) == .compact)
+
+        defaults.set("gigantic", forKey: PreferenceKeys.fogMenuSize)
+        #expect(FogMenuPreferences.size(in: defaults) == .standard)
+    }
+
+    /// The blur radius defaults to the calibrated value and clamps at the ends.
+    @Test func blurRadiusDefaultsAndClamps() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.defaultBlurRadius)
+
+        FogMenuPreferences.setBlurRadius(24, in: defaults)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == 24)
+
+        defaults.set(1_000, forKey: PreferenceKeys.fogMenuBlurRadius)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.maximumBlurRadius)
+
+        defaults.set(-5, forKey: PreferenceKeys.fogMenuBlurRadius)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.minimumBlurRadius)
+
+        defaults.set("not a number", forKey: PreferenceKeys.fogMenuBlurRadius)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.defaultBlurRadius)
+
+        // A hand-edited or downgraded plist can store a non-finite number.
+        defaults.set(Double.nan, forKey: PreferenceKeys.fogMenuBlurRadius)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.defaultBlurRadius)
+    }
+
+    /// A non-finite radius is ignored on write instead of poisoning the filter.
+    @Test func nonFiniteBlurRadiusIsIgnoredOnWrite() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        FogMenuPreferences.setBlurRadius(24, in: defaults)
+        FogMenuPreferences.setBlurRadius(.nan, in: defaults)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == 24)
+    }
+
+    /// Reset clears the appearance choices but keeps the explicit blur consent.
+    @Test func resetClearsAppearanceButKeepsBlurConsent() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(true, forKey: PreferenceKeys.fogMenuBackdropBlurEnabled)
+        FogMenuPreferences.setMaterial(.underWindowBackground, in: defaults)
+        FogMenuPreferences.setSize(.large, in: defaults)
+        FogMenuPreferences.setBlurRadius(30, in: defaults)
+        FogMenuPreferences.reset(in: defaults)
+
+        #expect(FogMenuPreferences.size(in: defaults) == .standard)
+        #expect(FogMenuPreferences.blurRadius(in: defaults) == FogMenuPreferences.defaultBlurRadius)
+        #expect(FogMenuPreferences.material(in: defaults) == FogMenuMaterial.default)
+        #expect(defaults.object(forKey: PreferenceKeys.fogMenuSize) == nil)
+        #expect(defaults.object(forKey: PreferenceKeys.fogMenuBlurRadius) == nil)
+        #expect(defaults.object(forKey: PreferenceKeys.fogMenuMaterial) == nil)
+        #expect(defaults.bool(forKey: PreferenceKeys.fogMenuBackdropBlurEnabled))
+    }
+
     /// Reset removes every stored key so the next load is the default again.
     @Test func resetReturnsToTheProductDefault() throws {
         let (defaults, suiteName) = try makeDefaults()

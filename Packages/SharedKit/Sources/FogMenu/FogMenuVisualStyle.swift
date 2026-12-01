@@ -117,6 +117,35 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     /// The product style: the values in the design spec, and the only literal set.
     public static let standard = FogMenuVisualStyle()
 
+    /// Returns a copy scaled for the user's size choice.
+    ///
+    /// Geometry tokens — panel, ring, dead zone, hit area, icon, and label
+    /// width — are multiplied by the same factor, so the layout invariants hold
+    /// at every preset. The center label keeps the product font size: scaling
+    /// the type with the compact preset would push it below the documented
+    /// 11 pt floor, and the label is the only text in the menu. Durations, fade
+    /// fractions, and opacities are perceptual and stay unchanged. A non-finite
+    /// or non-positive factor returns the receiver so a damaged preference can
+    /// never produce NaN geometry.
+    ///
+    /// - Parameter scale: A positive length multiplier, normally
+    ///   ``FogMenuSize/scale``.
+    /// - Returns: A geometry-scaled copy, or the receiver for invalid input.
+    public func scaled(by scale: CGFloat) -> Self {
+        guard scale.isFinite, scale > 0 else { return self }
+
+        var result = self
+        result.panelDiameter *= scale
+        result.ringRadius *= scale
+        result.itemSize *= scale
+        result.hitSize *= scale
+        result.iconPointSize *= scale
+        result.deadZoneRadius *= scale
+        result.outerActivationRadius *= scale
+        result.labelMaxWidth *= scale
+        return result
+    }
+
     /// Returns a copy scaled down to fit a small screen.
     ///
     /// Lengths and font sizes scale together, with a floor of `0.72` so icons

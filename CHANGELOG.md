@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-01
+
+> 快捷菜单尺寸与模糊可调：三档环径、无极模糊，标签保持可读。
+
+### Added
+- 快捷菜单圆环提供三档尺寸预设（紧凑 / 标准 / 大号）：整块菜单按 0.75 / 1.00 / 1.04 缩放几何，面板 315 / 420 / 437 pt，环、死区、命中区、图标与标签宽度一起缩放；中心标签保持 13pt，避免紧凑档把字号压到 11pt 以下。设置页用分段控件切换，`Reset Quick Menu` 回到标准档。预设只影响下一次打开，小屏仍由 `fitted` 自动适配。
+- 实时模糊强度可调：设置页新增 10–36 的连续滑杆（默认 18，步进 1），写入 `gaussianBlur` 的 `inputRadius`；只影响实时窗后模糊，模糊关闭或回退系统材质时不生效，下次打开菜单时应用。偏好键 `fogMenu_size` / `fogMenu_blurRadius` 缺失、损坏或越界时回到默认或夹取，读取不写盘。
+
+### Changed
+- 快捷菜单设置卡按功能重排：圆环尺寸、桌面模糊开关与强度、回退材质依次排列；模糊滑杆在模糊关闭时禁用。四语言文案同步，尺寸档新增独立 `Ring Size Standard`，避免与分享边框的 `Standard` 串用；另新增 `Ring Size` / `Compact` / `Large` / `Blur Amount` 与两条说明。
+
+> 验证：SharedKit 全量 168 个用例、其中 FogMenu 60 个通过；swift-format、SwiftLint `--strict` 与四语言检查均为 0 诊断。三档尺寸与模糊强度的真实观感、以及小屏上的自动收敛仍待人工验收。
+
 ## [1.10.2] - 2026-12-01
 
 > 实时窗后模糊、更紧的圆环，以及不再依赖截图。

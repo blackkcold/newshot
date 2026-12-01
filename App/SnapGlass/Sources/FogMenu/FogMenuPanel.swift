@@ -183,6 +183,7 @@ final class FogMenuPanel: NSPanel, FogMenuSurface {
         if model.effects.usesTranslucentSurface {
             if model.usesLiveBlur, let maskImage {
                 let live = FogMenuLiveBackdropView(frame: container.bounds)
+                live.blurRadius = model.blurRadius
                 live.autoresizingMask = [.width, .height]
                 live.maskImage = maskImage
                 live.onCapability = { [weak self] available in
