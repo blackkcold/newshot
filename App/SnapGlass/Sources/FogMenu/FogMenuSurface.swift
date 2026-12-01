@@ -1,5 +1,6 @@
 import AppKit
-import SwiftUI
+import CoreGraphics
+import SharedKit
 
 /// The window surface the controller talks to.
 ///
@@ -10,6 +11,11 @@ import SwiftUI
 protocol FogMenuSurface: AnyObject {
     /// Whether the surface is currently on screen.
     var isVisible: Bool { get }
+    /// Whether the surface is the app's current key window.
+    ///
+    /// The controller requires this positive answer before consuming keys;
+    /// `NSWindow` already implements it, so a panel conforms without extra code.
+    var isKeyWindow: Bool { get }
     /// The model rendered inside the surface; assigning rebuilds the content.
     var model: FogMenuModel? { get set }
     /// Called when the user confirms a slot, with the slot index.
@@ -20,59 +26,74 @@ protocol FogMenuSurface: AnyObject {
     func present(at origin: CGPoint)
     /// Removes the surface from screen.
     func orderOut()
+    /// Cancels a reveal scheduled by `present(at:)` without ordering the surface out.
+    func cancelPendingReveal()
     /// Re-applies the capture-exclusion sharing type.
     func assertSharingType()
 }
 
-/// The deep-fog background: a system blur masked by a wide radial alpha ramp.
+/// The deep-fog surface is a live backdrop at the panel's root layer.
 ///
-/// No screen pixels are captured. The blur is the system's own behind-window
-/// material, and the mask decides where it fades out, so the result reads as a
-/// fog patch rather than a ring or a disc with an edge.
-struct FogMenuBackdropView: NSViewRepresentable {
-    /// Panel side length in points; also the mask size.
-    let diameter: CGFloat
-    /// Fade-out start as a fraction of the panel radius.
-    let fadeStart: CGFloat
-    /// Fully transparent position as a fraction of the panel radius.
-    let fadeEnd: CGFloat
+/// `FogMenuPanel` builds the surface itself so the blur is never part of the
+/// SwiftUI presentation animation; the mask and fade geometry it needs live
+/// below. The material picker remains the fallback when the live backdrop is
+/// off or unavailable on this OS.
 
-    /// Builds the blur view with the current mask.
+extension FogMenuMaterial {
+    /// The AppKit material this candidate maps to.
     ///
-    /// - Parameter context: SwiftUI's representable context.
-    /// - Returns: A configured `NSVisualEffectView`.
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.blendingMode = .behindWindow
-        view.material = .hudWindow
-        view.state = .active
-        view.isEmphasized = false
-        view.wantsLayer = true
-        view.maskImage = FogMenuMask.radialAlphaImage(
-            diameter: diameter,
-            fadeStart: fadeStart,
-            fadeEnd: fadeEnd
-        )
-        return view
+    /// Both values are public semantic materials; the mapping is one-to-one so a
+    /// preference cannot select something the preview does not render.
+    var visualEffectMaterial: NSVisualEffectView.Material {
+        switch self {
+        case .hudWindow: .hudWindow
+        case .underWindowBackground: .underWindowBackground
+        }
+    }
+}
+
+/// The radial fade contract shared by the material mask and the opaque fallback.
+///
+/// Both layers must start fading and disappear at the same radius. Keeping the
+/// math here means a style change — including `fadeEnd < 1` — cannot make one
+/// surface end at a different radius than the other.
+enum FogMenuFadeGeometry {
+    /// A fade range resolved to fractions of the panel radius.
+    struct Fade: Equatable {
+        /// Fraction of the radius where the fade starts.
+        let start: CGFloat
+        /// Fraction of the radius where the surface is fully transparent.
+        let end: CGFloat
     }
 
-    /// Applies style changes and refreshes the mask when its key changed.
+    /// Normalizes a fade range into `0...1` with `start <= end` and a non-zero span.
     ///
     /// - Parameters:
-    ///   - nsView: The existing blur view.
-    ///   - context: SwiftUI's representable context.
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
-        if nsView.blendingMode != .behindWindow { nsView.blendingMode = .behindWindow }
-        if nsView.material != .hudWindow { nsView.material = .hudWindow }
-        if nsView.state != .active { nsView.state = .active }
-        let mask = FogMenuMask.radialAlphaImage(
-            diameter: diameter,
-            fadeStart: fadeStart,
-            fadeEnd: fadeEnd
-        )
-        if nsView.maskImage !== mask {
-            nsView.maskImage = mask
-        }
+    ///   - fadeStart: Requested fade start.
+    ///   - fadeEnd: Requested fully transparent position.
+    /// - Returns: A usable fade range.
+    static func resolved(fadeStart: CGFloat, fadeEnd: CGFloat) -> Fade {
+        let end = min(max(fadeEnd.isFinite ? fadeEnd : 1, 0.01), 1)
+        let start = min(max(fadeStart.isFinite ? fadeStart : 0, 0), end)
+        return Fade(start: start, end: end)
+    }
+
+    /// Radius in the drawing space where the fade reaches full transparency.
+    ///
+    /// - Parameters:
+    ///   - diameter: Side length of the square surface in the drawing space.
+    ///   - fade: Resolved fade range.
+    /// - Returns: The end radius, never negative.
+    static func endRadius(diameter: CGFloat, fade: Fade) -> CGFloat {
+        max(0, diameter.isFinite ? diameter : 0) / 2 * fade.end
+    }
+
+    /// Gradient location, in `0...1` of the end radius, where the fade starts.
+    ///
+    /// - Parameter fade: Resolved fade range.
+    /// - Returns: A location strictly below `1`.
+    static func startLocation(fade: Fade) -> CGFloat {
+        min(fade.start / fade.end, 0.999)
     }
 }
 
@@ -135,12 +156,9 @@ enum FogMenuMask {
             )
         else { return nil }
 
-        let endRatio = min(max(fadeEnd, 0.01), 1)
-        let startRatio = min(max(fadeStart, 0), endRatio)
-        // Gradient locations run from the center (0) to `endRadius` (1), so a
-        // fraction of the panel radius is divided by the end fraction.
-        let startLocation = min(startRatio / endRatio, 0.999)
-        let radius = CGFloat(pixelSize) / 2 * endRatio
+        let fade = FogMenuFadeGeometry.resolved(fadeStart: fadeStart, fadeEnd: fadeEnd)
+        let startLocation = FogMenuFadeGeometry.startLocation(fade: fade)
+        let radius = FogMenuFadeGeometry.endRadius(diameter: CGFloat(pixelSize), fade: fade)
         let center = CGPoint(x: CGFloat(pixelSize) / 2, y: CGFloat(pixelSize) / 2)
 
         let colors =

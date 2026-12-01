@@ -50,14 +50,25 @@ final class FogMenuController {
     private let mouseLocation: @MainActor () -> CGPoint
     private let reduceMotion: @MainActor () -> Bool
     private let reduceTransparency: @MainActor () -> Bool
+    private let increaseContrast: @MainActor () -> Bool
     private let sleep: @MainActor (TimeInterval) async -> Void
     private let locale: @MainActor () -> Locale
+    /// Reports a close that could not be confirmed off screen.
+    ///
+    /// The message is already localized; the app decides how to present it.
+    private let reportCloseFailure: @MainActor (String) -> Void
 
     private var phase: Phase = .closed
     private var surface: (any FogMenuSurface)?
     private var model: FogMenuModel?
     private var didDispatch = false
     private var isDismissing = false
+    /// Sequence of the close in flight.
+    ///
+    /// A newer close, or an immediate close for a capture, bumps this value so
+    /// an older async close can never dispatch an action that the user has
+    /// already superseded.
+    private var closeSequence = 0
     private var keyboardMonitor: Any?
     private var mouseMonitor: Any?
     private var observers: [any NSObjectProtocol] = []
@@ -76,6 +87,9 @@ final class FogMenuController {
     ///   - mouseLocation: Pointer position in AppKit screen coordinates.
     ///   - reduceMotion: Whether the system asks for reduced motion.
     ///   - reduceTransparency: Whether the system asks for reduced transparency.
+    ///   - increaseContrast: Whether the system asks for stronger contrast.
+    ///   - closeFailure: Receives a localized message when the panel could not
+    ///     be confirmed off screen.
     ///   - sleep: Async delay used by the close sequence.
     ///   - locale: Locale injected into the SwiftUI tree.
     init(
@@ -90,6 +104,10 @@ final class FogMenuController {
         reduceTransparency: @escaping @MainActor () -> Bool = {
             NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         },
+        increaseContrast: @escaping @MainActor () -> Bool = {
+            NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        },
+        closeFailure: @escaping @MainActor (String) -> Void = { _ in },
         sleep: @escaping @MainActor (TimeInterval) async -> Void = { seconds in
             try? await Task.sleep(for: .seconds(seconds))
         },
@@ -102,6 +120,8 @@ final class FogMenuController {
         self.mouseLocation = mouseLocation
         self.reduceMotion = reduceMotion
         self.reduceTransparency = reduceTransparency
+        self.increaseContrast = increaseContrast
+        self.reportCloseFailure = closeFailure
         self.sleep = sleep
         self.locale = locale
     }
@@ -178,18 +198,7 @@ final class FogMenuController {
             margin: Self.placementMargin
         )
 
-        let items = FogMenuAvailabilityPolicy.items(for: configuration, input: input)
-        let effects = FogMenuEffectPolicy.resolve(
-            style: style,
-            reduceMotion: reduceMotion(),
-            reduceTransparency: reduceTransparency()
-        )
-        let model = FogMenuModel(
-            items: items,
-            style: style,
-            effects: effects,
-            locale: locale()
-        )
+        let model = makeModel(configuration: configuration, input: input, style: style)
 
         let surface = surfaceFactory()
         surface.onSelect = { [weak self] index in self?.activate(index: index) }
@@ -202,13 +211,54 @@ final class FogMenuController {
         phase = .open
 
         surface.present(at: origin)
+        // Ordering front is synchronous for a standard panel. A surface that
+        // never became visible would leave the menu "open" with no way to aim
+        // at it, so fail closed instead of keeping monitors installed.
+        guard surface.isVisible else {
+            logger.error("Fog menu surface did not become visible")
+            dismiss(then: nil)
+            return
+        }
         installInputMonitors()
         installObservers()
         announce(
-            AppLocalization.string("Quick menu, %d actions", items.count),
+            AppLocalization.string("Quick menu, %d actions", model.items.count),
             priority: .medium
         )
-        logger.info("Fog menu presented (actions=\(items.count), display=\(displayIndex))")
+        logger.info("Fog menu presented (actions=\(model.items.count), display=\(displayIndex))")
+    }
+
+    /// Builds the model for one opening.
+    ///
+    /// Availability, effects, locale, and material are read once, so slots
+    /// cannot shift while the user is aiming.
+    ///
+    /// - Parameters:
+    ///   - configuration: Visible actions and item count.
+    ///   - input: Availability snapshot taken at opening.
+    ///   - style: Visual tokens already fitted to the display.
+    /// - Returns: The presentation model.
+    private func makeModel(
+        configuration: FogMenuConfiguration,
+        input: FogMenuAvailabilityInput,
+        style: FogMenuVisualStyle
+    ) -> FogMenuModel {
+        let items = FogMenuAvailabilityPolicy.items(for: configuration, input: input)
+        let effects = FogMenuEffectPolicy.resolve(
+            style: style,
+            reduceMotion: reduceMotion(),
+            reduceTransparency: reduceTransparency(),
+            increaseContrast: increaseContrast()
+        )
+        let material = FogMenuPreferences.material()
+        return FogMenuModel(
+            items: items,
+            style: style,
+            effects: effects,
+            locale: locale(),
+            material: material,
+            usesLiveBlur: FogMenuPreferences.isBackdropBlurEnabled()
+        )
     }
 
     /// Runs one slot, or explains why it cannot run.
@@ -241,15 +291,22 @@ final class FogMenuController {
     ///
     /// Order is the safety contract and must not be rearranged:
     /// remove input, stop presenting, wait out the fade, `orderOut`, re-assert
-    /// capture exclusion, settle at least one frame, release the surface, and
-    /// only then run `completion`. Repeated calls are ignored while closing and
-    /// after closing.
+    /// capture exclusion, settle at least one frame, confirm the surface
+    /// actually left the screen, release the surface, and only then run
+    /// `completion`. When the surface cannot be confirmed off screen the
+    /// completion is dropped, the surface is kept, and the menu returns to an
+    /// operable state so another close can be attempted: running a capture now
+    /// could include the menu itself.
+    ///
+    /// Repeated calls are ignored while closing and after closing.
     ///
     /// - Parameter completion: Work to run after the panel is off screen.
     func dismiss(then completion: (() -> Void)?) {
         guard phase != .closed, !isDismissing else { return }
         isDismissing = true
         phase = .closing
+        closeSequence += 1
+        let sequence = closeSequence
 
         removeInputMonitors()
         removeObservers()
@@ -257,6 +314,9 @@ final class FogMenuController {
         let closeDuration = model?.effects.closeDuration ?? 0
         let settleDelay = model?.effects.settleDelay ?? FogMenuVisualStyle.standard.settleDelay
         model?.isPresented = false
+        // The panel may still be waiting to publish its first frame. Cancel that
+        // reveal now; `orderOut` only happens after the fade.
+        surface?.cancelPendingReveal()
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -265,6 +325,7 @@ final class FogMenuController {
             if closeDelay > 0 {
                 await self.sleep(closeDelay)
             }
+            guard self.closeSequence == sequence else { return }
 
             self.surface?.orderOut()
             self.surface?.assertSharingType()
@@ -273,34 +334,169 @@ final class FogMenuController {
             if settle > 0 {
                 await self.sleep(settle)
             }
+            guard self.closeSequence == sequence else { return }
 
-            // Releasing the model drops the hosted SwiftUI tree; releasing the
-            // surface releases the panel window itself.
-            self.surface?.model = nil
-            self.surface = nil
-            self.model = nil
-            self.phase = .closed
-            self.isDismissing = false
+            let isOffScreen = self.confirmSurfaceIsOffScreen()
+            guard isOffScreen else {
+                // Keep the surface: dropping it would report `.closed` while a
+                // window may still be on screen, and the next capture would
+                // pass its guard without anyone left to close it.
+                self.restoreAfterFailedClose(
+                    log: "Fog menu still visible after orderOut; action suppressed"
+                )
+                return
+            }
+
+            self.releaseSurface()
             completion?()
         }
     }
 
+    /// Closes the menu immediately because a capture or recording is starting.
+    ///
+    /// Carbon-registered global shortcuts never reach the panel's local key
+    /// monitor, so the menu cannot close itself for them. Capture entry points
+    /// call this before asking for pixels. An in-flight close is invalidated so
+    /// a confirmed action cannot run twice, or run after the new capture has
+    /// already started.
+    ///
+    /// - Returns: `true` when no surface is on screen, or the panel is
+    ///   confirmed off screen.
+    @discardableResult
+    func closeImmediatelyForCapture() -> Bool {
+        // A failed close deliberately keeps its surface while `.open`, but this
+        // guard also covers a surface that outlived a `.closed` phase: the next
+        // capture must still try to close and verify it.
+        guard phase != .closed || surface != nil else { return true }
+        closeSequence += 1
+
+        removeInputMonitors()
+        removeObservers()
+        model?.isPresented = false
+        surface?.orderOut()
+        surface?.assertSharingType()
+
+        guard confirmSurfaceIsOffScreen() else {
+            restoreAfterFailedClose(
+                log: "Fog menu could not leave the screen; capture suppressed"
+            )
+            return false
+        }
+        releaseSurface()
+        return true
+    }
+
+    /// Re-orders the surface out when it is still visible, and reports whether
+    /// it is confirmed off screen.
+    ///
+    /// `orderOut` is synchronous, so a window that still reports `isVisible`
+    /// did not leave the screen. Note that being off screen is a precondition
+    /// for capture, not proof that no screen-capture path can include it.
+    ///
+    /// - Returns: `true` when the surface is off screen (or already gone).
+    private func confirmSurfaceIsOffScreen() -> Bool {
+        guard let surface else { return true }
+        if !surface.isVisible { return true }
+        surface.orderOut()
+        surface.assertSharingType()
+        return !surface.isVisible
+    }
+
+    /// Releases the current presentation and returns the controller to idle.
+    private func releaseSurface() {
+        // Releasing the model drops the hosted SwiftUI tree; releasing the
+        // surface releases the panel window itself.
+        surface?.model = nil
+        surface = nil
+        model = nil
+        phase = .closed
+        isDismissing = false
+    }
+
+    /// Keeps a surface whose close could not be confirmed and makes it operable
+    /// again.
+    ///
+    /// Releasing it would set `phase` to `.closed` and drop the only reference
+    /// to a window that may still be on screen, so the next capture would pass
+    /// its guard with nobody responsible for closing it. Keeping the
+    /// presentation, restoring its content, and reinstalling input lets the
+    /// user (or the next capture) try again, while the dropped action is never
+    /// dispatched twice because it never ran.
+    ///
+    /// - Parameter message: Log text describing the failed close.
+    private func restoreAfterFailedClose(log message: String) {
+        logger.error(message)
+        isDismissing = false
+        didDispatch = false
+        guard surface != nil else {
+            phase = .closed
+            return
+        }
+        phase = .open
+        model?.isPresented = true
+        installInputMonitors()
+        installObservers()
+        let failure = AppLocalization.string("The quick menu could not close. Try again.")
+        announce(failure, priority: .medium)
+        reportCloseFailure(failure)
+    }
+
     // MARK: - Keyboard
 
+    /// Whether the panel is positively the current keyboard focus for an event.
+    ///
+    /// `isKeyWindow` is the panel's own AppKit answer and is required: a local
+    /// monitor also sees events for another SnapGlass window, and a background
+    /// app's non-activating presentation can report no key window at all. On top
+    /// of that, at least one window reference must positively name the panel:
+    /// the event's window or the app's key window. Two absent references are not
+    /// evidence of focus, so that case returns `false`. Any present but
+    /// different reference vetoes the panel as well.
+    ///
+    /// - Parameter event: The key-down event from the local monitor.
+    /// - Returns: `true` only when the panel is key and a reference confirms it.
+    private func surfaceIsKeyboardFocus(for event: NSEvent) -> Bool {
+        guard let surface, surface.isKeyWindow else { return false }
+        let surfaceObject = surface as AnyObject
+        let eventWindow = event.window.map { $0 as AnyObject }
+        let keyWindow = NSApp.keyWindow.map { $0 as AnyObject }
+
+        if let eventWindow, eventWindow !== surfaceObject { return false }
+        if let keyWindow, keyWindow !== surfaceObject { return false }
+        return eventWindow === surfaceObject || keyWindow === surfaceObject
+    }
+
     /// Handles a key while the panel is key, returning whether it was consumed.
+    ///
+    /// A local monitor still sees events routed to another SnapGlass window in
+    /// the short window before its `didResignKey` observer runs. Keys are
+    /// therefore decoded only when the panel is positively the current keyboard
+    /// focus; when that cannot be confirmed the event passes through instead of
+    /// being swallowed.
     ///
     /// Decoding lives in `FogMenuKeyCommand`; this method only applies the result.
     ///
     /// - Parameter event: The key-down event from the local monitor.
     /// - Returns: `true` when the menu consumed the key.
     private func handleKeyDown(_ event: NSEvent) -> Bool {
+        // Require positive proof of focus. In particular, two absent window
+        // references are not proof: an unconfirmed menu must never consume
+        // another responder's Esc, Tab, digits, or arrow keys.
+        guard phase == .open, surfaceIsKeyboardFocus(for: event) else { return false }
+
         guard let command = FogMenuKeyCommand.command(for: event) else {
             // A modified key the menu does not own is another app-wide action
             // the user just invoked (a global capture or recording shortcut).
             // Close first so the menu cannot linger over that flow or be
             // captured, then let the key through unchanged.
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if modifiers.contains(.command) || modifiers.contains(.control) || modifiers.contains(.option) {
+            // Control-Option is VoiceOver's modifier. Its navigation must reach
+            // the menu's accessibility tree before anything closes, so this
+            // chord is never treated as "some other shortcut" here.
+            let isVoiceOverChord = modifiers.contains(.control) && modifiers.contains(.option)
+            if !isVoiceOverChord,
+                modifiers.contains(.command) || modifiers.contains(.control) || modifiers.contains(.option)
+            {
                 dismiss(then: nil)
             }
             return false

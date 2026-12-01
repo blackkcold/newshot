@@ -117,11 +117,69 @@ public enum FogMenuPreferences {
 
     /// Removes the three stored keys so the next load returns the defaults.
     ///
+    /// The desktop-blur consent key is deliberately left untouched: an explicit
+    /// privacy choice must not be reset by a layout reset. The surface material
+    /// key is a layout choice, so it is reset with the rest.
+    ///
     /// - Parameter defaults: Defaults store to clear; `.standard` in the app.
     public static func reset(in defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: PreferenceKeys.fogMenuEnabled)
         defaults.removeObject(forKey: PreferenceKeys.fogMenuItemCount)
         defaults.removeObject(forKey: PreferenceKeys.fogMenuActionOrder)
+        defaults.removeObject(forKey: PreferenceKeys.fogMenuMaterial)
+    }
+
+    /// Returns the stored surface material, or the product default.
+    ///
+    /// A missing or unrecognized raw value falls back to ``FogMenuMaterial/default``
+    /// rather than guessing, so a downgraded or damaged preference cannot pick an
+    /// unexpected surface.
+    ///
+    /// - Parameter defaults: Defaults store to read; `.standard` in the app.
+    /// - Returns: The stored material, or the default.
+    public static func material(in defaults: UserDefaults = .standard) -> FogMenuMaterial {
+        guard let raw = defaults.string(forKey: PreferenceKeys.fogMenuMaterial),
+            let material = FogMenuMaterial(rawValue: raw)
+        else {
+            return FogMenuMaterial.default
+        }
+        return material
+    }
+
+    /// Stores only the surface-material choice.
+    ///
+    /// - Parameters:
+    ///   - material: The user's choice.
+    ///   - defaults: Defaults store to write; `.standard` in the app.
+    public static func setMaterial(_ material: FogMenuMaterial, in defaults: UserDefaults = .standard) {
+        defaults.set(material.rawValue, forKey: PreferenceKeys.fogMenuMaterial)
+    }
+
+    /// Returns whether the user allowed the one-shot desktop blur.
+    ///
+    /// A missing, non-boolean, or unreadable value returns the product default
+    /// (`false`), so a damaged preference can never turn capture on.
+    ///
+    /// - Parameter defaults: Defaults store to read; `.standard` in the app.
+    /// - Returns: The stored consent, or `false`.
+    public static func isBackdropBlurEnabled(in defaults: UserDefaults = .standard) -> Bool {
+        guard let stored = defaults.object(forKey: PreferenceKeys.fogMenuBackdropBlurEnabled) else {
+            return PreferenceDefaults.fogMenuBackdropBlurEnabled
+        }
+        guard let number = stored as? NSNumber else { return false }
+        return number.boolValue
+    }
+
+    /// Stores only the consent boolean for the desktop blur.
+    ///
+    /// - Parameters:
+    ///   - enabled: The user's explicit choice.
+    ///   - defaults: Defaults store to write; `.standard` in the app.
+    public static func setBackdropBlurEnabled(
+        _ enabled: Bool,
+        in defaults: UserDefaults = .standard
+    ) {
+        defaults.set(enabled, forKey: PreferenceKeys.fogMenuBackdropBlurEnabled)
     }
 
     /// Parses a stored comma-separated order, dropping unknown and blank entries.

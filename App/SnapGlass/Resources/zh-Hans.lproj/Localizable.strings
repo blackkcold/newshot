@@ -254,6 +254,7 @@
 "The screenshot shelf is turned off." = "截图架已关闭。";
 "The screenshot shelf is unavailable right now." = "截图架当前不可用。";
 "Close the editor to use the screenshot shelf." = "关闭编辑器后可使用截图架。";
+"The quick menu could not close. Try again." = "快捷菜单未能关闭，请重试。";
 "Enable Quick Menu" = "启用快捷菜单";
 "Show a quick menu of actions at the pointer." = "在指针位置显示操作快捷菜单。";
 "Shortcut" = "快捷键";
@@ -281,6 +282,16 @@
 "Export PNG…" = "导出 PNG…";
 "Diagnostics copied." = "诊断信息已复制。";
 "Export failed." = "导出失败。";
+
+"Blur the desktop behind the quick menu" = "模糊快捷菜单背后的桌面";
+"The desktop behind the menu is blurred live by the system. Nothing is captured, saved, or uploaded." =
+    "菜单背后的桌面由系统实时模糊。不会截取、保存或上传任何内容。";
+
+"Material" = "材质";
+"HUD material" = "HUD 材质";
+"Under window background" = "窗口背景下层";
+"Used when the live blur is off or unavailable." = "实时模糊关闭或不可用时使用。";
+"Blur unavailable. Using the system material." = "模糊不可用，正在使用系统材质。";
 
 // MARK: - Permission Guide
 

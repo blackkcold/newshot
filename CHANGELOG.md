@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-01
+
+> 实时窗后模糊、更紧的圆环，以及不再依赖截图。
+
+### Added
+- 深雾快捷菜单补齐纯逻辑回归测试代码（`Packages/SharedKit/Tests/FogMenu*Tests.swift`，Swift Testing）：覆盖 4–8 槽位与死区/外半径边界、方向与最近角度、Tab/箭头换向、屏幕夹取（含负坐标与接缝）、配置清洗与默认/损坏存储/重置、可用性与打开守卫、小屏 `fitted` 硬下限，以及降动态/降透明度/提高对比度策略对时长、材质与沉降延迟的影响。SharedKit 全量 159 个用例、其中 FogMenu 51 个已运行通过；App 侧关闭顺序、面板 token、键盘解码与历史单次呈现仍无测试 target 接入，真实快捷键、不入镜、VoiceOver 与多屏观感继续由人工验收。详见 `Docs/TESTING.md`。
+- 深雾快捷菜单的背景改为**实时窗后模糊**：面板根层使用系统合成器的 `CABackdropLayer`，剥离材质 tint 与 chameleon 层，只保留一个 `gaussianBlur` 并写入可调半径；不再截图、不再申请屏幕录制权限，也没有 100–500ms 的采样等待。层树在首个显示周期后才出现，因此按 50ms 阶梯重试（最多 500ms）；系统滤镜名可能带后缀（例如 `gaussianBlur 2`），按前缀匹配；任何一步找不到就回退公开材质并显示一行被动提示。**这是私有 API 路径，已在本机 macOS 26.4.1 用隔离 spike 验证层树、半径读回、无 tint 与活背景；其他 macOS 版本未验证。**
+- 快捷菜单圆环缩小：面板 460→420、环 136→112、死区 60→54、外激活 178→150、标签宽 190→160；命中区 64 与图标 48 不变，并新增相邻命中区/标签不重叠断言。
+- 深雾快捷菜单保留系统材质候选（HUD / 窗口背景下层），作为实时模糊关闭或不可用时的回退材质；默认保持原有 HUD 材质，可在设置中切换。两者都只是系统材质；**均未做真实视觉验收，不宣称任一更清晰或灰感已解决**。
+- 实时模糊不可用时，菜单中心死区显示一行被动状态并使用系统材质；该状态不含窗口、应用或屏幕内容。前景色沿用材质规则，不再按亮度切换。
+
+### Changed
+- 深雾快捷菜单的命中收口：鼠标点击与悬停共用同一套槽位几何，点击按当前坐标重新求最近槽位；落在中心死区、外半径之外或未完成 4pt 防误触时只关闭菜单，不执行动作。不可用项也能被指向并显示更淡的焦点与原因，但确认时仍不执行。小屏缩放增加 44pt 命中区、14pt 图标与 11pt 标签的硬下限，不可用原因最多显示 3 行。
+- 键盘与辅助功能：只有面板被系统报告为 key window、且事件窗口或 `NSApp.keyWindow` 没有指向其他窗口时，菜单才消费按键；无法确认焦点时放行而不是吞键，Control+Option 组合不再关闭菜单。不可用项增加平台 disabled 语义，VoiceOver 不再把它当作可执行按钮。
+- 外观与层级：材质从 SwiftUI 子树提升到面板根背景层（径向 alpha 掩膜的系统材质），打开/关闭的透明度与缩放只作用于内容，材质立即出现；移除原有的中心黑罩与平均色 tint，背景改由实时窗后模糊或系统材质提供。提高对比度时抬高图标不透明度与饱和度并给焦点项加细描边；降低透明度改用不透明圆盘并隐藏根层材质；降低动态仍把时长归零并保留沉降延迟。
+
+### Removed
+- 移除已被实时窗后模糊取代的持续取色与单帧截图背景链路：`Packages/CaptureCore/Sources/FogMenu/FogBackgroundSampler.swift`、`FogBackgroundSampleOutput.swift`、`FogBackgroundColorMath.swift`、`FogBackgroundSamplingTypes.swift`、`Packages/SharedKit/Sources/FogMenu/FogMenuBackgroundTint.swift` 与 `App/SnapGlass/Sources/FogMenu/FogMenuBackgroundSampling.swift`，以及发布前未入库的 `FogBackdropSampler`、`FogBackdropTypes`、`FogMenuBackdropSampling`；同时移除 `FogMenuVisualStyle` 的 `centerTintOpacity` / `tintedCenterTintOpacity` / `backgroundTintOpacity` 与 `FogMenuModel.backgroundTint`。设置开关的存储键 `fogMenu_backgroundSamplingEnabled` 保持不变以兼容既有选择，Swift API 改名为 `isBackdropBlurEnabled` / `setBackdropBlurEnabled`。
+
+### Fixed
+- 历史动作只调用一次已包装的 `openWindow("history")`，不再二次套 `AppWindowPresenter.present`；同一 id 的第二次呈现会作为 in-flight 被丢弃，历史窗口可能因此打不开。
+- 快捷菜单与截图/录屏互斥：区域、窗口、全屏截图与录屏的真实入口先同步关闭菜单并校验离屏，无法确认时放弃本次截图/录屏，而不是把菜单留在画面里。
+- 关闭失败不再丢状态：`orderOut` 后仍可见时保留面板、恢复显示并重装输入与生命周期监听，允许再次关闭，同时发出错误提示与 VoiceOver 公告；失败路径上的动作不会被补执行。
+
+> 以上为代码实现、编译与 SharedKit 单元测试记录：159 个 SharedKit 用例、其中 51 个 FogMenu 用例已运行通过；swift-format、SwiftLint `--strict` 与四语言检查均为 0 诊断。真实快捷键、截图/录屏是否入镜、关闭失败路径、VoiceOver、实时模糊在多屏/降透明/浅色壁纸下的观感，以及两种回退材质的观感仍待人工验收。私有 backdrop 已在本机 macOS 26.4.1 用隔离 spike 验证层树、半径读回、无 tint 与活背景；其他 macOS 版本未验证。
+
 ## [1.10.1] - 2026-11-30
 
 > 资料库网格的封面不再把卡片撑进相邻列。

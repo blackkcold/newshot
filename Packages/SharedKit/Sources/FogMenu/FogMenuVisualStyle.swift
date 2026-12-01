@@ -26,8 +26,6 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     public var surfaceFadeStart: CGFloat
     /// Fraction of the panel radius where the surface is fully transparent.
     public var surfaceFadeEnd: CGFloat
-    /// Black tint layered under the icons so contrast is stable.
-    public var centerTintOpacity: Double
     /// Icon opacity when nothing is highlighted.
     public var restOpacity: Double
     /// Icon opacity for the non-highlighted icons while one is highlighted.
@@ -64,7 +62,6 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     ///   - outerActivationRadius: Distance after which no item highlights.
     ///   - surfaceFadeStart: Fade-out start as a fraction of the radius.
     ///   - surfaceFadeEnd: Fully transparent as a fraction of the radius.
-    ///   - centerTintOpacity: Center darkening.
     ///   - restOpacity: Icon opacity with no highlight.
     ///   - dimOpacity: Icon opacity while another item is highlighted.
     ///   - unavailableOpacity: Icon opacity for unavailable actions.
@@ -76,21 +73,20 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     ///   - hoverDuration: Highlight transition duration.
     ///   - settleDelay: Delay after `orderOut` before dispatch.
     public init(
-        panelDiameter: CGFloat = 460,
-        ringRadius: CGFloat = 136,
+        panelDiameter: CGFloat = 420,
+        ringRadius: CGFloat = 112,
         itemSize: CGFloat = 48,
         hitSize: CGFloat = 64,
         iconPointSize: CGFloat = 20,
-        deadZoneRadius: CGFloat = 60,
-        outerActivationRadius: CGFloat = 178,
+        deadZoneRadius: CGFloat = 54,
+        outerActivationRadius: CGFloat = 150,
         surfaceFadeStart: CGFloat = 0.74,
         surfaceFadeEnd: CGFloat = 1.0,
-        centerTintOpacity: Double = 0.22,
-        restOpacity: Double = 0.82,
-        dimOpacity: Double = 0.34,
-        unavailableOpacity: Double = 0.24,
+        restOpacity: Double = 0.86,
+        dimOpacity: Double = 0.38,
+        unavailableOpacity: Double = 0.26,
         highlightScale: CGFloat = 1.10,
-        labelMaxWidth: CGFloat = 190,
+        labelMaxWidth: CGFloat = 160,
         labelFontSize: CGFloat = 13,
         openDuration: TimeInterval = 0.16,
         closeDuration: TimeInterval = 0.10,
@@ -106,7 +102,6 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
         self.outerActivationRadius = outerActivationRadius
         self.surfaceFadeStart = surfaceFadeStart
         self.surfaceFadeEnd = surfaceFadeEnd
-        self.centerTintOpacity = centerTintOpacity
         self.restOpacity = restOpacity
         self.dimOpacity = dimOpacity
         self.unavailableOpacity = unavailableOpacity
@@ -125,8 +120,11 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     /// Returns a copy scaled down to fit a small screen.
     ///
     /// Lengths and font sizes scale together, with a floor of `0.72` so icons
-    /// never collapse into dots. Durations, fade fractions, and opacities are
-    /// unchanged: they are perceptual, not dimensional.
+    /// never collapse into dots. Three dimensions keep their own hard floor after
+    /// scaling — the hit area stays at least `44` points, the icon at `14`, and
+    /// the label at `11` — so a small display can shrink the ring without making
+    /// text or targets unusably small. Durations, fade fractions, and opacities
+    /// are unchanged: they are perceptual, not dimensional.
     ///
     /// - Parameters:
     ///   - visibleFrame: The usable area on the pointer's display.
@@ -149,14 +147,21 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
         result.panelDiameter *= scale
         result.ringRadius *= scale
         result.itemSize *= scale
-        result.hitSize *= scale
-        result.iconPointSize *= scale
+        result.hitSize = max(result.hitSize * scale, Self.minimumHitSize)
+        result.iconPointSize = max(result.iconPointSize * scale, Self.minimumIconPointSize)
         result.deadZoneRadius *= scale
         result.outerActivationRadius *= scale
         result.labelMaxWidth *= scale
-        result.labelFontSize *= scale
+        result.labelFontSize = max(result.labelFontSize * scale, Self.minimumLabelFontSize)
         return result
     }
+
+    /// Smallest hit area a scaled-down menu may use, in points.
+    static let minimumHitSize: CGFloat = 44
+    /// Smallest SF Symbol size a scaled-down menu may use, in points.
+    static let minimumIconPointSize: CGFloat = 14
+    /// Smallest center-label size a scaled-down menu may use, in points.
+    static let minimumLabelFontSize: CGFloat = 11
 
     /// Returns a copy that satisfies the layout invariants.
     ///
@@ -168,7 +173,6 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
     /// - Returns: A normalized copy of this style.
     public func validated() -> Self {
         var result = self
-        result.centerTintOpacity = Self.opacity(result.centerTintOpacity, fallback: Self.standard.centerTintOpacity)
         result.restOpacity = Self.opacity(result.restOpacity, fallback: Self.standard.restOpacity)
         result.dimOpacity = Self.opacity(result.dimOpacity, fallback: Self.standard.dimOpacity)
         result.unavailableOpacity = Self.opacity(result.unavailableOpacity, fallback: Self.standard.unavailableOpacity)
@@ -208,7 +212,7 @@ public struct FogMenuVisualStyle: Equatable, Sendable {
 ///
 /// Views read only this value; they never consult accessibility environments
 /// themselves, so the controller is the single place that can make the menu
-/// reduced-motion and reduced-transparency compliant.
+/// reduced-motion, reduced-transparency, and high-contrast compliant.
 public struct FogMenuResolvedEffects: Equatable, Sendable {
     /// Open animation duration in seconds; `0` for an instant appearance.
     public let openDuration: TimeInterval
@@ -220,6 +224,11 @@ public struct FogMenuResolvedEffects: Equatable, Sendable {
     public let highlightScale: CGFloat
     /// Whether the surface may use the system blur material.
     public let usesTranslucentSurface: Bool
+    /// Whether the system asks for stronger contrast.
+    ///
+    /// High contrast deepens the center scrim and lifts icon opacity and
+    /// saturation. It never changes animation timing or hit geometry.
+    public let isHighContrast: Bool
     /// Delay after `orderOut` before an action runs; never `0`.
     public let settleDelay: TimeInterval
 
@@ -231,6 +240,7 @@ public struct FogMenuResolvedEffects: Equatable, Sendable {
     ///   - hoverDuration: Highlight transition duration.
     ///   - highlightScale: Scale of the highlighted icon.
     ///   - usesTranslucentSurface: Whether the blur material is allowed.
+    ///   - isHighContrast: Whether stronger contrast was requested.
     ///   - settleDelay: Delay after `orderOut` before dispatch.
     public init(
         openDuration: TimeInterval,
@@ -238,6 +248,7 @@ public struct FogMenuResolvedEffects: Equatable, Sendable {
         hoverDuration: TimeInterval,
         highlightScale: CGFloat,
         usesTranslucentSurface: Bool,
+        isHighContrast: Bool,
         settleDelay: TimeInterval
     ) {
         self.openDuration = openDuration
@@ -245,28 +256,33 @@ public struct FogMenuResolvedEffects: Equatable, Sendable {
         self.hoverDuration = hoverDuration
         self.highlightScale = highlightScale
         self.usesTranslucentSurface = usesTranslucentSurface
+        self.isHighContrast = isHighContrast
         self.settleDelay = settleDelay
     }
 }
 
 /// Resolves user accessibility preferences into concrete effects.
 public enum FogMenuEffectPolicy {
-    /// Combines the visual style with the two accessibility switches.
+    /// Combines the visual style with the accessibility switches.
     ///
     /// Reduced motion removes every animation duration and the highlight scale;
-    /// reduced transparency replaces the blur material with an opaque fill.
-    /// ``FogMenuVisualStyle/settleDelay`` is a capture-safety delay, not a
-    /// decoration, so it survives both switches unchanged.
+    /// reduced transparency replaces the blur material with an opaque fill;
+    /// increased contrast only marks the presentation, and the views deepen the
+    /// scrim and lift icon opacity in response. ``FogMenuVisualStyle/settleDelay``
+    /// is a capture-safety delay, not a decoration, so it survives every switch
+    /// unchanged.
     ///
     /// - Parameters:
     ///   - style: The style in use.
     ///   - reduceMotion: Whether the system asks for reduced motion.
     ///   - reduceTransparency: Whether the system asks for reduced transparency.
+    ///   - increaseContrast: Whether the system asks for stronger contrast.
     /// - Returns: The effects the views and controller must obey.
     public static func resolve(
         style: FogMenuVisualStyle,
         reduceMotion: Bool,
-        reduceTransparency: Bool
+        reduceTransparency: Bool,
+        increaseContrast: Bool = false
     ) -> FogMenuResolvedEffects {
         FogMenuResolvedEffects(
             openDuration: reduceMotion ? 0 : style.openDuration,
@@ -274,6 +290,7 @@ public enum FogMenuEffectPolicy {
             hoverDuration: reduceMotion ? 0 : style.hoverDuration,
             highlightScale: reduceMotion ? 1 : style.highlightScale,
             usesTranslucentSurface: !reduceTransparency,
+            isHighContrast: increaseContrast,
             settleDelay: style.settleDelay
         )
     }

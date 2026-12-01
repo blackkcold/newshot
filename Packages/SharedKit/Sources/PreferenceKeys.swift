@@ -126,6 +126,14 @@ public enum PreferenceKeys {
     public static let fogMenuItemCount = "fogMenu_itemCount"
     /// Comma-separated `FogMenuActionID` raw values in display order.
     public static let fogMenuActionOrder = "fogMenu_actionOrder"
+    /// Whether the user allows a one-shot desktop blur behind the quick menu.
+    ///
+    /// Explicit opt-in, off by default. The stored key keeps its original name so
+    /// an existing choice survives the rename; only this boolean is stored, and
+    /// the captured frame never reaches a preference, a file, or a log.
+    public static let fogMenuBackdropBlurEnabled = "fogMenu_backgroundSamplingEnabled"
+    /// Raw value of the system material chosen for the quick menu surface.
+    public static let fogMenuMaterial = "fogMenu_material"
 
     /// Preferred OCR language; `auto` keeps the enabled-language order unchanged.
     public static let ocrLanguagePriority = "ocr_languagePriority"
@@ -273,6 +281,15 @@ public enum PreferenceDefaults {
     /// same value the model declares, without a second ordering source.
     public static var fogMenuActionOrder: String {
         FogMenuActionID.defaultOrder.map(\.rawValue).joined(separator: ",")
+    }
+    /// Keep the desktop blur off until the user turns it on in Settings.
+    public static let fogMenuBackdropBlurEnabled = false
+    /// Use the HUD material, the surface the menu shipped with.
+    ///
+    /// Follows ``FogMenuMaterial/default`` so the persisted and in-memory
+    /// defaults cannot diverge.
+    public static var fogMenuMaterial: String {
+        FogMenuMaterial.default.rawValue
     }
 
     /// Choose the OCR priority language automatically by default.

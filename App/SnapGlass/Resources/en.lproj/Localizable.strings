@@ -254,6 +254,7 @@
 "The screenshot shelf is turned off." = "The screenshot shelf is turned off.";
 "The screenshot shelf is unavailable right now." = "The screenshot shelf is unavailable right now.";
 "Close the editor to use the screenshot shelf." = "Close the editor to use the screenshot shelf.";
+"The quick menu could not close. Try again." = "The quick menu could not close. Try again.";
 "Enable Quick Menu" = "Enable Quick Menu";
 "Show a quick menu of actions at the pointer." = "Show a quick menu of actions at the pointer.";
 "Shortcut" = "Shortcut";
@@ -281,6 +282,16 @@
 "Export PNG…" = "Export PNG…";
 "Diagnostics copied." = "Diagnostics copied.";
 "Export failed." = "Export failed.";
+
+"Blur the desktop behind the quick menu" = "Blur the desktop behind the quick menu";
+"The desktop behind the menu is blurred live by the system. Nothing is captured, saved, or uploaded." =
+    "The desktop behind the menu is blurred live by the system. Nothing is captured, saved, or uploaded.";
+
+"Material" = "Material";
+"HUD material" = "HUD material";
+"Under window background" = "Under window background";
+"Used when the live blur is off or unavailable." = "Used when the live blur is off or unavailable.";
+"Blur unavailable. Using the system material." = "Blur unavailable. Using the system material.";
 
 // MARK: - Permission Guide
 

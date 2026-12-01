@@ -84,11 +84,29 @@ public final class CaptureViewModel: ObservableObject {
     /// The fog quick menu controller, created on first use.
     ///
     /// Lazy because most sessions never open the menu, and the controller builds
-    /// a panel window the first time it presents.
-    lazy var fogMenuController = FogMenuController(
-        surfaceFactory: { FogMenuPanel() },
-        dispatcher: { [weak self] in self }
-    )
+    /// a panel window the first time it presents. Kept as explicit storage so a
+    /// capture can ask whether the menu exists without creating that window.
+    var fogMenuController: FogMenuController {
+        if let fogMenuControllerStorage {
+            return fogMenuControllerStorage
+        }
+        let controller = FogMenuController(
+            surfaceFactory: { FogMenuPanel() },
+            dispatcher: { [weak self] in self },
+            closeFailure: { [weak self] message in
+                self?.showToast(message: message, type: .error)
+            }
+        )
+        fogMenuControllerStorage = controller
+        return controller
+    }
+
+    /// The controller only when the menu has already been used in this session.
+    var fogMenuControllerIfLoaded: FogMenuController? {
+        fogMenuControllerStorage
+    }
+
+    private var fogMenuControllerStorage: FogMenuController?
 
     /// Called once a capture has been published to the shelf.
     ///

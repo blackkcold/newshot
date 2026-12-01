@@ -215,7 +215,7 @@ extension CaptureViewModel {
 
     /// Starts a screen-recording session after checking capture mutual exclusion.
     public func startRecording() {
-        guard canStartRecording else { return }
+        guard canStartRecording, closeFogMenuForCapture() else { return }
         recordingSessionController.startRecording()
     }
 

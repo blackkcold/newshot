@@ -254,6 +254,7 @@
 "The screenshot shelf is turned off." = "스크린샷 보관함이 꺼져 있습니다.";
 "The screenshot shelf is unavailable right now." = "스크린샷 보관함을 지금 사용할 수 없습니다.";
 "Close the editor to use the screenshot shelf." = "스크린샷 보관함을 사용하려면 편집기를 닫으십시오.";
+"The quick menu could not close. Try again." = "빠른 메뉴를 닫지 못했습니다. 다시 시도하십시오.";
 "Enable Quick Menu" = "빠른 메뉴 사용";
 "Show a quick menu of actions at the pointer." = "포인터 위치에 동작 빠른 메뉴를 표시합니다.";
 "Shortcut" = "단축키";
@@ -281,6 +282,16 @@
 "Export PNG…" = "PNG 내보내기…";
 "Diagnostics copied." = "진단 정보를 복사했습니다.";
 "Export failed." = "내보내기에 실패했습니다.";
+
+"Blur the desktop behind the quick menu" = "빠른 메뉴 뒤의 데스크톱 흐리게 표시";
+"The desktop behind the menu is blurred live by the system. Nothing is captured, saved, or uploaded." =
+    "메뉴 뒤의 데스크톱은 시스템에서 실시간으로 흐리게 처리됩니다. 아무것도 캡처, 저장 또는 업로드되지 않습니다.";
+
+"Material" = "재질";
+"HUD material" = "HUD 재질";
+"Under window background" = "윈도우 배경 아래";
+"Used when the live blur is off or unavailable." = "실시간 흐림이 꺼져 있거나 사용할 수 없을 때 사용됩니다.";
+"Blur unavailable. Using the system material." = "흐림을 사용할 수 없습니다. 시스템 재질을 사용합니다.";
 
 // MARK: - Permission Guide
 
