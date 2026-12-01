@@ -215,7 +215,13 @@
 "Website" = "Website";
 "App version" = "App version";
 "Build" = "Build";
-"Copyright © SnapGlass Contributors. Released under the MIT License." = "Copyright © SnapGlass Contributors. Released under the MIT License.";
+"macOS version" = "macOS version";
+"Licenses" = "Licenses";
+"SnapGlass is open source under this license." = "SnapGlass is open source under this license.";
+"Attribution and third-party components." = "Attribution and third-party components.";
+"Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT).";
+"This build is missing the license file." = "This build is missing the license file.";
+"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0.";
 "Update" = "Update";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving.";
 "Theme" = "Theme";

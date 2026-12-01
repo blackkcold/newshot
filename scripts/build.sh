@@ -161,6 +161,17 @@ fi
 mkdir -p "$OUTPUT_DIR"
 ditto "$ARM64_APP" "$OUTPUT_APP"
 
+# The Apache License requires a copy of the license to travel with the work, and
+# its NOTICE to travel with any distribution. Bundling both into the app means a
+# downloaded DMG is compliant on its own, without the repository at hand.
+for legal_document in LICENSE NOTICE TRADEMARK.md; do
+    if [[ ! -f "$PROJECT_DIR/$legal_document" ]]; then
+        echo "✗ Missing $legal_document at the repository root" >&2
+        exit 1
+    fi
+    ditto "$PROJECT_DIR/$legal_document" "$OUTPUT_APP/Contents/Resources/$legal_document"
+done
+
 OUTPUT_EXECUTABLE="$OUTPUT_APP/Contents/MacOS/$APP_NAME"
 UNIVERSAL_EXECUTABLE="$OUTPUT_DIR/${APP_NAME}.universal"
 lipo -create \

@@ -84,3 +84,7 @@ release/validation-*/
 release/validation-format.json
 release/text-preview-*.png
 release/text-committed-*.png
+
+# Local tooling and generated doc exports
+.playwright-mcp/
+Docs/images/readme/exported/

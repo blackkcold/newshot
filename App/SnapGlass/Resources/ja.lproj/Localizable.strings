@@ -215,7 +215,13 @@
 "Website" = "ウェブサイト";
 "App version" = "アプリバージョン";
 "Build" = "ビルド番号";
-"Copyright © SnapGlass Contributors. Released under the MIT License." = "Copyright © SnapGlass Contributors。MITライセンスの下で公開されています。";
+"macOS version" = "macOS バージョン";
+"Licenses" = "ライセンス";
+"SnapGlass is open source under this license." = "SnapGlass はこのライセンスの下でオープンソースです。";
+"Attribution and third-party components." = "表示義務とサードパーティ製コンポーネント。";
+"Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "サードパーティ製コンポーネント: KeyboardShortcuts (MIT)、Sparkle (MIT)。";
+"This build is missing the license file." = "このビルドにはライセンスファイルが含まれていません。";
+"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "Copyright © SnapGlass Contributors。Apache License 2.0 の下で公開されています。";
 "Update" = "アップデート";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "アップデートはGitHub Releasesページからダウンロードされ、保存前にSHA-256で検証されます。";
 "Theme" = "テーマ";

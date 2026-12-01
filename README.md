@@ -24,7 +24,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/snapocr/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="MIT License">
+    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="Apache-2.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -78,22 +78,23 @@
 
 ---
 
-## 这次更新了什么
-
-### v1.9 · 双击之后，不再是「什么都没发生」
-
-- **四页欢迎引导**：第一次启动就会看到——图标在菜单栏的位置、当场可录的快捷键、截图之后去哪、录屏需要什么权限。页码可跳转，`←`/`→` 切页，`Return` 前进；按 `Esc` 或红叉关闭不算完成，下次启动从原页继续。
-- **Dock 三档**：有窗口时 / 始终 / 从不。首启复选框与「设置 → 通用 → 程序坞」两处都能改，改完立即生效。
-- **菜单栏 coach**：引导窗关掉后指出图标在哪。屏幕放不下时按可用空间降级——完整浮层、单行条、屏幕中央卡片，最后是无障碍播报，不会静默消失。
-- **快捷键冲突检测**：App 内重复、macOS 保留组合、以及用 Carbon 实际试注册一次。冲突立刻显示徽章与说明，而不是「设上了却按了没反应」。
-- **再次双击 App 不再静默**：按当前状态恢复录制控制条、重开未完成的引导、前置已有窗口，或打开偏好设置。
-- **权限授予后的三步教程**：菜单栏提示按快捷键 → 编辑器底部横幅 → 截图架顶部拖拽提示，一步接一步。
-
-完整修复列表见 [CHANGELOG](CHANGELOG.md)。
-
----
-
 ## 功能
+
+### 快捷菜单：指针旁边，八个动作
+
+按一下 <kbd>⌃</kbd> + <kbd>⌥</kbd> + <kbd>Space</kbd>，菜单就在指针所在的屏幕上展开：
+
+<p align="center">
+  <img src="Docs/images/readme/quick-menu.png" alt="快捷菜单示意图：八个动作沿圆周排列，背景是实时窗后模糊" width="860">
+</p>
+<p align="center"><sub>示意图：八个动作沿圆周排列，中心是死区；实际背景是实时窗后模糊。</sub></p>
+
+- **八个动作沿圆周排列**：区域、窗口、全屏、录屏、录音、剪贴板 OCR、截图架、历史，全部复用现有入口，旧快捷键不变。顺序与数量可配，最少 4 项。
+- **方向高亮，中心死区**：指针指向哪一项，哪一项就亮起、其余退灰，中心显示动作名；指针停在中心圈里不选中任何项，避免误触。
+- **动作先离屏，再执行**：确认后菜单先关闭并等一帧，然后才触发动作，所以区域、窗口、全屏截图与录屏都不会把菜单拍进画面。
+- **实时窗后模糊**：背景直接模糊桌面本身，不截图、不申请屏幕录制权限；系统不支持时会回退到系统材质，并在中心显示一行提示。
+- **尺寸与模糊可调**：紧凑 / 标准 / 大三档，模糊强度 10–36 连续可调；小屏上自动收敛到可用尺寸。
+- **鼠标、键盘、VoiceOver 都能用**：方向键换向、Return 确认、数字键直达；Esc 或点击空白关闭且不执行。
 
 ### 截图与滚动截图
 
@@ -266,7 +267,7 @@
 
 ```bash
 # 校验下载的 DMG
-shasum -a 256 -c SnapGlass-v1.9.4.dmg.sha256
+shasum -a 256 -c SnapGlass-*.dmg.sha256
 ```
 
 > [!WARNING]
@@ -452,4 +453,8 @@ SnapGlass/
 
 ## 许可证
 
-[MIT License](LICENSE) © SnapGlass Contributors
+[Apache License 2.0](LICENSE) © SnapGlass Contributors
+
+代码在 Apache-2.0 下开源，可商用、可修改、可再分发。分发时需保留 `LICENSE` 与 [NOTICE](NOTICE)，并标注你改动过的文件；名称与图标不随代码授权，见 [TRADEMARK.md](TRADEMARK.md)。
+
+v1.11.0 及更早版本以 MIT 发布，那部分不受本次变更影响。首次贡献需同意 [CLA](Docs/CLA.md)，每个提交需带 `Signed-off-by`。

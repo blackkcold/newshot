@@ -215,7 +215,13 @@
 "Website" = "官网";
 "App version" = "应用版本";
 "Build" = "构建号";
-"Copyright © SnapGlass Contributors. Released under the MIT License." = "版权所有 © SnapGlass 贡献者。基于 MIT 许可证发布。";
+"macOS version" = "macOS 版本";
+"Licenses" = "许可与致谢";
+"SnapGlass is open source under this license." = "SnapGlass 在此许可证下开源。";
+"Attribution and third-party components." = "署名要求与第三方组件。";
+"Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "第三方组件：KeyboardShortcuts（MIT）、Sparkle（MIT）。";
+"This build is missing the license file." = "此构建缺少许可证文件。";
+"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "版权所有 © SnapGlass 贡献者。基于 Apache License 2.0 发布。";
 "Update" = "更新";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "更新从 GitHub Releases 页面下载，保存前会进行 SHA-256 校验。";
 "Theme" = "主题";
