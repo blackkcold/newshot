@@ -292,6 +292,15 @@
 "Under window background" = "窗口背景下层";
 "Used when the live blur is off or unavailable." = "实时模糊关闭或不可用时使用。";
 "Blur unavailable. Using the system material." = "模糊不可用，正在使用系统材质。";
+"Ring Size" = "圆环大小";
+"Ring Size Standard" = "标准";
+"Compact" = "紧凑";
+"Large" = "大号";
+"Blur Amount" = "模糊程度";
+"The whole menu scales with the ring; small screens fit it automatically." =
+    "整个菜单随圆环等比缩放；屏幕较小时会自动适配。";
+"Applies the next time the menu opens. Only the live blur is affected." =
+    "下次打开菜单时生效，仅影响实时模糊。";
 
 // MARK: - Permission Guide
 

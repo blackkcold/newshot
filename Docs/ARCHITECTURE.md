@@ -305,11 +305,12 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 - “不入镜”的顺序是硬约束：`dismiss` 先停呈现并移除输入监视器与观察者 → 等待关闭动画 → `orderOut` → 重设 `sharingType`（Showcase 模式除外）→ 沉降（`settleDelay`，总等待 ≤ 250ms）→ 释放面板 → 才执行动作。
 - 坐标约定：`FogMenuLayout` 使用面板局部坐标（左上原点、y 向下、槽位 0 在正上方）；只有 `clampedOrigin(preferredCenter:panelSize:visibleFrame:margin:)` 使用 AppKit 屏幕坐标并返回左下角原点。
 - 深雾来自系统合成器的实时窗后模糊 + 径向 alpha 掩膜，默认不读取任何屏幕内容；降低透明度时改为不透明底色 + 窄羽化；降低动效时所有时长归零且不缩放，但沉降保留。
-- 可选背景模糊默认关闭：开启后，`FogMenuPanel` 在根层创建 `FogMenuLiveBackdropView`（`NSVisualEffectView` 子类）。它在首个显示周期后按 40ms 阶梯重试，找到内部 `CABackdropLayer` 后只保留 `gaussianBlur`、写入 `inputRadius`、隐藏 tint/chameleon 叶子层，得到无材质色的实时模糊。它不抓屏、不请求屏幕录制权限、不产生采样等待。层树或滤镜在未来的 macOS 上改名时，探测失败并按 `onCapability(false)` 回退公开材质；KVC 写失败由 ObjC `@try/@catch` shim 兜住，不崩溃。
+- 可选背景模糊默认关闭：开启后，`FogMenuPanel` 在根层创建 `FogMenuLiveBackdropView`（`NSVisualEffectView` 子类）。它在首个显示周期后按 50ms 阶梯重试（最多 500ms），找到内部 `CABackdropLayer` 后只保留 `gaussianBlur`、写入 `inputRadius`、隐藏 tint/chameleon 叶子层，得到无材质色的实时模糊。它不抓屏、不请求屏幕录制权限、不产生采样等待。层树或滤镜在未来的 macOS 上改名时，探测失败并按 `onCapability(false)` 回退公开材质；KVC 写失败由 ObjC `@try/@catch` shim 兜住，不崩溃。
+- 整体尺寸是三档预设（紧凑 0.75 / 标准 1.00 / 大号 1.04），在 `fitted` 之前乘到 `standard` 的几何 token（面板、环、死区、命中区、图标与标签宽度；标签字号固定 13pt）上，再交给小屏适配；模糊半径由偏好读取（10–36，默认 18），随 `FogMenuModel` 传入面板并在视图挂载前写入 `inputRadius`，只在实时模糊路径生效。
 - 模糊由 WindowServer 合成，面板不持有任何截图或像素缓冲；前景色沿用材质规则（HUD → 白，窗口背景下层 → 语义标签色），不再按亮度切换。关闭、失焦、切屏、休眠或设置关闭时表面随面板释放，不落盘、不写日志、不进历史、不上传。
 - 系统材质有两个持久化候选（`.hudWindow` 默认、`.underWindowBackground`），只在实时模糊关闭或不可用时作为回退；两者均未做真实视觉验收，文档不判断优劣。
 - DEBUG 预览（`FogMenuPreviewPanel`）在合成背景上托管真实的 `FogMenuView`，可调参、模拟不可用/降动效/降透明度并导出 PNG，不进入 Release 构建路径。
-- 回归测试在 `Packages/SharedKit/Tests/FogMenu*Tests.swift`，覆盖几何（4–8 槽位、死区/外半径、方向、夹取与负坐标）、配置清洗与持久化、可用性/打开守卫、`fitted` 下限与降动态/降透明度/提高对比度策略。App 侧关闭顺序、面板 token、键盘解码与动作分发尚无测试 target 接入，记为待补。
+- 回归测试在 `Packages/SharedKit/Tests/FogMenu*Tests.swift`，覆盖几何（4–8 槽位、死区/外半径、方向、夹取与负坐标）、配置清洗与持久化、可用性/打开守卫、三档尺寸缩放后的命中/标签不变量、模糊半径偏好（默认/夹取/非有限值/Reset 保留同意键）、`fitted` 下限与降动态/降透明度/提高对比度策略。App 侧关闭顺序、面板 token、键盘解码与动作分发尚无测试 target 接入，记为待补。
 
 ---
 

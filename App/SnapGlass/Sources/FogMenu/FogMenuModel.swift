@@ -28,6 +28,8 @@ final class FogMenuModel: ObservableObject {
     let effects: FogMenuResolvedEffects
     /// The system material used when the live blur is off or unavailable.
     let material: FogMenuMaterial
+    /// Radius passed to the live blur, in points.
+    let blurRadius: CGFloat
     /// Locale injected into the SwiftUI tree so in-view literals localize.
     let locale: Locale
     /// Whether the live backdrop is unavailable and the material is in use.
@@ -46,6 +48,7 @@ final class FogMenuModel: ObservableObject {
     ///   - effects: Accessibility-resolved animation and surface decisions.
     ///   - locale: Locale for in-view localization.
     ///   - material: The stored system material for the fallback.
+    ///   - blurRadius: Live-blur radius for this presentation, in points.
     ///   - usesLiveBlur: Whether the live desktop blur was requested.
     init(
         items: [FogMenuItem],
@@ -53,12 +56,14 @@ final class FogMenuModel: ObservableObject {
         effects: FogMenuResolvedEffects,
         locale: Locale,
         material: FogMenuMaterial,
+        blurRadius: CGFloat = FogMenuPreferences.defaultBlurRadius,
         usesLiveBlur: Bool = false
     ) {
         self.items = items
         self.style = style
         self.effects = effects
         self.material = material
+        self.blurRadius = blurRadius
         self.usesLiveBlur = usesLiveBlur
         self.locale = locale
         self.highlightedIndex = nil

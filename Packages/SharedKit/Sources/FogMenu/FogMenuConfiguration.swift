@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Persisted shape of the fog quick menu.
@@ -115,11 +116,11 @@ public enum FogMenuPreferences {
         defaults.set(serializedOrder(sanitized.order), forKey: PreferenceKeys.fogMenuActionOrder)
     }
 
-    /// Removes the three stored keys so the next load returns the defaults.
+    /// Removes the stored quick-menu keys so the next load returns the defaults.
     ///
     /// The desktop-blur consent key is deliberately left untouched: an explicit
-    /// privacy choice must not be reset by a layout reset. The surface material
-    /// key is a layout choice, so it is reset with the rest.
+    /// privacy choice must not be reset by a layout reset. Size, blur radius,
+    /// and material are appearance choices, so they reset with the rest.
     ///
     /// - Parameter defaults: Defaults store to clear; `.standard` in the app.
     public static func reset(in defaults: UserDefaults = .standard) {
@@ -127,6 +128,8 @@ public enum FogMenuPreferences {
         defaults.removeObject(forKey: PreferenceKeys.fogMenuItemCount)
         defaults.removeObject(forKey: PreferenceKeys.fogMenuActionOrder)
         defaults.removeObject(forKey: PreferenceKeys.fogMenuMaterial)
+        defaults.removeObject(forKey: PreferenceKeys.fogMenuSize)
+        defaults.removeObject(forKey: PreferenceKeys.fogMenuBlurRadius)
     }
 
     /// Returns the stored surface material, or the product default.
@@ -153,6 +156,74 @@ public enum FogMenuPreferences {
     ///   - defaults: Defaults store to write; `.standard` in the app.
     public static func setMaterial(_ material: FogMenuMaterial, in defaults: UserDefaults = .standard) {
         defaults.set(material.rawValue, forKey: PreferenceKeys.fogMenuMaterial)
+    }
+
+    /// Smallest live-blur radius Settings offers, in points.
+    ///
+    /// The low end stays inside the range the private filter was probed at
+    /// (10/30/50) rather than shipping an unvalidated edge.
+    public static let minimumBlurRadius: CGFloat = 10
+    /// Largest live-blur radius Settings offers, in points.
+    public static let maximumBlurRadius: CGFloat = 36
+    /// The calibrated radius used when no preference is stored.
+    public static let defaultBlurRadius = CGFloat(PreferenceDefaults.fogMenuBlurRadius)
+
+    /// Returns the stored overall size, or the product default.
+    ///
+    /// A missing or unrecognized raw value falls back to
+    /// ``FogMenuSize/default`` rather than guessing, so a downgraded or damaged
+    /// preference cannot pick an unexpected size.
+    ///
+    /// - Parameter defaults: Defaults store to read; `.standard` in the app.
+    /// - Returns: The stored size, or the default.
+    public static func size(in defaults: UserDefaults = .standard) -> FogMenuSize {
+        guard let raw = defaults.string(forKey: PreferenceKeys.fogMenuSize),
+            let size = FogMenuSize(rawValue: raw)
+        else {
+            return FogMenuSize.default
+        }
+        return size
+    }
+
+    /// Stores only the overall size choice.
+    ///
+    /// - Parameters:
+    ///   - size: The user's choice.
+    ///   - defaults: Defaults store to write; `.standard` in the app.
+    public static func setSize(_ size: FogMenuSize, in defaults: UserDefaults = .standard) {
+        defaults.set(size.rawValue, forKey: PreferenceKeys.fogMenuSize)
+    }
+
+    /// Returns the stored live-blur radius, clamped to the supported range.
+    ///
+    /// A missing, non-numeric, or non-finite value returns
+    /// ``defaultBlurRadius``; an out-of-range value is clamped instead of
+    /// reaching the private filter unguarded.
+    ///
+    /// - Parameter defaults: Defaults store to read; `.standard` in the app.
+    /// - Returns: A finite radius inside ``minimumBlurRadius``...``maximumBlurRadius``.
+    public static func blurRadius(in defaults: UserDefaults = .standard) -> CGFloat {
+        guard let stored = defaults.object(forKey: PreferenceKeys.fogMenuBlurRadius) as? NSNumber
+        else {
+            return defaultBlurRadius
+        }
+        let radius = CGFloat(stored.doubleValue)
+        guard radius.isFinite else { return defaultBlurRadius }
+        return min(max(radius, minimumBlurRadius), maximumBlurRadius)
+    }
+
+    /// Stores only the live-blur radius, clamped and finite.
+    ///
+    /// A non-finite value is ignored rather than written, so a programmatic
+    /// mistake cannot persist a NaN that the filter would reject later.
+    ///
+    /// - Parameters:
+    ///   - radius: The user's choice, in points.
+    ///   - defaults: Defaults store to write; `.standard` in the app.
+    public static func setBlurRadius(_ radius: CGFloat, in defaults: UserDefaults = .standard) {
+        guard radius.isFinite else { return }
+        let clamped = min(max(radius, minimumBlurRadius), maximumBlurRadius)
+        defaults.set(Double(clamped), forKey: PreferenceKeys.fogMenuBlurRadius)
     }
 
     /// Returns whether the user allowed the one-shot desktop blur.

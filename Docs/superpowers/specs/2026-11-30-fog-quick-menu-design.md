@@ -187,7 +187,7 @@
 - 形状：一个正方形面板内的**径向渐隐圆盘**；没有描边、没有圆环、没有扇区分隔线。
 - 材质：`NSVisualEffectView`，`material = .hudWindow`，`blendingMode = .behindWindow`，`state = .active`。
 - 渐隐：`maskImage` 用 `NSGradient` 画径向 alpha，从 `0.74R` 开始淡出，到 `1.0R` 完全透明；
-  在 460pt 面板上约 60pt 的宽渐隐带。
+  在 420pt 面板上约 55pt 的宽渐隐带。
 - 中心加深：叠加 `Color.black.opacity(0.22)` 的同形渐隐层，让图标对比度稳定。
 - 降低透明度：不用 `NSVisualEffectView`；用 `windowBackgroundColor` 不透明圆盘 + 4% 半径窄羽化。
 - 不使用投影（`hasShadow = false`）；雾的边缘本身就是层次。
@@ -220,31 +220,35 @@
 
 ### 4.3 参数（唯一来源 `FogMenuVisualStyle.standard`）
 
+> 2026-12-01 更新：面板收口为 420/112，新增三档整体尺寸与可调模糊半径；下表为当前代码值。
+
 | Token | 值 | 说明 |
 |---|---:|---|
-| `panelDiameter` | 460 | 正方形面板边长 |
-| `ringRadius` | 136 | 图标中心所在圆半径 |
+| `panelDiameter` | 420 | 正方形面板边长（标准档） |
+| `ringRadius` | 112 | 图标中心所在圆半径（标准档） |
 | `itemSize` | 48 | 图标视觉边长 |
 | `hitSize` | 64 | 命中区边长 |
 | `iconPointSize` | 20 | SF Symbol 字号 |
-| `deadZoneRadius` | 60 | 中心死区 |
-| `outerActivationRadius` | 178 | 超出后不再高亮 |
+| `deadZoneRadius` | 54 | 中心死区 |
+| `outerActivationRadius` | 150 | 超出后不再高亮 |
 | `surfaceFadeStart` | 0.74 | 渐隐起点（占半径比例） |
 | `surfaceFadeEnd` | 1.0 | 渐隐终点 |
-| `centerTintOpacity` | 0.22 | 中心加深 |
-| `restOpacity` | 0.82 | 无高亮时图标不透明度 |
-| `dimOpacity` | 0.34 | 有高亮时其余图标 |
-| `unavailableOpacity` | 0.24 | 不可用 |
+| `restOpacity` | 0.86 | 无高亮时图标不透明度 |
+| `dimOpacity` | 0.38 | 有高亮时其余图标 |
+| `unavailableOpacity` | 0.26 | 不可用 |
 | `highlightScale` | 1.10 | 高亮缩放 |
-| `labelMaxWidth` | 190 | 中心名称最大宽度 |
+| `labelMaxWidth` | 160 | 中心名称最大宽度 |
 | `labelFontSize` | 13 | 名称字号 |
 | `openDuration` | 0.16s | 打开 |
 | `closeDuration` | 0.10s | 关闭 |
 | `hoverDuration` | 0.10s | 高亮切换 |
 | `settleDelay` | 0.05s | `orderOut` 后、执行动作前的沉降 |
+| `FogMenuSize.scale` | 0.75 / 1.00 / 1.04 | 用户可选整体尺寸，在 `fitted` 前乘到全部几何长度；标签字号保持 13 |
+| 模糊半径 | 10...36，默认 18 | 实时 backdrop 的 `inputRadius`，不是视觉 token |
 
 `FogMenuVisualStyle.fitted(in:margin:)`：当可用区小于面板时按比例缩小所有长度（下限 0.72），
-时长不变。`validated()` 保证 `outerActivationRadius > ringRadius + itemSize/2`、
+时长不变。用户尺寸先乘到 `standard` 上，再交给 `fitted`，所以三档在小屏上会收敛到可用区大小。
+`validated()` 保证 `outerActivationRadius > ringRadius + itemSize/2`、
 `surfaceFadeStart < surfaceFadeEnd`、透明度在 0...1。
 
 ### 4.4 动效与降级
@@ -307,6 +311,10 @@ public enum FogMenuActionID: String, CaseIterable, Codable, Sendable {
 | `fogMenu_enabled` | Bool | `true` | 总开关 |
 | `fogMenu_itemCount` | Int | `8` | 4...8 |
 | `fogMenu_actionOrder` | String | `area,window,fullscreen,screenRecording,audioRecording,clipboardOCR,screenshotShelf,history` | 逗号分隔的 raw value |
+| `fogMenu_material` | String | `hudWindow` | `hudWindow` / `underWindowBackground` |
+| `fogMenu_size` | String | `standard` | `compact` / `standard` / `large` |
+| `fogMenu_blurRadius` | Double | `18` | 10...36，读取时夹取 |
+| `fogMenu_backgroundSamplingEnabled` | Bool | `false` | 实时模糊同意位；Reset 不重置 |
 | `KeyboardShortcuts["fogQuickMenu"]` | Shortcut | `⌃⌥Space` | 由 `KeyboardShortcuts` 自己存储 |
 
 ### 6.2 读取与清洗
@@ -328,6 +336,10 @@ public enum FogMenuPreferences {
     public static func load(from defaults: UserDefaults = .standard) -> FogMenuConfiguration
     public static func save(_ configuration: FogMenuConfiguration, to defaults: UserDefaults = .standard)
     public static func reset(in defaults: UserDefaults = .standard)
+    public static func size(in defaults: UserDefaults = .standard) -> FogMenuSize
+    public static func setSize(_ size: FogMenuSize, in defaults: UserDefaults = .standard)
+    public static func blurRadius(in defaults: UserDefaults = .standard) -> CGFloat
+    public static func setBlurRadius(_ radius: CGFloat, in defaults: UserDefaults = .standard)
 }
 ```
 
@@ -337,8 +349,9 @@ public enum FogMenuPreferences {
 2. 丢弃未知 raw value、重复项（保留第一次出现）。
 3. 按 `FogMenuActionID.allCases` 顺序补齐缺失项。
 4. 结果永远包含全部 8 项；`visibleActions` 取前 N 项。
+5. `fogMenu_size` 的未知 raw value 回退 `standard`；`fogMenu_blurRadius` 缺失/损坏回退 `18`，越界夹到 `8...36`，读取不写盘。
 
-`load` 只读不写；`save` 在用户操作时写。没有旧版本迁移（新功能），但必须容忍未来新增未知 ID 和损坏的字符串。
+`load` 只读不写；`save` 在用户操作时写。没有旧版本迁移（新功能），但必须容忍未来新增未知 ID 和损坏的字符串。`reset` 清除尺寸、模糊半径与材质，但保留实时模糊同意位。
 
 ### 6.3 设置 UI（设置 → 快捷键）
 

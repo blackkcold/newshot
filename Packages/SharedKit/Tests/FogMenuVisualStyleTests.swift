@@ -53,6 +53,65 @@ struct FogMenuVisualStyleTests {
         #expect(Double(style.labelMaxWidth) / 2 < Double(style.ringRadius - style.itemSize / 2))
     }
 
+    /// Every size preset keeps the same layout invariants as the standard one.
+    @Test func sizePresetsKeepTheLayoutInvariants() {
+        for size in FogMenuSize.allCases {
+            let scaled = style.scaled(by: size.scale)
+
+            // A missed token would be repaired by `validated()`, so compare
+            // before validating; this is the assertion that catches it.
+            #expect(scaled == scaled.validated())
+            #expect(scaled.hitSize > scaled.itemSize)
+            #expect(scaled.ringRadius > scaled.deadZoneRadius)
+            #expect(scaled.outerActivationRadius > scaled.ringRadius + scaled.itemSize / 2)
+            #expect(scaled.labelMaxWidth / 2 < scaled.ringRadius - scaled.itemSize / 2)
+            for count in 4...8 {
+                let chord = 2 * Double(scaled.ringRadius) * sin(Double.pi / Double(count))
+                #expect(chord > Double(scaled.hitSize))
+            }
+        }
+    }
+
+    /// The presets map to the documented panel diameters and only scale
+    /// geometry; the center label keeps its product font size.
+    @Test func sizePresetsScaleGeometryOnly() {
+        #expect(approximatelyEqual(style.scaled(by: FogMenuSize.compact.scale).panelDiameter, 315))
+        #expect(approximatelyEqual(style.scaled(by: FogMenuSize.standard.scale).panelDiameter, 420))
+        #expect(approximatelyEqual(style.scaled(by: FogMenuSize.large.scale).panelDiameter, 436.8))
+
+        let scaled = style.scaled(by: FogMenuSize.large.scale)
+        #expect(scaled.labelFontSize == style.labelFontSize)
+        #expect(scaled.surfaceFadeStart == style.surfaceFadeStart)
+        #expect(scaled.surfaceFadeEnd == style.surfaceFadeEnd)
+        #expect(scaled.highlightScale == style.highlightScale)
+        #expect(scaled.restOpacity == style.restOpacity)
+        #expect(scaled.dimOpacity == style.dimOpacity)
+        #expect(scaled.unavailableOpacity == style.unavailableOpacity)
+        #expect(scaled.openDuration == style.openDuration)
+        #expect(scaled.closeDuration == style.closeDuration)
+        #expect(scaled.hoverDuration == style.hoverDuration)
+        #expect(scaled.settleDelay == style.settleDelay)
+    }
+
+    /// A damaged scale is ignored instead of producing NaN geometry.
+    @Test func scaledRejectsInvalidInput() {
+        #expect(style.scaled(by: 0) == style)
+        #expect(style.scaled(by: -1) == style)
+        #expect(style.scaled(by: CGFloat.nan) == style)
+        #expect(style.scaled(by: .infinity) == style)
+    }
+
+    /// The largest preset still honours the small-screen floors when fitted.
+    @Test func fittedAfterALargePresetHonoursTheFloors() {
+        let scaled = style.scaled(by: FogMenuSize.large.scale)
+        let fitted = scaled.fitted(in: CGRect(x: 0, y: 0, width: 500, height: 360), margin: 12)
+
+        #expect(fitted.panelDiameter < scaled.panelDiameter)
+        #expect(fitted.hitSize >= FogMenuVisualStyle.minimumHitSize)
+        #expect(fitted.iconPointSize >= FogMenuVisualStyle.minimumIconPointSize)
+        #expect(fitted.labelFontSize >= FogMenuVisualStyle.minimumLabelFontSize)
+    }
+
     /// A mid-sized display scales the ring but never below the per-dimension
     /// floors; perceptual values (durations, fade, opacities) never scale.
     @Test func fittedAppliesTheDocumentedFloorsOnASmallDisplay() {

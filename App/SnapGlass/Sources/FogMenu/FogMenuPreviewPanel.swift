@@ -113,8 +113,9 @@
 
     /// Debug-only inspector around the real menu view.
     struct FogMenuPreviewView: View {
-        /// Editable copy of the product style.
+        /// Editable copy of the product style, starting at the user's preset.
         @State private var style = FogMenuVisualStyle.standard
+            .scaled(by: FogMenuPreferences.size().scale)
         /// Visible action count, 4...8.
         @State private var itemCount = PreferenceDefaults.fogMenuItemCount
         /// Simulated reduced-motion preference.

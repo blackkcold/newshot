@@ -22,6 +22,10 @@ struct QuickMenuPreferencesCard: View {
     @State private var blursDesktop = FogMenuPreferences.isBackdropBlurEnabled()
     /// The stored fallback material, applied on the next opening.
     @State private var material = FogMenuPreferences.material()
+    /// The stored overall size, applied on the next opening.
+    @State private var size = FogMenuPreferences.size()
+    /// The stored live-blur radius, applied on the next opening.
+    @State private var blurRadius = FogMenuPreferences.blurRadius()
 
     /// Explains that the blur is composited live and no pixels are captured.
     private static let blurCaption: LocalizedStringKey =
@@ -112,11 +116,11 @@ struct QuickMenuPreferencesCard: View {
 
             HStack(spacing: 12) {
                 Label {
-                    Text("Material")
+                    Text("Ring Size")
                         .font(.body)
                         .foregroundStyle(.primary)
                 } icon: {
-                    Image(systemName: "square.on.square")
+                    Image(systemName: "circle.dashed")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 18)
@@ -125,18 +129,18 @@ struct QuickMenuPreferencesCard: View {
 
                 Spacer(minLength: 0)
 
-                Picker("Material", selection: $material) {
-                    ForEach(FogMenuMaterial.allCases, id: \.self) { option in
+                Picker("Ring Size", selection: sizeBinding) {
+                    ForEach(FogMenuSize.allCases, id: \.self) { option in
                         Text(LocalizedStringKey(option.localizationKey)).tag(option)
                     }
                 }
                 .labelsHidden()
-                .pickerStyle(.menu)
+                .pickerStyle(.segmented)
                 .fixedSize()
             }
 
             PreferencesCardCaption(
-                text: "Used when the live blur is off or unavailable."
+                text: "The whole menu scales with the ring; small screens fit it automatically."
             )
 
             Divider()
@@ -150,12 +154,78 @@ struct QuickMenuPreferencesCard: View {
             }
 
             PreferencesCardCaption(text: Self.blurCaption)
+
+            HStack(spacing: 12) {
+                Label {
+                    Text("Blur Amount")
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "camera.filters")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 18)
+                }
+                .frame(width: 200, alignment: .leading)
+
+                Spacer(minLength: 0)
+
+                Text("\(Int(blurRadius.rounded()))")
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
+            .opacity(blursDesktop ? 1 : 0.5)
+            .accessibilityHidden(true)
+
+            Slider(
+                value: blurRadiusBinding,
+                in: FogMenuPreferences.minimumBlurRadius...FogMenuPreferences.maximumBlurRadius,
+                step: 1
+            ) {
+                Text("Blur Amount")
+            }
+            .labelsHidden()
+            .disabled(!blursDesktop)
+
+            PreferencesCardCaption(
+                text: "Applies the next time the menu opens. Only the live blur is affected."
+            )
+            .opacity(blursDesktop ? 1 : 0.5)
+
+            Divider()
+
+            HStack(spacing: 12) {
+                Label {
+                    Text("Material")
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "square.on.square")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 18)
+                }
+                .frame(width: 200, alignment: .leading)
+
+                Spacer(minLength: 0)
+
+                Picker("Material", selection: materialBinding) {
+                    ForEach(FogMenuMaterial.allCases, id: \.self) { option in
+                        Text(LocalizedStringKey(option.localizationKey)).tag(option)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+
+            PreferencesCardCaption(
+                text: "Used when the live blur is off or unavailable."
+            )
         }
         .onChange(of: configuration) { _ in
             persist()
-        }
-        .onChange(of: material) { _ in
-            persistMaterial()
         }
         .onAppear {
             syncShortcutAndConflict()
@@ -268,9 +338,37 @@ struct QuickMenuPreferencesCard: View {
         HotKeyManager.shared.refreshFogMenuRegistration()
     }
 
-    /// Stores the surface-material choice; the next opening renders it.
-    private func persistMaterial() {
-        FogMenuPreferences.setMaterial(material)
+    /// Writes the size only for a user change, never for a Reset restore.
+    private var sizeBinding: Binding<FogMenuSize> {
+        Binding(
+            get: { size },
+            set: { newValue in
+                size = newValue
+                FogMenuPreferences.setSize(newValue)
+            }
+        )
+    }
+
+    /// Writes the blur radius only for a user change, never for a Reset restore.
+    private var blurRadiusBinding: Binding<CGFloat> {
+        Binding(
+            get: { blurRadius },
+            set: { newValue in
+                blurRadius = newValue
+                FogMenuPreferences.setBlurRadius(newValue)
+            }
+        )
+    }
+
+    /// Writes the material only for a user change, never for a Reset restore.
+    private var materialBinding: Binding<FogMenuMaterial> {
+        Binding(
+            get: { material },
+            set: { newValue in
+                material = newValue
+                FogMenuPreferences.setMaterial(newValue)
+            }
+        )
     }
 
     /// Stores the blur opt-in; the next opening reads it.
@@ -297,6 +395,8 @@ struct QuickMenuPreferencesCard: View {
         KeyboardShortcuts.reset(.fogQuickMenu)
         configuration = FogMenuPreferences.load()
         material = FogMenuPreferences.material()
+        size = FogMenuPreferences.size()
+        blurRadius = FogMenuPreferences.blurRadius()
         syncShortcutAndConflict()
     }
 

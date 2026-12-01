@@ -189,6 +189,7 @@ final class FogMenuController {
         else { return }
 
         let style = FogMenuVisualStyle.standard
+            .scaled(by: FogMenuPreferences.size().scale)
             .fitted(in: available, margin: Self.placementMargin)
             .validated()
         let origin = FogMenuLayout.clampedOrigin(
@@ -225,7 +226,10 @@ final class FogMenuController {
             AppLocalization.string("Quick menu, %d actions", model.items.count),
             priority: .medium
         )
-        logger.info("Fog menu presented (actions=\(model.items.count), display=\(displayIndex))")
+        logger.info(
+            "Fog menu presented (actions=\(model.items.count), display=\(displayIndex), "
+                + "panel=\(Int(style.panelDiameter.rounded())))"
+        )
     }
 
     /// Builds the model for one opening.
@@ -257,6 +261,7 @@ final class FogMenuController {
             effects: effects,
             locale: locale(),
             material: material,
+            blurRadius: FogMenuPreferences.blurRadius(),
             usesLiveBlur: FogMenuPreferences.isBackdropBlurEnabled()
         )
     }

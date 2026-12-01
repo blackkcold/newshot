@@ -15,8 +15,11 @@ import SharedKit
 /// stock material. Nothing here prompts for a permission or captures pixels.
 @MainActor
 final class FogMenuLiveBackdropView: NSVisualEffectView {
-    /// Blur radius passed to the private filter, calibrated on macOS 26.4.
-    var blurRadius: CGFloat = 18
+    /// Blur radius passed to the private filter, in points.
+    ///
+    /// The panel assigns the stored preference before the view is attached, so
+    /// the first display pass already uses the user's choice.
+    var blurRadius: CGFloat = FogMenuPreferences.defaultBlurRadius
 
     /// Called once: `true` when the live blur was applied, `false` when this OS
     /// does not expose a strippable backdrop and the material must be used.
