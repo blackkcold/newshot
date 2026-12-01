@@ -1,3 +1,6 @@
+import AppKit
+import Combine
+import CoreGraphics
 import KeyboardShortcuts
 import SharedKit
 import SwiftUI
@@ -5,9 +8,9 @@ import SwiftUI
 /// Settings card for the fog quick menu.
 ///
 /// The card owns the whole preference surface: enable flag, shortcut with its
-/// conflict badge, action count, action order, and reset. Every change is saved
-/// immediately so the menu bar entry and the global hot key follow without a
-/// restart.
+/// conflict badge, action count, action order, the desktop-blur opt-in, and
+/// reset. Every change is saved immediately so the menu bar entry and the global
+/// hot key follow without a restart.
 struct QuickMenuPreferencesCard: View {
     /// The card's working copy; changes are persisted by `onChange`.
     @State private var configuration = FogMenuPreferences.load()
@@ -15,6 +18,17 @@ struct QuickMenuPreferencesCard: View {
     @State private var shortcut: KeyboardShortcuts.Shortcut?
     /// Conflict detected for the current shortcut, if any.
     @State private var conflict: ShortcutConflict?
+    /// The explicit desktop-blur opt-in, off by default.
+    @State private var blursDesktop = FogMenuPreferences.isBackdropBlurEnabled()
+    /// The stored fallback material, applied on the next opening.
+    @State private var material = FogMenuPreferences.material()
+
+    /// Explains that the blur is composited live and no pixels are captured.
+    private static let blurCaption: LocalizedStringKey =
+        """
+        The desktop behind the menu is blurred live by the system. \
+        Nothing is captured, saved, or uploaded.
+        """
 
     var body: some View {
         PreferencesCard {
@@ -93,9 +107,55 @@ struct QuickMenuPreferencesCard: View {
             PreferencesCardCaption(
                 text: "Unavailable actions keep their position and appear dimmed."
             )
+
+            Divider()
+
+            HStack(spacing: 12) {
+                Label {
+                    Text("Material")
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "square.on.square")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 18)
+                }
+                .frame(width: 200, alignment: .leading)
+
+                Spacer(minLength: 0)
+
+                Picker("Material", selection: $material) {
+                    ForEach(FogMenuMaterial.allCases, id: \.self) { option in
+                        Text(LocalizedStringKey(option.localizationKey)).tag(option)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+
+            PreferencesCardCaption(
+                text: "Used when the live blur is off or unavailable."
+            )
+
+            Divider()
+
+            Toggle(
+                "Blur the desktop behind the quick menu",
+                isOn: $blursDesktop
+            )
+            .onChange(of: blursDesktop) { _ in
+                applyBackdropBlurPreference()
+            }
+
+            PreferencesCardCaption(text: Self.blurCaption)
         }
         .onChange(of: configuration) { _ in
             persist()
+        }
+        .onChange(of: material) { _ in
+            persistMaterial()
         }
         .onAppear {
             syncShortcutAndConflict()
@@ -208,6 +268,19 @@ struct QuickMenuPreferencesCard: View {
         HotKeyManager.shared.refreshFogMenuRegistration()
     }
 
+    /// Stores the surface-material choice; the next opening renders it.
+    private func persistMaterial() {
+        FogMenuPreferences.setMaterial(material)
+    }
+
+    /// Stores the blur opt-in; the next opening reads it.
+    ///
+    /// Only this one boolean is written. The live backdrop needs no capture
+    /// permission, so enabling it never raises a system prompt.
+    private func applyBackdropBlurPreference() {
+        FogMenuPreferences.setBackdropBlurEnabled(blursDesktop)
+    }
+
     /// Re-reads the shortcut and re-probes it for conflicts.
     ///
     /// The probe temporarily releases the app's own registration, so it runs only
@@ -223,6 +296,7 @@ struct QuickMenuPreferencesCard: View {
         FogMenuPreferences.reset()
         KeyboardShortcuts.reset(.fogQuickMenu)
         configuration = FogMenuPreferences.load()
+        material = FogMenuPreferences.material()
         syncShortcutAndConflict()
     }
 

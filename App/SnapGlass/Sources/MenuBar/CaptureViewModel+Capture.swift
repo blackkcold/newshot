@@ -27,6 +27,7 @@ private enum CaptureImageSource {
 extension CaptureViewModel {
     /// Starts the area-selection overlay and captures the chosen region.
     public func captureArea() {
+        guard closeFogMenuForCapture() else { return }
         startAreaCapture()
     }
 
@@ -307,6 +308,7 @@ extension CaptureViewModel {
     }
 
     private func startWindowCapture(destination: CaptureDestination) {
+        guard closeFogMenuForCapture() else { return }
         Task {
             guard !isCapturing, !isScrollCaptureActive else { return }
             isCapturing = true
@@ -345,6 +347,7 @@ extension CaptureViewModel {
 
     /// Triggers a fullscreen capture.
     public func captureFullscreen() {
+        guard closeFogMenuForCapture() else { return }
         Task {
             await performCapture(mode: CaptureCore.CaptureMode.fullscreen, destination: .configured)
         }
@@ -352,6 +355,7 @@ extension CaptureViewModel {
 
     /// Captures the fullscreen image directly to the clipboard without opening the editor.
     public func captureFullscreenToClipboard() {
+        guard closeFogMenuForCapture() else { return }
         Task {
             await performCapture(mode: CaptureCore.CaptureMode.fullscreen, destination: .clipboardOnly)
         }

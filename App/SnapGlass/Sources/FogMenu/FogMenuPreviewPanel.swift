@@ -59,6 +59,58 @@
         }
     }
 
+    /// Synthetic stand-in for the panel's root-level material.
+    ///
+    /// The product draws its blur at the panel root, outside the SwiftUI tree
+    /// the preview can render, so `FogMenuView` no longer carries a background.
+    /// Without this layer the preview would show bare icons over the synthetic
+    /// desktop and silently stop representing the real contrast.
+    private struct FogMenuPreviewSurface: View {
+        /// Style supplying the diameter and fade geometry.
+        let style: FogMenuVisualStyle
+        /// Material being previewed; only used to approximate its darkness.
+        let material: FogMenuMaterial
+        /// Whether the translucent material or the opaque fallback is in use.
+        let isTranslucent: Bool
+
+        var body: some View {
+            let fade = FogMenuFadeGeometry.resolved(
+                fadeStart: style.surfaceFadeStart,
+                fadeEnd: style.surfaceFadeEnd
+            )
+            Group {
+                if isTranslucent {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Color.black.opacity(material == .hudWindow ? 0.18 : 0.02))
+                } else {
+                    Rectangle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                }
+            }
+            .frame(width: style.panelDiameter, height: style.panelDiameter)
+            .mask(
+                RadialGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: .black, location: 0),
+                        .init(
+                            color: .black,
+                            location: FogMenuFadeGeometry.startLocation(fade: fade)
+                        ),
+                        .init(color: .clear, location: 1),
+                    ]),
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: FogMenuFadeGeometry.endRadius(
+                        diameter: style.panelDiameter,
+                        fade: fade
+                    )
+                )
+            )
+            .allowsHitTesting(false)
+        }
+    }
+
     /// Debug-only inspector around the real menu view.
     struct FogMenuPreviewView: View {
         /// Editable copy of the product style.
@@ -69,6 +121,8 @@
         @State private var reduceMotion = false
         /// Simulated reduced-transparency preference.
         @State private var reduceTransparency = false
+        /// Surface material candidate, starting from the persisted choice.
+        @State private var material = FogMenuPreferences.material()
         /// Locale used to render in-view literals.
         @State private var language: AppLanguage = .english
         /// Action forced to look unavailable, or `nil`.
@@ -109,6 +163,12 @@
                     .frame(width: 320, height: 110)
                     .offset(x: 200, y: 220)
 
+                FogMenuPreviewSurface(
+                    style: previewStyle,
+                    material: material,
+                    isTranslucent: previewEffects.usesTranslucentSurface
+                )
+
                 FogMenuView(model: previewModel, onSelect: { _ in }, onDismiss: {})
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -143,6 +203,12 @@
 
                     Toggle("Simulate reduced motion", isOn: $reduceMotion)
                     Toggle("Simulate reduced transparency", isOn: $reduceTransparency)
+
+                    Picker("Material", selection: $material) {
+                        ForEach(FogMenuMaterial.allCases, id: \.self) { option in
+                            Text(LocalizedStringKey(option.localizationKey)).tag(option)
+                        }
+                    }
 
                     Picker("Language", selection: $language) {
                         ForEach(AppLanguage.allCases.filter { $0 != .system }) { option in
@@ -275,7 +341,8 @@
                 items: previewItems,
                 style: previewStyle,
                 effects: previewEffects,
-                locale: language.locale
+                locale: language.locale,
+                material: material
             )
             model.isPresented = true
             return model
@@ -303,6 +370,7 @@
                 "reduceMotion": reduceMotion,
                 "reduceTransparency": reduceTransparency,
                 "language": language.rawValue,
+                "material": material.rawValue,
                 "style": [
                     "panelDiameter": Double(previewStyle.panelDiameter),
                     "ringRadius": Double(previewStyle.ringRadius),
@@ -313,7 +381,6 @@
                     "outerActivationRadius": Double(previewStyle.outerActivationRadius),
                     "surfaceFadeStart": Double(previewStyle.surfaceFadeStart),
                     "surfaceFadeEnd": Double(previewStyle.surfaceFadeEnd),
-                    "centerTintOpacity": previewStyle.centerTintOpacity,
                     "restOpacity": previewStyle.restOpacity,
                     "dimOpacity": previewStyle.dimOpacity,
                     "unavailableOpacity": previewStyle.unavailableOpacity,
@@ -394,6 +461,11 @@
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
+                )
+                FogMenuPreviewSurface(
+                    style: previewStyle,
+                    material: material,
+                    isTranslucent: previewEffects.usesTranslucentSurface
                 )
                 FogMenuView(model: previewModel, onSelect: { _ in }, onDismiss: {})
             }

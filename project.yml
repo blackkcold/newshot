@@ -15,7 +15,7 @@ settings:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     ALWAYS_SEARCH_USER_PATHS: NO
-    MARKETING_VERSION: "1.10.1"
+    MARKETING_VERSION: "1.10.2"
     CURRENT_PROJECT_VERSION: "13"
   configs:
     Debug:
@@ -75,6 +75,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/SnapGlass/Sources/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: App/SnapGlass/Sources/SnapGlass-Bridging-Header.h
         PRODUCT_BUNDLE_IDENTIFIER: com.snapglass.app
         PRODUCT_NAME: SnapGlass
         CODE_SIGN_ENTITLEMENTS: App/SnapGlass/SnapGlass.entitlements

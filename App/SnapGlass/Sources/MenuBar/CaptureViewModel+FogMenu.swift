@@ -49,14 +49,30 @@ extension CaptureViewModel: FogMenuActionDispatching {
         case .screenshotShelf:
             toggleScreenshotShelf()
         case .history:
-            AppWindowPresenter.present(id: "history") { [weak self] in
-                self?.openWindow?("history")
-            }
+            // `openWindow` is already wrapped in `AppWindowPresenter.present`
+            // by App.swift. Wrapping it again starts a second presentation for
+            // the same id, which is dropped as in-flight, so the window can
+            // fail to open. This must stay a single, unwrapped call.
+            openWindow?("history")
         }
     }
 
     /// Opens or closes the fog quick menu.
     func toggleFogMenu() {
         fogMenuController.toggle()
+    }
+
+    /// Closes the fog menu before a capture or recording asks for pixels.
+    ///
+    /// Carbon-registered global shortcuts never reach the panel's local key
+    /// monitor, so the menu cannot close itself for them. Every capture entry
+    /// point calls this first; when the panel cannot be confirmed off screen
+    /// the capture is abandoned instead of risking the menu in the result.
+    ///
+    /// - Returns: `true` when no menu is open or the panel is off screen.
+    @discardableResult
+    func closeFogMenuForCapture() -> Bool {
+        guard let controller = fogMenuControllerIfLoaded else { return true }
+        return controller.closeImmediatelyForCapture()
     }
 }

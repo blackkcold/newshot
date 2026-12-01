@@ -254,6 +254,7 @@
 "The screenshot shelf is turned off." = "スクリーンショットシェルフはオフです。";
 "The screenshot shelf is unavailable right now." = "スクリーンショットシェルフは現在使用できません。";
 "Close the editor to use the screenshot shelf." = "スクリーンショットシェルフを使うにはエディタを閉じてください。";
+"The quick menu could not close. Try again." = "クイックメニューを閉じられませんでした。もう一度お試しください。";
 "Enable Quick Menu" = "クイックメニューを有効にする";
 "Show a quick menu of actions at the pointer." = "ポインタの位置にアクションのクイックメニューを表示します。";
 "Shortcut" = "ショートカット";
@@ -281,6 +282,16 @@
 "Export PNG…" = "PNG を書き出す…";
 "Diagnostics copied." = "診断情報をコピーしました。";
 "Export failed." = "書き出しに失敗しました。";
+
+"Blur the desktop behind the quick menu" = "クイックメニューの背後にあるデスクトップをぼかす";
+"The desktop behind the menu is blurred live by the system. Nothing is captured, saved, or uploaded." =
+    "メニューの背後のデスクトップはシステムによってリアルタイムでぼかされます。キャプチャ、保存、アップロードは一切行われません。";
+
+"Material" = "マテリアル";
+"HUD material" = "HUD マテリアル";
+"Under window background" = "ウインドウ背景の下";
+"Used when the live blur is off or unavailable." = "ライブブラーがオフ、または利用できない場合に使用します。";
+"Blur unavailable. Using the system material." = "ぼかしを利用できません。システムのマテリアルを使用します。";
 
 // MARK: - Permission Guide
 
