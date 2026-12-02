@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- 社交卡片（`site/assets/og.png`、`Docs/images/social-preview.png`）的域名胶囊仍指向 `snapocr`；改为 `newshot`，与站点 canonical 一致。
+
 ## [1.13.0] - 2026-12-02
 
 > 产品名改为 NewShot；仓库迁到 blackkcold/newshot，更新链与数据目录保持兼容。
@@ -873,7 +876,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.13.0...HEAD
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/blackkcold/snapocr/compare/v1.8.0...v1.9.0

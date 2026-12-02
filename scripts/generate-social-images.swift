@@ -218,7 +218,7 @@ private func drawDomainCapsule(canvasHeight: CGFloat) {
         attributes: [.font: domainFont, .foregroundColor: srgb("#C7C7CC")]
     )
     let repo = NSAttributedString(
-        string: "snapocr",
+        string: "newshot",
         attributes: [.font: domainFont, .foregroundColor: srgb("#AAA0FF")]
     )
     let pillText = NSMutableAttributedString()
