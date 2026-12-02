@@ -1,30 +1,30 @@
-<h1 align="center">SnapGlass</h1>
+<h1 align="center">NewShot</h1>
 
 <p align="center">
-  <strong>截图之后，不用再找文件。</strong><br>
+  <strong>不止于截图。截取、处理、分享。</strong><br>
   <sub>macOS 开源截图 · 滚动截图 · OCR · 条码 · 录屏与录音<br>离线优先 · 无遥测 · Apple Vision 本地识别</sub>
 </p>
 
 <p align="center">
   <a href="README.en.md">English</a> ·
-  <a href="https://blackkcold.github.io/snapocr/">官网</a> ·
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">下载</a> ·
+  <a href="https://blackkcold.github.io/newshot/">官网</a> ·
+  <a href="https://github.com/blackkcold/newshot/releases/latest">下载</a> ·
   <a href="CHANGELOG.md">更新日志</a> ·
   <a href="Docs/PRIVACY.md">隐私</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">
-    <img src="https://img.shields.io/github/v/release/blackkcold/snapocr?style=flat-square&label=release" alt="最新版本">
+  <a href="https://github.com/blackkcold/newshot/releases/latest">
+    <img src="https://img.shields.io/github/v/release/blackkcold/newshot?style=flat-square&label=release" alt="最新版本">
   </a>
-  <a href="https://github.com/blackkcold/snapocr/releases">
-    <img src="https://img.shields.io/github/downloads/blackkcold/snapocr/total?style=flat-square&label=downloads" alt="下载量">
+  <a href="https://github.com/blackkcold/newshot/releases">
+    <img src="https://img.shields.io/github/downloads/blackkcold/newshot/total?style=flat-square&label=downloads" alt="下载量">
   </a>
-  <a href="https://github.com/blackkcold/snapocr/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/snapocr/ci.yml?style=flat-square&label=CI" alt="CI">
+  <a href="https://github.com/blackkcold/newshot/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/newshot/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="Apache-2.0 License">
+    <img src="https://img.shields.io/github/license/blackkcold/newshot?style=flat-square" alt="Apache-2.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -35,24 +35,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">
-    <img src="https://img.shields.io/badge/下载最新版-DMG%20%C2%B7%20Universal-blue?style=for-the-badge&logo=apple" alt="下载 SnapGlass">
+  <a href="https://github.com/blackkcold/newshot/releases/latest">
+    <img src="https://img.shields.io/badge/下载最新版-DMG%20%C2%B7%20Universal-blue?style=for-the-badge&logo=apple" alt="下载 NewShot">
   </a>
 </p>
 
 ---
 
 <p align="center">
-  <img src="Docs/images/readme/shelf.png" alt="SnapGlass 截图架与选区动作栏：最近截图挂在屏幕边缘，拖出即成为文件" width="860">
+  <img src="Docs/images/readme/shelf.png" alt="NewShot 截图架与选区动作栏：最近截图挂在屏幕边缘，拖出即成为文件" width="860">
 </p>
 
 <p align="center"><sub>截图完成 → 挂上<strong>截图架</strong>，选区旁出现动作栏 → 拖进聊天窗口或 Finder，整个过程不用打开文件夹。</sub></p>
 
 ---
 
-## 为什么是 SnapGlass
+## 为什么是 NewShot
 
-系统截图给你一张图片，SnapGlass 给你一条完成后的工作流：
+系统截图给你一张图片，NewShot 给你一条完成后的工作流：
 
 - **截图架**：最近几张截图挂在屏幕边缘。拖动排序，拖出架体就是一个真实文件——直接落进 Finder、浏览器上传区、微信 / 飞书 / Slack，不用先保存到桌面。
 - **识别完就能办事**：OCR 在本机跑。识别到验证码、链接或邮箱时，提示条直接给出「复制验证码 / 打开链接 / 发邮件」。
@@ -63,12 +63,12 @@
 
 ## 30 秒上手
 
-1. 下载 DMG，把 **SnapGlass** 拖进「应用程序」。
+1. 下载 DMG，把 **NewShot** 拖进「应用程序」。
 2. 首次打开若被系统拦截：**系统设置 → 隐私与安全性 → 仍要打开**。
 3. 授予「**屏幕录制**」权限——截图、滚动截图、录屏和系统声音都依赖它。
 4. 按 <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>1</kbd> 框选；松开鼠标后，动作栏会给出复制、编辑、置顶、识别条码等去向。
 
-> **试一试**：把 [`Docs/demo/ocr-sample.png`](Docs/demo/ocr-sample.png) 拖进 SnapGlass。图里有一个取件码、一个链接和一个邮箱，识别后应该直接出现「复制验证码」等动作。
+> **试一试**：把 [`Docs/demo/ocr-sample.png`](Docs/demo/ocr-sample.png) 拖进 NewShot。图里有一个取件码、一个链接和一个邮箱，识别后应该直接出现「复制验证码」等动作。
 
 <p align="center">
   <img src="Docs/images/readme/action-bar.png" alt="选区动作栏：复制图片、识别条码、编辑截图、置顶图片" width="760">
@@ -257,21 +257,21 @@
 
 ## 下载、校验与更新
 
-前往 [Releases](https://github.com/blackkcold/snapocr/releases/latest) 下载：
+前往 [Releases](https://github.com/blackkcold/newshot/releases/latest) 下载：
 
 | 文件 | 用途 |
 |------|------|
-| `SnapGlass-vX.Y.Z.dmg` | 安装包（Universal：Apple Silicon + Intel） |
-| `SnapGlass-vX.Y.Z.dmg.sha256` | SHA-256 校验文件 |
+| `NewShot-vX.Y.Z.dmg` | 安装包（Universal：Apple Silicon + Intel） |
+| `NewShot-vX.Y.Z.dmg.sha256` | SHA-256 校验文件 |
 | `appcast.xml` | Sparkle 自动更新源，应用自行读取，无需手动下载 |
 
 ```bash
 # 校验下载的 DMG
-shasum -a 256 -c SnapGlass-*.dmg.sha256
+shasum -a 256 -c NewShot-*.dmg.sha256
 ```
 
 > [!WARNING]
-> SnapGlass 使用固定的自签名证书，没有 Apple Developer ID，因此首次安装需在「系统设置 → 隐私与安全性」中允许打开。
+> NewShot 使用固定的自签名证书，没有 Apple Developer ID，因此首次安装需在「系统设置 → 隐私与安全性」中允许打开。
 > 固定证书让后续版本通过 Sparkle 原地更新，不再重复这一步；从 1.4.x 升到 1.5.0 时屏幕录制授权会重置一次。
 > 截图、滚动截图、录屏与系统声音都需要「屏幕录制」权限。
 
@@ -282,7 +282,7 @@ shasum -a 256 -c SnapGlass-*.dmg.sha256
 <details>
 <summary><strong>首次打开提示「无法验证开发者」怎么办？</strong></summary>
 
-打开「系统设置 → 隐私与安全性」，在安全性区域点「仍要打开」，然后再次确认。SnapGlass 没有 Apple Developer ID，这是自签名应用的正常首次流程；固定证书让后续自动更新不再重复授权。
+打开「系统设置 → 隐私与安全性」，在安全性区域点「仍要打开」，然后再次确认。NewShot 没有 Apple Developer ID，这是自签名应用的正常首次流程；固定证书让后续自动更新不再重复授权。
 
 </details>
 
@@ -336,31 +336,31 @@ shasum -a 256 -c SnapGlass-*.dmg.sha256
 <details>
 <summary><strong>如何彻底卸载？</strong></summary>
 
-1. 退出 SnapGlass，把 `SnapGlass.app` 拖进废纸篓。
+1. 退出 NewShot，把应用拖进废纸篓。
 2. 如需删除本地数据，删除 `~/Library/Application Support/SnapGlass/`、`~/Library/Preferences/com.snapglass.app.plist` 和 `~/Library/Logs/SnapGlass/`。
 3. 录屏 / 录音成品在你选择的录制目录中，需要单独删除。
-4. 如不再使用，可在「系统设置 → 隐私与安全性 → 屏幕录制 / 麦克风」中移除 SnapGlass。
+4. 如不再使用，可在「系统设置 → 隐私与安全性 → 屏幕录制 / 麦克风」中移除 NewShot。
 
 </details>
 
 <details>
 <summary><strong>自动更新怎么工作？</strong></summary>
 
-SnapGlass 使用 Sparkle 2 读取 `appcast.xml`，更新包与 feed 都经过 EdDSA 签名校验。默认允许手动检查；「自动检查 / 自动下载并安装」需要在设置中明确开启。存在未保存标注或正在录屏时，安装会自动推迟。
+NewShot 使用 Sparkle 2 读取 `appcast.xml`，更新包与 feed 都经过 EdDSA 签名校验。默认允许手动检查；「自动检查 / 自动下载并安装」需要在设置中明确开启。存在未保存标注或正在录屏时，安装会自动推迟。
 
 </details>
 
 <details>
 <summary><strong>录屏没有声音？</strong></summary>
 
-先确认录制来源选的是「显示器 / 窗口 / 区域」并开启了系统音频；系统音频需要「屏幕录制」权限。若系统音频启动失败，SnapGlass 会继续录视频并在保存后提示「系统音频未能录制，视频已保存」，不会让整段录制作废。
+先确认录制来源选的是「显示器 / 窗口 / 区域」并开启了系统音频；系统音频需要「屏幕录制」权限。若系统音频启动失败，NewShot 会继续录视频并在保存后提示「系统音频未能录制，视频已保存」，不会让整段录制作废。
 
 </details>
 
 <details>
 <summary><strong>和系统截图怎么选？</strong></summary>
 
-需要「截完就走、自动进剪贴板」时，系统截图足够。需要**截图架取用、滚动长图、识别后直接办事、分享外观、录屏录音**时，用 SnapGlass。两者可以共存，快捷键不冲突。
+需要「截完就走、自动进剪贴板」时，系统截图足够。需要**截图架取用、滚动长图、识别后直接办事、分享外观、录屏录音**时，用 NewShot。两者可以共存，快捷键不冲突。
 
 </details>
 
@@ -446,7 +446,7 @@ SnapGlass/
 欢迎贡献！请先阅读 [贡献指南](Docs/CONTRIBUTING.md)。
 
 - **提交 PR**：标题遵循 [Conventional Commits](https://www.conventionalcommits.org/) 格式
-- **报告问题**：使用 [GitHub Issues](https://github.com/blackkcold/snapocr/issues)
+- **报告问题**：使用 [GitHub Issues](https://github.com/blackkcold/newshot/issues)
 - **安全漏洞**：请通过 GitHub Issues 私下报告，勿公开披露
 
 ---

@@ -59,7 +59,7 @@ struct PreferencesSidebarHeader: View {
                     logoView
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("SnapGlass")
+                        Text("NewShot")
                             .font(.headline)
                         Text("Preferences")
                             .font(.caption)

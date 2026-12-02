@@ -1,30 +1,30 @@
-<h1 align="center">SnapGlass</h1>
+<h1 align="center">NewShot</h1>
 
 <p align="center">
-  <strong>Screenshots that go somewhere.</strong><br>
+  <strong>Beyond a screenshot. Capture, create, and share.</strong><br>
   <sub>Open-source screenshot, scrolling capture, OCR, barcode, screen &amp; audio recording for macOS.<br>Offline-first · No telemetry · On-device Apple Vision</sub>
 </p>
 
 <p align="center">
   <a href="README.md">简体中文</a> ·
-  <a href="https://blackkcold.github.io/snapocr/en/">Website</a> ·
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">Download</a> ·
+  <a href="https://blackkcold.github.io/newshot/en/">Website</a> ·
+  <a href="https://github.com/blackkcold/newshot/releases/latest">Download</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="Docs/PRIVACY.md">Privacy</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">
-    <img src="https://img.shields.io/github/v/release/blackkcold/snapocr?style=flat-square&label=release" alt="Latest release">
+  <a href="https://github.com/blackkcold/newshot/releases/latest">
+    <img src="https://img.shields.io/github/v/release/blackkcold/newshot?style=flat-square&label=release" alt="Latest release">
   </a>
-  <a href="https://github.com/blackkcold/snapocr/releases">
-    <img src="https://img.shields.io/github/downloads/blackkcold/snapocr/total?style=flat-square&label=downloads" alt="Downloads">
+  <a href="https://github.com/blackkcold/newshot/releases">
+    <img src="https://img.shields.io/github/downloads/blackkcold/newshot/total?style=flat-square&label=downloads" alt="Downloads">
   </a>
-  <a href="https://github.com/blackkcold/snapocr/actions">
-    <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/snapocr/ci.yml?style=flat-square&label=CI" alt="CI">
+  <a href="https://github.com/blackkcold/newshot/actions">
+    <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/newshot/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/snapocr?style=flat-square" alt="Apache-2.0 License">
+    <img src="https://img.shields.io/github/license/blackkcold/newshot?style=flat-square" alt="Apache-2.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -35,24 +35,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/blackkcold/snapocr/releases/latest">
-    <img src="https://img.shields.io/badge/Download-DMG%20%C2%B7%20Universal-blue?style=for-the-badge&logo=apple" alt="Download SnapGlass">
+  <a href="https://github.com/blackkcold/newshot/releases/latest">
+    <img src="https://img.shields.io/badge/Download-DMG%20%C2%B7%20Universal-blue?style=for-the-badge&logo=apple" alt="Download NewShot">
   </a>
 </p>
 
 ---
 
 <p align="center">
-  <img src="Docs/images/readme/shelf.png" alt="SnapGlass shelf: recent screenshots wait at the screen edge, ready to drag out as files" width="860">
+  <img src="Docs/images/readme/shelf.png" alt="NewShot shelf: recent screenshots wait at the screen edge, ready to drag out as files" width="860">
 </p>
 
 <p align="center"><sub>Capture → the shot lands on the <strong>shelf</strong>, the action bar appears beside the selection → drag it into a chat or Finder. No folder hunting.</sub></p>
 
 ---
 
-## Why SnapGlass
+## Why NewShot
 
-The system screenshot gives you an image. SnapGlass gives you a finished workflow:
+The system screenshot gives you an image. NewShot gives you a finished workflow:
 
 - **Screenshot shelf**: recent shots wait at the edge of your screen. Reorder them, or drag one out as a real file straight into Finder, a browser upload area, WeChat / Feishu / Slack — no saving to the Desktop first.
 - **OCR that takes the next step**: recognition runs on-device. When it finds a verification code, link, or email address, the banner offers "Copy code / Open link / Compose email" directly.
@@ -63,12 +63,12 @@ The system screenshot gives you an image. SnapGlass gives you a finished workflo
 
 ## 30-second start
 
-1. Download the DMG and drag **SnapGlass** into Applications.
+1. Download the DMG and drag **NewShot** into Applications.
 2. If macOS blocks the first launch: **System Settings → Privacy & Security → Open Anyway**.
 3. Grant **Screen Recording** — screenshots, scrolling capture, screen recording, and system audio depend on it.
 4. Press <kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>1</kbd> and drag a region. On mouse-up, the action bar offers copy, edit, pin, and barcode recognition.
 
-> **Try it**: drag [`Docs/demo/ocr-sample.png`](Docs/demo/ocr-sample.png) into SnapGlass. It contains a pickup code, a link, and an email address; OCR should offer "Copy verification code" and friends.
+> **Try it**: drag [`Docs/demo/ocr-sample.png`](Docs/demo/ocr-sample.png) into NewShot. It contains a pickup code, a link, and an email address; OCR should offer "Copy verification code" and friends.
 
 <p align="center">
   <img src="Docs/images/readme/action-bar.png" alt="Selection action bar: copy image, recognize barcode, edit screenshot, pin image" width="760">
@@ -85,7 +85,7 @@ The system screenshot gives you an image. SnapGlass gives you a finished workflo
 Press <kbd>⌃</kbd> + <kbd>⌥</kbd> + <kbd>Space</kbd> and the menu opens on the display the pointer is on:
 
 <p align="center">
-  <img src="Docs/images/readme/quick-menu.png" alt="Illustration of the quick menu: eight actions arranged in a ring over a blurred desktop" width="860">
+  <img src="Docs/images/readme/quick-menu.en.png" alt="Illustration of the quick menu: eight actions arranged in a ring over a blurred desktop" width="860">
 </p>
 <p align="center"><sub>Illustration: eight actions in a ring around a dead zone. The live backdrop is a real-time blur of the desktop.</sub></p>
 
@@ -102,7 +102,7 @@ Press <kbd>⌃</kbd> + <kbd>⌥</kbd> + <kbd>Space</kbd> and the menu opens on t
 - Live crosshair; the action bar appears on mouse-up, while the selection stays movable, resizable in eight directions, and nudgeable with arrow keys.
 - Multi-display and mixed scaling; Retina pixels by default, optional 1x.
 - PNG / JPEG output with adjustable JPEG quality; transparency forces PNG.
-- **Scrolling capture**: pick a window or region, scroll, then choose "Capture Next Scroll Frame". If nothing changed, SnapGlass asks you to scroll again; at the size limit you can finish and keep what was captured.
+- **Scrolling capture**: pick a window or region, scroll, then choose "Capture Next Scroll Frame". If nothing changed, NewShot asks you to scroll again; at the size limit you can finish and keep what was captured.
 - **All-display capture**: compact horizontal / vertical or physical arrangement, 0–64 pt gap, merged into one image or one per display.
 
 ### The shelf
@@ -209,7 +209,7 @@ Window captures get **rounded corners and a soft shadow** by default, so pasting
 - History is encrypted locally with **AES-256-GCM**; the key stays on this Mac in a `0600` file.
 - Default retention: screenshots 7 days / 100 items; OCR text 30 days / 500 items; thumbnails 90 days / 1000 items.
 - Complete OCR text is **not stored by default**; history export can redact emails, phone numbers, and ID numbers.
-- No background network requests. SnapGlass only connects when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day).
+- No background network requests. NewShot only connects when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day).
 - No keychain access, no telemetry; pinned panels live in memory and are excluded from recordings and later captures.
 
 ---
@@ -256,21 +256,21 @@ Global capture and OCR shortcuts are configurable in **Settings → Shortcuts**.
 
 ## Download, verify, update
 
-Get the latest build from [Releases](https://github.com/blackkcold/snapocr/releases/latest):
+Get the latest build from [Releases](https://github.com/blackkcold/newshot/releases/latest):
 
 | File | Purpose |
 |------|---------|
-| `SnapGlass-vX.Y.Z.dmg` | Installer (Universal: Apple Silicon + Intel) |
-| `SnapGlass-vX.Y.Z.dmg.sha256` | SHA-256 checksum |
+| `NewShot-vX.Y.Z.dmg` | Installer (Universal: Apple Silicon + Intel) |
+| `NewShot-vX.Y.Z.dmg.sha256` | SHA-256 checksum |
 | `appcast.xml` | Sparkle update feed; the app reads it automatically |
 
 ```bash
 # Verify the downloaded DMG
-shasum -a 256 -c SnapGlass-*.dmg.sha256
+shasum -a 256 -c NewShot-*.dmg.sha256
 ```
 
 > [!WARNING]
-> SnapGlass uses a fixed self-signed certificate, not an Apple Developer ID, so the first launch needs approval in **System Settings → Privacy & Security**.
+> NewShot uses a fixed self-signed certificate, not an Apple Developer ID, so the first launch needs approval in **System Settings → Privacy & Security**.
 > The fixed identity lets later versions update in place through Sparkle without repeating that step. Upgrading from 1.4.x to 1.5.0 resets Screen Recording permission once.
 > Screenshots, scrolling capture, screen recording, and system audio all need Screen Recording permission.
 
@@ -281,7 +281,7 @@ shasum -a 256 -c SnapGlass-*.dmg.sha256
 <details>
 <summary><strong>macOS says it cannot verify the developer. What do I do?</strong></summary>
 
-Open **System Settings → Privacy & Security**, click **Open Anyway** in the security section, and confirm. SnapGlass has no Apple Developer ID; this is the normal first-run flow for a self-signed app. The fixed certificate means later automatic updates do not repeat it.
+Open **System Settings → Privacy & Security**, click **Open Anyway** in the security section, and confirm. NewShot has no Apple Developer ID; this is the normal first-run flow for a self-signed app. The fixed certificate means later automatic updates do not repeat it.
 
 </details>
 
@@ -335,31 +335,31 @@ Simplified Chinese, English, Japanese, and Korean. The UI follows the system lan
 <details>
 <summary><strong>How do I uninstall it completely?</strong></summary>
 
-1. Quit SnapGlass and move `SnapGlass.app` to the Trash.
+1. Quit NewShot and move the app to the Trash.
 2. To remove local data, delete `~/Library/Application Support/SnapGlass/`, `~/Library/Preferences/com.snapglass.app.plist`, and `~/Library/Logs/SnapGlass/`.
 3. Screen and audio recordings live in the folder you chose; delete them separately.
-4. Remove SnapGlass from **System Settings → Privacy & Security → Screen Recording / Microphone** if you no longer use it.
+4. Remove NewShot from **System Settings → Privacy & Security → Screen Recording / Microphone** if you no longer use it.
 
 </details>
 
 <details>
 <summary><strong>How do automatic updates work?</strong></summary>
 
-SnapGlass uses Sparkle 2 to read `appcast.xml`; both the feed and the update package are verified with EdDSA signatures. Manual checks are allowed by default; automatic checking and automatic installation must be enabled explicitly. Installation is postponed while annotations are unsaved or a recording is running.
+NewShot uses Sparkle 2 to read `appcast.xml`; both the feed and the update package are verified with EdDSA signatures. Manual checks are allowed by default; automatic checking and automatic installation must be enabled explicitly. Installation is postponed while annotations are unsaved or a recording is running.
 
 </details>
 
 <details>
 <summary><strong>Why is there no audio in my screen recording?</strong></summary>
 
-Check that the recording source is a display, window, or region and that system audio is enabled; system audio needs Screen Recording permission. If system audio fails to start, SnapGlass keeps recording video and tells you after saving that the video was saved without system audio, rather than discarding the whole recording.
+Check that the recording source is a display, window, or region and that system audio is enabled; system audio needs Screen Recording permission. If system audio fails to start, NewShot keeps recording video and tells you after saving that the video was saved without system audio, rather than discarding the whole recording.
 
 </details>
 
 <details>
 <summary><strong>How is this different from the system screenshot tool?</strong></summary>
 
-If you only need a capture that lands on the clipboard, the system tool is enough. Use SnapGlass when you want the **shelf workflow, scrolling capture, OCR with next-step actions, share appearance, or screen/audio recording**. They coexist without shortcut conflicts.
+If you only need a capture that lands on the clipboard, the system tool is enough. Use NewShot when you want the **shelf workflow, scrolling capture, OCR with next-step actions, share appearance, or screen/audio recording**. They coexist without shortcut conflicts.
 
 </details>
 
@@ -445,7 +445,7 @@ SnapGlass/
 Contributions are welcome. Please read the [Contributing Guide](Docs/CONTRIBUTING.md) first.
 
 - **Pull requests**: follow [Conventional Commits](https://www.conventionalcommits.org/)
-- **Bug reports**: use [GitHub Issues](https://github.com/blackkcold/snapocr/issues)
+- **Bug reports**: use [GitHub Issues](https://github.com/blackkcold/newshot/issues)
 - **Security issues**: report privately through GitHub Issues, not in public
 
 ---

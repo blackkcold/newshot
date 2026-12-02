@@ -27,7 +27,7 @@ struct AboutPreferencesView: View {
             VStack(spacing: 14) {
                 AppIdentityMark(size: 84)
 
-                Text("SnapGlass")
+                Text("NewShot")
                     .font(.title2.weight(.semibold))
 
                 Text(
@@ -165,17 +165,17 @@ struct AboutPreferencesView: View {
     // MARK: Actions
 
     private func openWebsite() {
-        guard let url = URL(string: "https://blackkcold.github.io/snapocr/") else { return }
+        guard let url = URL(string: "https://blackkcold.github.io/newshot/") else { return }
         NSWorkspace.shared.open(url)
     }
 
     private func openGitHub() {
-        guard let url = URL(string: "https://github.com/blackkcold/snapocr") else { return }
+        guard let url = URL(string: "https://github.com/blackkcold/newshot") else { return }
         NSWorkspace.shared.open(url)
     }
 
     private func openReleaseNotes() {
-        guard let url = URL(string: "https://github.com/blackkcold/snapocr/releases") else { return }
+        guard let url = URL(string: "https://github.com/blackkcold/newshot/releases") else { return }
         NSWorkspace.shared.open(url)
     }
 }
@@ -205,9 +205,9 @@ enum AboutLegalDocument: String, Identifiable {
     var repositoryURL: URL? {
         switch self {
         case .license:
-            URL(string: "https://github.com/blackkcold/snapocr/blob/main/LICENSE")
+            URL(string: "https://github.com/blackkcold/newshot/blob/main/LICENSE")
         case .notice:
-            URL(string: "https://github.com/blackkcold/snapocr/blob/main/NOTICE")
+            URL(string: "https://github.com/blackkcold/newshot/blob/main/NOTICE")
         }
     }
 }

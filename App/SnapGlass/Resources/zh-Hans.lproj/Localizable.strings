@@ -25,7 +25,7 @@
 "System Default" = "跟随系统";
 "English" = "英语";
 "Simplified Chinese" = "简体中文";
-"Language changes apply immediately to open SnapGlass windows." = "语言更改会立即应用到已打开的 SnapGlass 窗口。";
+"Language changes apply immediately to open SnapGlass windows." = "语言更改会立即应用到已打开的 NewShot 窗口。";
 "Startup" = "启动";
 "Launch at login" = "登录时启动";
 "After Capture" = "截图后";
@@ -130,7 +130,7 @@
 "%d more" = "还有 %d 条";
 "Close" = "关闭";
 "Preferences..." = "设置…";
-"Quit SnapGlass" = "退出 SnapGlass";
+"Quit SnapGlass" = "退出 NewShot";
 "Preferences" = "设置";
 "Annotation Editor" = "标注编辑器";
 "Drag a handle to scale proportionally. Hold Shift for free width and height scaling." = "拖动控制点可等比例缩放；按住 Shift 可自由调整宽度和高度。";
@@ -138,15 +138,15 @@
 "Permission Required" = "需要权限";
 "Check for Updates..." = "检查更新…";
 "Checking for Updates..." = "正在检查更新…";
-"SnapGlass is Up to Date" = "SnapGlass 已是最新版本";
+"SnapGlass is Up to Date" = "NewShot 已是最新版本";
 "You are running the latest version (%@)." = "当前运行的已是最新版本（%@）。";
 "Unable to Check for Updates" = "无法检查更新";
-"SnapGlass %@ is Available" = "SnapGlass %@ 可用";
+"SnapGlass %@ is Available" = "NewShot %@ 可用";
 "A new version is ready to download." = "新版本已可下载。";
 "View on GitHub" = "在 GitHub 查看";
 "Check Again" = "再次检查";
 "Update Ready to Install" = "更新已准备好安装";
-"SnapGlass %@ has been downloaded and verified." = "SnapGlass %@ 已下载并通过校验。";
+"SnapGlass %@ has been downloaded and verified." = "NewShot %@ 已下载并通过校验。";
 "Show in Finder" = "在访达中显示";
 "Try Again" = "重试";
 "Return / double-click to choose an action" = "按回车或双击选择后续操作";
@@ -201,7 +201,7 @@
 "When enabled, recognized text is copied automatically after capture." = "启用后，截图完成时会自动复制识别文字。";
 "Appearance" = "外观";
 "Language, startup, and everyday behaviour." = "语言、启动与日常使用设置。";
-"Choose how SnapGlass looks across every window." = "选择 SnapGlass 在所有窗口中的显示外观。";
+"Choose how SnapGlass looks across every window." = "选择 NewShot 在所有窗口中的显示外观。";
 "Control capture behaviour and image output." = "控制截图行为与图像输出。";
 "Tune recognition accuracy and language priority." = "调整文字识别准确度与语言优先级。";
 "Customize global keyboard shortcuts." = "自定义全局键盘快捷键。";
@@ -210,14 +210,14 @@
 "About" = "关于";
 "Check for new releases and download updates." = "检查新版本并下载更新。";
 "Version, credits, and project links." = "版本信息、致谢与项目链接。";
-"About SnapGlass" = "关于 SnapGlass";
+"About SnapGlass" = "关于 NewShot";
 "Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. No telemetry; Apple Vision runs on-device." = "离线优先的 macOS 截图、滚动截图、OCR 与录屏工具。无遥测；Apple Vision 在本机识别。";
 "Website" = "官网";
 "App version" = "应用版本";
 "Build" = "构建号";
 "macOS version" = "macOS 版本";
 "Licenses" = "许可与致谢";
-"SnapGlass is open source under this license." = "SnapGlass 在此许可证下开源。";
+"SnapGlass is open source under this license." = "NewShot 在此许可证下开源。";
 "Attribution and third-party components." = "署名要求与第三方组件。";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "第三方组件：KeyboardShortcuts（MIT）、Sparkle（MIT）。";
 "This build is missing the license file." = "此构建缺少许可证文件。";
@@ -225,7 +225,7 @@
 "Update" = "更新";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "更新从 GitHub Releases 页面下载，保存前会进行 SHA-256 校验。";
 "Theme" = "主题";
-"Changes apply immediately to every SnapGlass window." = "更改会立即应用到所有 SnapGlass 窗口。";
+"Changes apply immediately to every SnapGlass window." = "更改会立即应用到所有 NewShot 窗口。";
 "Follow System" = "跟随系统";
 "Light" = "浅色";
 "Dark" = "深色";
@@ -315,7 +315,7 @@
 "Screen Recording" = "录屏";
 "Screen Recording permission allows screenshots, OCR, and screen recording." = "“屏幕录制”权限可用于截图、OCR 和录制屏幕。";
 "Screen Capture Access Unavailable" = "屏幕捕获功能暂不可用";
-"Screen capture access is unavailable. Allow SnapGlass to record the screen in System Settings, then quit and reopen SnapGlass." = "当前无法使用屏幕捕获。请在系统设置中允许 SnapGlass 录制屏幕，然后退出并重新打开 SnapGlass。";
+"Screen capture access is unavailable. Allow SnapGlass to record the screen in System Settings, then quit and reopen SnapGlass." = "当前无法使用屏幕捕获。请在系统设置中允许 NewShot 录制屏幕，然后退出并重新打开 NewShot。";
 "Open System Settings" = "打开系统设置";
 "Remind Later" = "稍后再说";
 "Requesting permission..." = "正在请求权限…";
@@ -460,7 +460,7 @@
 // MARK: - Routing
 
 "URL Scheme & App Intents" = "URL Scheme 与应用指令";
-"Automate SnapGlass via URL Scheme and Shortcuts" = "通过 URL Scheme 和快捷指令自动化控制 SnapGlass";
+"Automate SnapGlass via URL Scheme and Shortcuts" = "通过 URL Scheme 和快捷指令自动化控制 NewShot";
 "Registered URL Schemes" = "已注册的 URL Scheme";
 "Available Shortcuts Actions" = "可用的快捷指令操作";
 "Routing Status" = "路由状态";
@@ -873,8 +873,8 @@
 "Download and Install..." = "下载并安装…";
 "Install and Relaunch..." = "安装并重新启动…";
 "Release Notes" = "发行说明";
-"Update ready. Save your edits; SnapGlass installs it automatically." = "更新已就绪。保存你的编辑后，SnapGlass 会自动安装。";
-"Update ready. Stop the recording; SnapGlass installs it automatically." = "更新已就绪。停止录屏后，SnapGlass 会自动安装。";
+"Update ready. Save your edits; SnapGlass installs it automatically." = "更新已就绪。保存你的编辑后，NewShot 会自动安装。";
+"Update ready. Stop the recording; SnapGlass installs it automatically." = "更新已就绪。停止录屏后，NewShot 会自动安装。";
 "Configure diagnostics." = "配置诊断。";
 
 /* 录音导出 */
@@ -984,15 +984,15 @@
 "The video writer failed before the recording started: %@" = "录制开始前视频写入器发生错误：%@";
 "The media writer was not ready to accept a video sample." = "媒体写入器未就绪，无法接受视频样本。";
 "The video writer was not ready to accept video frames: %@" = "视频写入器未就绪，无法接受视频帧：%@";
-"Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again." = "屏幕录制权限已关闭。请在“系统设置 → 隐私与安全性 → 屏幕录制”中启用 SnapGlass，然后重试。";
+"Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again." = "屏幕录制权限已关闭。请在“系统设置 → 隐私与安全性 → 屏幕录制”中启用 NewShot，然后重试。";
 "The capture stream did not confirm it stopped. Your recording was kept; wait for it to stop before starting another one." = "采集流未确认已停止。已写入的录制文件已保留；请等待其停止后再开始新的录制。";
 "The previous capture stream has not stopped yet. Wait for it to stop, then record again." = "上一段采集流尚未停止，请等待其停止后再录屏。";
 "The system audio could not be recorded. The video was saved: %@" = "系统音频未能录制，视频已保存：%@";
 "The screen recording could not be finalized. The written files were kept." = "录屏文件未能完成收尾，已写入的文件已保留。";
 "Screen-recording audio could not be finalized." = "录屏音频未能完成收尾。";
 "Could not load recording sources." = "无法载入录制来源。";
-"SnapGlass has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit SnapGlass and open it again. Anything already written stays in your recordings folder." = "SnapGlass 尚未确认刚才尝试启动的采集流处于什么状态，因此暂时无法开始新的录制。若长时间没有恢复，请退出并重新打开 SnapGlass；已经写入的文件仍保存在录制文件夹中。";
-"SnapGlass has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit SnapGlass and open it again. Written files are kept." = "SnapGlass 已请求停止采集流，但尚未得到确认。在确认前无法开始新的录制。若长时间没有恢复，请退出并重新打开 SnapGlass；已写入的文件会保留。";
+"SnapGlass has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit SnapGlass and open it again. Anything already written stays in your recordings folder." = "NewShot 尚未确认刚才尝试启动的采集流处于什么状态，因此暂时无法开始新的录制。若长时间没有恢复，请退出并重新打开 NewShot；已经写入的文件仍保存在录制文件夹中。";
+"SnapGlass has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit SnapGlass and open it again. Written files are kept." = "NewShot 已请求停止采集流，但尚未得到确认。在确认前无法开始新的录制。若长时间没有恢复，请退出并重新打开 NewShot；已写入的文件会保留。";
 
 "Starting audio recording…" = "正在开始音频录制…";
 "Starting screen recording…" = "正在开始屏幕录制…";
@@ -1233,23 +1233,23 @@
 "Ungrouped recordings" = "已取消录制归组";
 "Quick Look" = "快速查看";
 "Select All" = "全选";
-"Welcome to SnapGlass" = "欢迎使用 SnapGlass";
-"Where is SnapGlass?" = "SnapGlass 在哪？";
+"Welcome to SnapGlass" = "欢迎使用 NewShot";
+"Where is SnapGlass?" = "NewShot 在哪？";
 "Skip guide" = "跳过引导";
 "Next" = "下一步";
-"SnapGlass lives in the menu bar." = "SnapGlass 常驻在菜单栏。";
-"Look for the SnapGlass icon on the right, near the clock." = "请看屏幕右上角、时钟附近的 SnapGlass 图标。";
+"SnapGlass lives in the menu bar." = "NewShot 常驻在菜单栏。";
+"Look for the SnapGlass icon on the right, near the clock." = "请看屏幕右上角、时钟附近的 NewShot 图标。";
 "I don't see it" = "我没有看到";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "如果菜单栏图标很多，macOS 可能把它收进溢出区。";
 "Open Control Center Settings" = "打开控制中心设置";
-"Keep SnapGlass in the Dock" = "在程序坞中保留 SnapGlass";
+"Keep SnapGlass in the Dock" = "在程序坞中保留 NewShot";
 "The Dock icon shows whether the app is running." = "程序坞图标可以显示应用是否在运行。";
 "Pick your shortcuts." = "选择你的快捷键。";
 "These work from any app. You can change them later in Preferences." = "在任何应用里都能使用，之后可在设置中修改。";
-"If another app already uses a combination, the shortcut may not reach SnapGlass." = "如果其他应用已占用同一组合，快捷键可能不会传到 SnapGlass。";
+"If another app already uses a combination, the shortcut may not reach SnapGlass." = "如果其他应用已占用同一组合，快捷键可能不会传到 NewShot。";
 "Every capture waits in the shelf." = "每次截图都会先进入截图架。";
 "Nothing is lost, and nothing opens on top of your work." = "不会丢失，也不会在你工作时弹出窗口。";
-"SnapGlass does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "SnapGlass 不会为每张截图打开窗口。截图架保存最近的截图，停用后自动隐藏。";
+"SnapGlass does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot 不会为每张截图打开窗口。截图架保存最近的截图，停用后自动隐藏。";
 "Select an area" = "选择区域";
 "It lands in the shelf" = "进入截图架";
 "Drag it anywhere" = "拖到任意应用";
@@ -1257,10 +1257,10 @@
 "Screen and audio recording." = "录屏与录音。";
 "Start a recording from the menu bar. The controls follow you across displays." = "从菜单栏开始录制，控制条会跟随你跨显示器移动。";
 "Screen Recording permission is needed the first time you record a screen." = "首次录屏时 macOS 会要求屏幕录制权限。";
-"macOS asks once. SnapGlass never records before you press record." = "macOS 只会询问一次。在你按下录制之前，SnapGlass 从不录制。";
+"macOS asks once. SnapGlass never records before you press record." = "macOS 只会询问一次。在你按下录制之前，NewShot 从不录制。";
 "Screen and audio" = "屏幕与音频";
 "Screen Recording Permission…" = "屏幕录制权限…";
-"Page 1: where SnapGlass lives" = "第 1 页：SnapGlass 在哪里";
+"Page 1: where SnapGlass lives" = "第 1 页：NewShot 在哪里";
 "Page 2: shortcuts" = "第 2 页：快捷键";
 "Page 3: after a capture" = "第 3 页：截图之后";
 "Page 4: recording" = "第 4 页：录制";
@@ -1270,11 +1270,11 @@
 "Duplicate shortcut" = "快捷键重复";
 "Reserved by macOS" = "macOS 保留";
 "Used by another app" = "被其他应用占用";
-"SnapGlass is up here" = "SnapGlass 在上面";
-"The SnapGlass icon in the menu bar opens everything." = "菜单栏里的 SnapGlass 图标可以打开所有功能。";
+"SnapGlass is up here" = "NewShot 在上面";
+"The SnapGlass icon in the menu bar opens everything." = "菜单栏里的 NewShot 图标可以打开所有功能。";
 "You're set — try a capture" = "设置完成，试着截一张";
 "Press %@ anywhere to grab part of the screen." = "在任意位置按 %@ 即可截取屏幕的一部分。";
-"SnapGlass is in the menu bar, top right." = "SnapGlass 在菜单栏右上角。";
+"SnapGlass is in the menu bar, top right." = "NewShot 在菜单栏右上角。";
 "Your menu bar is crowded, so its icon may be hidden." = "菜单栏图标较多，它的图标可能被隐藏了。";
 "Try it" = "试一下";
 "Show the welcome guide again" = "重新显示欢迎引导";
@@ -1288,11 +1288,11 @@
 "While windows are open" = "有窗口打开时";
 "Always" = "始终";
 "Never" = "从不";
-"SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running." = "SnapGlass 是菜单栏应用，程序坞图标是它正在运行最直观的迹象。";
+"SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running." = "NewShot 是菜单栏应用，程序坞图标是它正在运行最直观的迹象。";
 "The Dock icon can follow windows, stay, or never appear." = "程序坞图标可以跟随窗口、始终显示，或从不出现。";
 "your shortcut" = "你设置的快捷键";
 "Text recognition timed out. Try again with a smaller area." = "文字识别超时。请缩小选区后重试。";
-"Text recognition stopped responding. Restart SnapGlass and try again." = "文字识别引擎已无响应。请重新启动 SnapGlass 后重试。";
+"Text recognition stopped responding. Restart SnapGlass and try again." = "文字识别引擎已无响应。请重新启动 NewShot 后重试。";
 "The selected text recognition engine is unavailable." = "所选的文字识别引擎不可用。";
 "The language pack for text recognition is not installed. Download it in Settings." = "文字识别所需的语言包尚未安装。请在设置中下载。";
 "The image is too large to recognize. Try a smaller area." = "图片过大，无法识别。请缩小选区后重试。";

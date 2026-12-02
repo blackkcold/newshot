@@ -2,14 +2,14 @@
 # Builds the local release assets into a GitHub Release.
 #
 # Expects `scripts/build.sh --dmg --sign` to have produced
-#   release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg and its .sha256 sidecar.
+#   release/vX.Y.Z/NewShot-vX.Y.Z.dmg and its .sha256 sidecar.
 #
 # Assets published:
-#   SnapGlass-vX.Y.Z.dmg            the signed app
-#   SnapGlass-vX.Y.Z.dmg.sha256     payload checksum
-#   SnapGlass-update.json           legacy manifest for clients before 1.5.0
-#   appcast.xml                     Sparkle feed
-#   release-notes.md                release body
+#   NewShot-vX.Y.Z.dmg             the signed app
+#   NewShot-vX.Y.Z.dmg.sha256      payload checksum
+#   SnapGlass-update.json          legacy manifest for clients before 1.5.0
+#   appcast.xml                    Sparkle feed
+#   release-notes.md               release body
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,7 +19,7 @@ VERSION=$(tr -d '[:space:]' < version.txt)
 BUILD=$(tr -d '[:space:]' < build.txt)
 TAG="v${VERSION}"
 RELEASE_DIR="release/${TAG}"
-DMG_FILE="${RELEASE_DIR}/SnapGlass-v${VERSION}.dmg"
+DMG_FILE="${RELEASE_DIR}/NewShot-v${VERSION}.dmg"
 APPCAST_FILE="${RELEASE_DIR}/appcast.xml"
 UPDATE_MANIFEST="${RELEASE_DIR}/SnapGlass-update.json"
 NOTES_FILE="${RELEASE_DIR}/release-notes.md"
@@ -41,7 +41,7 @@ if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
     echo "" >> "$NOTES_FILE"
     git log "$PREV_TAG..HEAD" --oneline --no-merges | sed 's/^/- /' >> "$NOTES_FILE"
 else
-    echo "## SnapGlass $TAG" > "$NOTES_FILE"
+    echo "## NewShot $TAG" > "$NOTES_FILE"
     echo "" >> "$NOTES_FILE"
     git log --oneline --no-merges -20 | sed 's/^/- /' >> "$NOTES_FILE"
 fi
@@ -61,7 +61,7 @@ bash scripts/make-appcast.sh \
     --dmg "$DMG_FILE" \
     --notes "$NOTES_FILE" \
     --output-dir "$RELEASE_DIR" \
-    --download-prefix "https://github.com/blackkcold/snapocr/releases/download/${TAG}/" \
+    --download-prefix "https://github.com/blackkcold/newshot/releases/download/${TAG}/" \
     --key-file "${SIGNING_DIR:-$HOME/.config/snapglass/signing}/sparkle_ed25519.key"
 
 if command -v gh &> /dev/null; then

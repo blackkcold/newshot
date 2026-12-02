@@ -117,7 +117,7 @@ let titleAttributes: [NSAttributedString.Key: Any] = [
     .foregroundColor: NSColor.white,
     .paragraphStyle: centered,
 ]
-NSString(string: "SnapGlass").draw(
+NSString(string: "NewShot").draw(
     in: NSRect(x: 160, y: 408, width: 480, height: 52),
     withAttributes: titleAttributes
 )
@@ -149,7 +149,7 @@ let hintAttributes: [NSAttributedString.Key: Any] = [
     .foregroundColor: NSColor.white.withAlphaComponent(0.78),
     .paragraphStyle: centered,
 ]
-NSString(string: "Drag SnapGlass to Applications").draw(
+NSString(string: "Drag NewShot to Applications").draw(
     in: NSRect(x: 240, y: 116, width: 320, height: 28),
     withAttributes: hintAttributes
 )

@@ -101,7 +101,7 @@
         var body: some View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("SnapGlass")
+                    Text("NewShot")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(.white)
                     ForEach(["Sources", "Tests", "Docs"], id: \.self) { item in
@@ -219,7 +219,7 @@
 
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("SnapGlass")
+                        Text("NewShot")
                             .font(.system(size: 20, weight: .bold))
                         ForEach(["Overview", "Captures", "OCR", "Recordings", "Settings"], id: \.self) {
                             Text($0)

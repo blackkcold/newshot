@@ -46,7 +46,7 @@ struct MenuBarStatusLabel: View {
         .frame(minWidth: 28)
         .frame(height: 18)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("SnapGlass"))
+        .accessibilityLabel(Text("NewShot"))
         .accessibilityValue(accessibilityValue)
     }
 

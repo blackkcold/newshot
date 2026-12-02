@@ -7,11 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-02
+
+> 产品名改为 NewShot；仓库迁到 blackkcold/newshot，更新链与数据目录保持兼容。
+
+### Added
+- 品牌层：`CFBundleName` / `CFBundleDisplayName` 改为 NewShot；关于页、菜单、欢迎引导、权限提示与四语言文案同步换名。
+- 站点与 README 使用 NewShot 品牌主张「不止于截图」与 Orbit 主题；OG / 社交预览图重新生成。
+- 兼容占位仓库 `blackkcold/snapocr`：保留 v1.13.0 的 `appcast.xml`、`SnapGlass-update.json`、`SnapGlass-v1.13.0.dmg` 与 `.sha256`，让 1.4.x 旧客户端仍能完成最后一跳。
+- `scripts/generate-update-manifest.py` 新增 `--asset-name`，用于生成旧文件名兼容清单。
+
 ### Changed
-- CI 从 13 个 macOS job 降到 6 个：9 个 package 分片按实测时长合并为 3 个，`library-cli` 合进 `build`，`unit-test` 汇总 job 移到 `ubuntu-latest`。按 run `46620210737` 的口径（13 个 job、25.7 job-minutes、墙钟 12 分钟），一个 PR 现在只占一轮 macOS 调度。
+- 仓库迁移：`blackkcold/snapocr` → `blackkcold/newshot`；`SUFeedURL`、关于页链接、README、站点、NOTICE、TRADEMARK、发布脚本与 workflow 全部指向新仓库。
+- DMG 产物改名为 `NewShot-vX.Y.Z.dmg`；`release.yml` 的差分基线改为 `*-v*.dmg`，同时兼容旧 `SnapGlass-*` 与新的 `NewShot-*` 命名。
+- App bundle 文件名、可执行文件名、Bundle ID `com.snapglass.app`、签名身份与数据目录保持不变；已安装用户不需要迁移，TCC 权限不会重置。
+- 站点 JSON-LD `softwareVersion` 更新到 1.13.0；英文 hero 增加独立字号规则，避免品牌句在桌面端溢出。
+- `SnapGlass-update.json` 文件名保持不变，继续作为 1.4.x 客户端的固定兼容清单名。
+- 站点与 README 的版权署名保持 `SnapGlass Contributors`，NOTICE / TRADEMARK 说明 NewShot 是项目现名，避免改写既有授权署名。
+- CI 从 13 个 macOS job 降到 6 个：9 个 package 分片按实测时长合并为 3 个，`library-cli` 合进 `build`，`unit-test` 汇总 job 移到 `ubuntu-latest`。
 - 只改 `Docs/`、`*.md`、`site/` 的 PR 不再跑 macOS 矩阵：`changes` job 输出 `code=false`，四个必需检查立即成功退出，这类 PR 恢复正常合并，不再需要 admin merge。
-- 同一个 PR 的新 push 取消上一轮（`concurrency.cancel-in-progress`），旧提交不再占着 macOS 槽位。
+- 同一个 PR 的新 push 取消上一轮（`concurrency.cancel-in-progress`）。
 - `build` 不再上传 `SnapGlass-app` 产物：没有 job 消费它，Release 由 `release.yml` 从源码重新构建。
+
+### Fixed
+- 站点 404 页的根绝对链接改为 `/newshot/`，避免仓库改名后自循环到 404。
+- `CHANGELOG.md` 的 `[Unreleased]` 对比链接更新到 `v1.12.0`（此前仍指向 `v1.9.1`）。
 
 ## [1.12.0] - 2026-12-01
 
@@ -853,7 +873,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/snapocr/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.12.0...HEAD
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/blackkcold/snapocr/compare/v1.8.0...v1.9.0
