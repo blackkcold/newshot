@@ -198,6 +198,22 @@ plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents
 5. `gh release create vX.Y.Z release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg.sha256 --title "vX.Y.Z" --notes-file <release-note.md>`
 6. 更新仓库 Social Preview 并校验（见下节）
 
+### 纯文档 / 站点改动
+
+CI 的 `changes` job 先判断改动类型：只改 `Docs/`、`*.md`、`site/` 的 PR 不跑 macOS 测试矩阵，`lint` / `build` / `unit-test` / `app-tests` 四个必需检查在 runner 启动后立即成功退出。这类 PR 正常合并，**不需要 admin merge**。
+
+判断标准是「有没有非文档文件」，不是「改动看起来重不重要」：只要碰了 `App/`、`Packages/`、`scripts/`、`project.yml` 或任何工作流，就走完整矩阵。改一行 Swift 也算代码改动。
+
+### 跳过 CI（例外，需记录）
+
+只有 CI 本身不可用时才用 admin merge 绕过必需检查：Actions 故障、macOS runner 长时间排队、或安全修复必须立刻合并。使用时：
+
+1. 在合并提交说明里写清跳过原因
+2. 合并后打 tag，用 `release.yml` 的构建作为编译证据
+3. 如果这一版包含 Swift 代码，在下一个代码 PR 上确认完整矩阵通过（它基于合并后的 main，覆盖的就是这一版的树）
+
+不要把「改动很小」当作跳过的理由。v1.12.0 就是这样：它改了 `AboutPreferencesView.swift`、`ShowcaseImageExporter.swift`、四语言文案与 `build.sh`，却跳过了测试矩阵，合并后的唯一编译证据来自 tag 构建，测试一次都没跑。这次没出问题，不代表做法可以重复。
+
 ### 仓库 Social Preview（发版后）
 
 GitHub 仓库卡片使用专用社交卡片 `Docs/images/social-preview.png`（1280×640）；站点 Open Graph 使用 `site/assets/og.png`（1200×630）。两者设计同源但文件不同，任一素材更新后都要分别重新上传/部署。GitHub 未提供 Social Preview 上传 API，因此这是发版清单里的人工步骤。

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- CI 从 13 个 macOS job 降到 6 个：9 个 package 分片按实测时长合并为 3 个，`library-cli` 合进 `build`，`unit-test` 汇总 job 移到 `ubuntu-latest`。按 run `46620210737` 的口径（13 个 job、25.7 job-minutes、墙钟 12 分钟），一个 PR 现在只占一轮 macOS 调度。
+- 只改 `Docs/`、`*.md`、`site/` 的 PR 不再跑 macOS 矩阵：`changes` job 输出 `code=false`，四个必需检查立即成功退出，这类 PR 恢复正常合并，不再需要 admin merge。
+- 同一个 PR 的新 push 取消上一轮（`concurrency.cancel-in-progress`），旧提交不再占着 macOS 槽位。
+- `build` 不再上传 `SnapGlass-app` 产物：没有 job 消费它，Release 由 `release.yml` 从源码重新构建。
+
 ## [1.12.0] - 2026-12-01
 
 > 许可证切换到 Apache-2.0；README 与官网回到纯产品介绍，界面示例可以左右翻。
@@ -847,7 +853,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/snapocr/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/blackkcold/snapocr/compare/v1.12.0...HEAD
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/blackkcold/snapocr/compare/v1.8.0...v1.9.0

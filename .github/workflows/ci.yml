@@ -1,29 +1,81 @@
 name: CI
 
-# A `push` to main runs only `build` (see the `if` on each job below).
-# Branch protection requires the PR branch to be up to date before merging
-# (strict), and merges are squash-only with linear history, so main's tree is
-# identical to the PR head that already ran every job. Re-running the matrix
-# on main duplicated roughly 30 runner-minutes per merge and queued 13 jobs
-# against the same pool. The one job kept is a post-merge smoke: it catches a
-# main that does not compile.
+# 成本模型（2026-12-01 的 run 46620210737 实测）：
+# 13 个 macOS job、25.7 job-minutes、12 分钟墙钟。免费计划同时最多跑 5 个 macOS
+# job，所以 9 个 package 分片把队列堵住：lint 在 run 开始 9 分钟后才启动。
+# 现在固定 6 个 macOS job（lint / build / 3 个 package 分片 / app-tests），一个 PR
+# 只占用一轮调度；library-cli 合进 build，不再为它重复 checkout + xcodegen；
+# 没有任何 job 消费的 SnapGlass-app 构建产物不再上传。
+#
+# 只改 Docs/、*.md、site/ 的 PR 不跑 macOS：changes 输出 code=false，四个必需
+# 检查各自在 runner 启动后立即成功退出。必需检查的名字不变，分支保护无需调整。
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
 
+# 同一个 PR 的新 push 取消上一轮：旧提交的结果没有人会看，占着 5 个 macOS 槽位
+# 只会让新提交排队。push 到 main 不取消，避免把一次合并后的冒烟构建打断。
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  lint:
-    # PR-only; see the header comment.
-    if: github.event_name == 'pull_request'
-    runs-on: macos-latest
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 需要 merge-base 才能算三点 diff；仓库只有几十 MB，ubuntu 上全量克隆很便宜。
+          fetch-depth: 0
+      - name: 判断改动是否涉及代码
+        id: detect
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="${{ github.base_ref }}"
+          if ! git fetch --no-tags --quiet origin "+refs/heads/${base}:refs/remotes/origin/${base}"; then
+            echo "::warning::无法获取 ${base}，按代码改动处理"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 任何非文档文件都算代码改动；diff 失败时按代码改动处理，宁可多跑。
+          code_files="$(git diff --name-only "origin/${base}...HEAD" -- . \
+            ':(exclude)Docs/**' ':(exclude)*.md' ':(exclude)site/**')" || code_files="__diff_failed__"
+          if [ -z "$code_files" ]; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "只有文档/站点改动，跳过 macOS 测试矩阵"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "非文档改动："
+            printf '%s\n' "$code_files" | head -20 || true
+          fi
+          exit 0
+
+  lint:
+    # PR-only; see the header comment.
+    needs: changes
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: 仅文档改动，跳过
+        if: needs.changes.outputs.code != 'true'
+        run: echo "只有文档/站点改动，跳过 lint"
       # The pin lives in .swiftlint-version: SwiftLint changes rules between
       # minor releases, so `brew install swiftlint` would make this job depend
       # on whatever the runner image happens to resolve that day.
       - name: Install pinned SwiftLint
+        if: needs.changes.outputs.code == 'true'
         run: |
           VERSION="$(grep -vE '^[[:space:]]*(#|$)' .swiftlint-version | head -1)"
           curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
@@ -33,22 +85,41 @@ jobs:
           chmod +x "$RUNNER_TEMP/swiftlint/swiftlint"
           echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
       - name: Verify SwiftLint version
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/check-swiftlint-version.sh
       # swift-format ships inside Xcode. The wrapper verifies the toolchain pin
       # and enforces the ratcheting diagnostic budget; raw `lint` would always
       # exit 0 and could never be a gate.
       - name: swift-format gate
+        if: needs.changes.outputs.code == 'true'
         run: bash scripts/check-swift-format.sh
-      - run: swiftlint lint --strict --config .swiftlint.yml
-      - run: bash scripts/check-localization.sh
+      - name: SwiftLint
+        if: needs.changes.outputs.code == 'true'
+        run: swiftlint lint --strict --config .swiftlint.yml
+      - name: Localization keys
+        if: needs.changes.outputs.code == 'true'
+        run: bash scripts/check-localization.sh
 
   build:
+    # 兼做三件事：Release 冒烟构建、library-cli 契约测试。合并成一个 job 是因为
+    # 三者都要 checkout + xcodegen，分开跑等于把同一段准备重复三遍。
+    needs: changes
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: xcodegen generate
-      - run: |
+      - name: 仅文档改动，跳过
+        if: needs.changes.outputs.code != 'true'
+        run: echo "只有文档/站点改动，跳过构建"
+      - name: Install XcodeGen
+        if: needs.changes.outputs.code == 'true'
+        run: brew install xcodegen
+      - name: Generate project
+        if: needs.changes.outputs.code == 'true'
+        run: xcodegen generate
+      - name: Build Release
+        if: needs.changes.outputs.code == 'true'
+        run: |
           xcodebuild \
             -project SnapGlass.xcodeproj \
             -scheme SnapGlass \
@@ -57,67 +128,58 @@ jobs:
             build \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: SnapGlass-app
-          path: .build/DerivedData-release/Build/Products/Release/SnapGlass.app
-          if-no-files-found: error
+      - name: Library CLI contract tests
+        if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+        timeout-minutes: 8
+        run: bash scripts/test-library-cli.sh
 
-  # One job per package instead of one job running nine `swift test` calls in a
-  # row. The loop cost ~12 minutes of wall clock, all of it waiting on a single
-  # core; the packages do not depend on each other.
+  # 3 个分片而不是 9 个：macOS 槽位只有 5 个，分片越多队列越长。分片按实测时长
+  # 配平（各约 5 分钟），而不是按目录字母序。
   packages:
-    name: packages (${{ matrix.package }})
-    if: github.event_name == 'pull_request'
+    name: packages (${{ matrix.shard.name }})
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: macos-latest
+    timeout-minutes: 35
     strategy:
       # Every shard must report, otherwise the aggregating `unit-test` job cannot
       # tell a real failure from a cancelled sibling.
       fail-fast: false
       matrix:
-        package:
-          - SharedKit
-          - CaptureCore
-          - OCRCore
-          - BarcodeCore
-          - AnnotationCore
-          - ScrollCore
-          - HistoryCore
-          - LibraryCore
-          - AutomationCore
+        shard:
+          - name: capture
+            packages: "CaptureCore AutomationCore"
+          - name: recognize
+            packages: "OCRCore BarcodeCore LibraryCore"
+          - name: core
+            packages: "SharedKit HistoryCore ScrollCore AnnotationCore"
     steps:
       - uses: actions/checkout@v4
       - name: swift test
         timeout-minutes: 25
         run: |
-          pkg="${{ matrix.package }}"
-          if [ "$pkg" = "OCRCore" ]; then
-            # 跳过依赖真实 Vision OCR 的集成测试：无头 CI runner 上 Vision 首次初始化可能挂起。
-            # 本地仍完整运行这些测试（见 scripts/test.sh）。详见 Docs/CI.md。
-            swift test --package-path "Packages/$pkg" \
-              --skip VisionIntegrationTests \
-              --skip pipelineFallsBackToVisionWhenTesseractDataIsMissing
-          elif [ "$pkg" = "CaptureCore" ]; then
-            # CaptureCore 的音频/环形缓冲测试使用私有 dispatch queue；
-            # 在 3-core runner 上与 687 个测试并行时可能死锁。串行运行保持确定性。
-            swift test --package-path "Packages/$pkg" --no-parallel
-          else
-            swift test --package-path "Packages/$pkg"
-          fi
-
-  # Runs alongside `packages` instead of after it: it only needs xcodegen, and
-  # sitting at the end of the old loop added ~1.6 minutes of pure serial wait.
-  library-cli:
-    name: library-cli
-    if: github.event_name == 'pull_request'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
-      - name: Library CLI contract tests
-        timeout-minutes: 8
-        run: bash scripts/test-library-cli.sh
+          set -euo pipefail
+          for pkg in ${{ matrix.shard.packages }}; do
+            echo "::group::swift test $pkg"
+            case "$pkg" in
+              OCRCore)
+                # 跳过依赖真实 Vision OCR 的集成测试：无头 CI runner 上 Vision 首次初始化可能挂起。
+                # 本地仍完整运行这些测试（见 scripts/test.sh）。详见 Docs/CI.md。
+                swift test --package-path "Packages/$pkg" \
+                  --skip VisionIntegrationTests \
+                  --skip pipelineFallsBackToVisionWhenTesseractDataIsMissing
+                ;;
+              CaptureCore)
+                # CaptureCore 的音频/环形缓冲测试使用私有 dispatch queue；
+                # 在 3-core runner 上与 687 个测试并行时可能死锁。串行运行保持确定性。
+                swift test --package-path "Packages/$pkg" --no-parallel
+                ;;
+              *)
+                swift test --package-path "Packages/$pkg"
+                ;;
+            esac
+            echo "::endgroup::"
+          done
 
   # Gating: the hang that kept this job out of the required path (Vision on the
   # cooperative thread pool) was fixed in #49 and it has run in 3–4 minutes
@@ -125,12 +187,20 @@ jobs:
   # instead of a PR that waits forever, so the job can require a re-run.
   app-tests:
     name: app-tests
+    needs: changes
     if: github.event_name == 'pull_request'
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && xcodegen generate
+      - name: 仅文档改动，跳过
+        if: needs.changes.outputs.code != 'true'
+        run: echo "只有文档/站点改动，跳过 app 测试"
+      - name: Install XcodeGen
+        if: needs.changes.outputs.code == 'true'
+        run: brew install xcodegen && xcodegen generate
       - name: App scheme tests
+        if: needs.changes.outputs.code == 'true'
         timeout-minutes: 15
         run: |
           xcodebuild test -project SnapGlass.xcodeproj -scheme EditorInteractionTests \
@@ -144,18 +214,32 @@ jobs:
             CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
 
   # The required check keeps the name `unit-test`, because branch protection is
-  # keyed on it and a matrix renames its jobs to `packages (SharedKit)` etc.
+  # keyed on it and a matrix renames its jobs to `packages (capture)` etc.
   # This job does not run tests; it only turns the shards' results into the one
-  # verdict the branch protection rule knows how to read.
+  # verdict the branch protection rule knows how to read. ubuntu is enough:
+  # nothing here touches macOS.
   unit-test:
     name: unit-test
-    runs-on: macos-latest
-    needs: [packages, library-cli]
+    needs: [changes, packages]
     if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require every shard to pass
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          PACKAGES: ${{ needs.packages.result }}
         run: |
-          echo "packages:    ${{ needs.packages.result }}"
-          echo "library-cli: ${{ needs.library-cli.result }}"
-          test "${{ needs.packages.result }}" = "success"
-          test "${{ needs.library-cli.result }}" = "success"
+          set -euo pipefail
+          echo "changes:  ${CHANGES} (code=${CODE})"
+          echo "packages: ${PACKAGES}"
+          if [ "${CHANGES}" != "success" ]; then
+            echo "changes job did not succeed; refusing to report a verdict"
+            exit 1
+          fi
+          case "${CODE}" in
+            true)  test "${PACKAGES}" = "success" ;;
+            false) test "${PACKAGES}" = "skipped" ;;
+            *)     echo "changes reported an unexpected value: '${CODE}'"; exit 1 ;;
+          esac
