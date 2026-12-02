@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NewShot — Screenshot, Scrolling Capture, OCR &amp; Screen Recording for macOS</title>
-  <meta name="description" content="NewShot is an open-source, offline-first screenshot tool for macOS: a shelf that drags out as files, scrolling capture, on-device Apple Vision OCR with next-step actions, share-ready styling, screen and audio recording. No telemetry, Apache-2.0 licensed.">
+  <meta name="description" content="NewShot is an open-source, offline-first screenshot tool for macOS: region, window, full screen, and scrolling capture, on-device Apple Vision OCR and barcodes, annotation, pin, a screenshot shelf, one unified library, plus screen and audio recording. No telemetry, Apache-2.0 licensed.">
   <meta name="keywords" content="macOS screenshot, scrolling capture, OCR, screen recording, audio recording, barcode scanner, screenshot tool, offline, privacy, open source, NewShot">
   <meta name="author" content="SnapGlass Contributors">
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#08080a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fafafc">
   <link rel="canonical" href="https://blackkcold.github.io/newshot/en/">
   <link rel="alternate" hreflang="zh-Hans" href="https://blackkcold.github.io/newshot/">
   <link rel="alternate" hreflang="en" href="https://blackkcold.github.io/newshot/en/">
@@ -18,30 +17,20 @@
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NewShot">
-  <meta property="og:title" content="NewShot — Beyond a screenshot.">
-  <meta property="og:description" content="Open-source, offline-first screenshot, scrolling capture, OCR, and screen recording for macOS. Capture, create, and share in one workflow.">
+  <meta property="og:title" content="NewShot — Screenshot, Scrolling Capture, OCR &amp; Screen Recording">
+  <meta property="og:description" content="Region, window, full screen, and scrolling capture. On-device OCR, annotation, pin, a unified library, and recording. Open source, no telemetry.">
   <meta property="og:url" content="https://blackkcold.github.io/newshot/en/">
   <meta property="og:image" content="https://blackkcold.github.io/newshot/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="NewShot: Orbit brand card for screenshot, scrolling capture, OCR, and screen recording">
+  <meta property="og:image:alt" content="NewShot: a glass social card showing a styled window capture and the screenshot shelf">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="zh_CN">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="NewShot — Beyond a screenshot.">
-  <meta name="twitter:description" content="Open-source, offline-first screenshot, OCR, and screen recording for macOS.">
+  <meta name="twitter:title" content="NewShot — Screenshot, Scrolling Capture, OCR &amp; Screen Recording">
+  <meta name="twitter:description" content="Region, window, full screen, and scrolling capture. On-device OCR, annotation, pin, library, and recording. Open source, no telemetry.">
   <meta name="twitter:image" content="https://blackkcold.github.io/newshot/assets/og.png">
-  <meta name="twitter:image:alt" content="NewShot: Orbit brand card for screenshot, scrolling capture, OCR, and screen recording">
-
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("snapglass-theme");
-        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
-      } catch (error) {}
-    }());
-  </script>
+  <meta name="twitter:image:alt" content="NewShot: a glass social card showing a styled window capture and the screenshot shelf">
 
   <script type="application/ld+json">
   {
@@ -50,7 +39,6 @@
     "name": "NewShot",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "macOS 13.0 or later",
-    "softwareVersion": "1.13.0",
     "description": "Open-source, offline-first screenshot, scrolling capture, OCR, barcode, screen and audio recording for macOS. Apple Vision runs on-device; no telemetry.",
     "url": "https://blackkcold.github.io/newshot/en/",
     "downloadUrl": "https://github.com/blackkcold/newshot/releases/latest",
@@ -68,492 +56,375 @@
     }
   }
   </script>
+  <noscript><style>[data-reveal]{opacity:1;transform:none}</style></noscript>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
+<div class="aura" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
 
-  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
-    <symbol id="icon-github" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12v3.14c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/>
-    </symbol>
-    <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/>
-    </symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m5 12 4.5 4.5L19 7"/>
-    </symbol>
-    <symbol id="icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4.5 8.5h3l1.4-2h6.2l1.4 2h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/>
-      <circle cx="12" cy="14" r="4"/>
-    </symbol>
-    <symbol id="icon-shelf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="5" width="7" height="14" rx="2"/>
-      <rect x="14" y="5" width="7" height="9" rx="2"/>
-      <path d="M14 18h7"/>
-    </symbol>
-    <symbol id="icon-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 6V4h14v2M12 4v16M8 20h8"/>
-    </symbol>
-    <symbol id="icon-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m12 3 1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3Z"/>
-      <path d="M19 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>
-    </symbol>
-    <symbol id="icon-barcode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-      <path d="M4 5v14M7.5 5v14M11 5v14M14.5 5v14M18 5v14M20.5 5v14"/>
-    </symbol>
-    <symbol id="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m9 4 6 6M14 5l5 5-2.8.9-4.3 4.3-.9 2.8-5-5 2.8-.9 4.3-4.3L14 5Z"/>
-      <path d="m8 16-4 4"/>
-    </symbol>
-    <symbol id="icon-record" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="8"/>
-      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
-    </symbol>
-    <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="4.5" y="10" width="15" height="10.5" rx="2"/>
-      <path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
-      <path d="M12 14v2.5"/>
-    </symbol>
-    <symbol id="icon-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2"/>
-      <path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>
-    </symbol>
-    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="9" y="9" width="11" height="11" rx="2"/>
-      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
-    </symbol>
-    <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 20h9"/>
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-    </symbol>
-    <symbol id="icon-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 3h7l5 5v13H6z"/>
-      <path d="M13 3v5h5"/>
-    </symbol>
-    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>
-    </symbol>
-    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
-    </symbol>
-  </svg>
-
-  <header class="nav" id="nav">
-    <div class="container nav-inner">
-      <a class="brand" href="../" aria-label="NewShot home">
-        <span class="logo-mark" aria-hidden="true">
-          <img src="../assets/favicon.svg" alt="" width="30" height="30">
-        </span>
-        <span>NewShot</span>
-      </a>
-
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#workflow">Workflow</a>
-        <a href="#features">Features</a>
-        <a href="#showcase">Interface</a>
-        <a href="#download">Download</a>
-        <a href="#faq">FAQ</a>
-      </nav>
-
-      <div class="nav-actions">
-        <a class="ghost-button" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">
-          <svg width="16" height="16" aria-hidden="true"><use href="#icon-github"/></svg>
-          GitHub
-        </a>
-        <button class="icon-button" id="theme-toggle" type="button" aria-label="Switch to dark mode" data-label-dark="Switch to light mode" data-label-light="Switch to dark mode">
-          <svg class="theme-sun" aria-hidden="true"><use href="#icon-sun"/></svg>
-          <svg class="theme-moon" aria-hidden="true"><use href="#icon-moon"/></svg>
-        </button>
-        <a class="lang-switch" href="../" hreflang="zh-Hans" lang="zh-Hans">中文</a>
-      </div>
+<div class="nav-shell">
+  <header class="nav glass" id="nav">
+    <a class="brand" href="../" aria-label="NewShot home">
+      <img src="../assets/favicon.svg" alt="" width="26" height="26">
+      <span>NewShot</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#showcase">Interface</a>
+      <a href="#library">Library</a>
+      <a href="#workflow">Workflow</a>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-right">
+      <a class="gh" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub</a>
+      <a class="lang-link" href="../" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/blackkcold/newshot/releases/latest">Download</a>
+      <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="navDrawer" aria-label="Open menu">☰</button>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="eyebrow"><span class="dot"></span>macOS 13+ · Universal · Apache-2.0</span>
-          <h1>Beyond a screenshot.<br><span class="gradient-text">Capture, create, share.</span></h1>
-          <p class="hero-lead">NewShot turns capture, scrolling long shots, OCR, barcodes, screen recording, and audio recording into one workflow. Recognition happens on your Mac — no telemetry, no background uploads.</p>
+  <div class="nav-drawer glass" id="navDrawer" hidden>
+    <a href="#showcase">Interface</a>
+    <a href="#library">Library</a>
+    <a href="#workflow">Workflow</a>
+    <a href="#features">Features</a>
+    <a href="#download">Download</a>
+    <a href="#faq">FAQ</a>
+    <div class="drawer-sep" aria-hidden="true"></div>
+    <a href="../" hreflang="zh-Hans" lang="zh-Hans">简体中文</a>
+    <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub source</a>
+  </div>
+</div>
 
-          <div class="hero-cta">
-            <a class="primary-button" href="https://github.com/blackkcold/newshot/releases/latest">
-              <svg aria-hidden="true"><use href="#icon-download"/></svg>
-              Download latest
-            </a>
-            <a class="secondary-button" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">
-              <svg aria-hidden="true"><use href="#icon-github"/></svg>
-              View on GitHub
-            </a>
-          </div>
+<main id="main">
+  <section class="wrap hero">
+    <span class="pill"><i></i>macOS 13+ · Universal · Apache-2.0</span>
+    <h1>Screenshot, scrolling capture<br>OCR and screen recording</h1>
+    <p class="hero-lead">Region, window, full screen, and scrolling capture; annotate, read text and barcodes, pin it, or drag it out as a file. Record the screen and system audio too. Recognition stays on your Mac.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/blackkcold/newshot/releases/latest">Download NewShot</a>
+      <a class="btn btn-glass glass" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">View source</a>
+    </div>
+    <div class="hero-meta">
+      <span class="chip">macOS 13.0 or later</span>
+      <span class="chip">Apple Silicon &amp; Intel</span>
+      <span class="chip">简体中文 · English · 日本語 · 한국어</span>
+    </div>
 
-          <div class="hero-meta">
-            <span>macOS 13+</span><span class="sep"></span>
-            <span>Apple Silicon / Intel</span><span class="sep"></span>
-            <span>No telemetry</span>
-          </div>
-          <p class="hero-note">On first launch, allow it in System Settings → Privacy &amp; Security.</p>
-        </div>
-
-        <div class="hero-visual">
-          <div class="shelf-stage">
-            <div class="hero-shot-frame">
-              <img src="../assets/images/shelf.png" alt="NewShot shelf and selection action bar: three demo screenshots on the shelf, with copy, barcode, edit, and pin actions" width="1272" height="653">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="stage-light" aria-hidden="true"></div>
+        <div class="stage-tilt" id="tilt">
+          <div class="panel glass" id="panel">
+            <div class="desk">
+              <img class="main" src="../assets/images/window-styled.png" alt="A window capture in the NewShot editor with background, padding, and rounded corners applied" width="1256" height="856">
             </div>
           </div>
-          <p class="visual-caption">Shelf + selection action bar · drag out as a real file</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="container">
-      <div class="trust">
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>On-device OCR</strong>Apple Vision runs locally</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>No telemetry</strong>fully usable offline</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>AES-256-GCM</strong>encrypted local history</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>Apache-2.0 licensed</strong>auditable source and data paths</div>
+          <img class="stage-shelf" src="../assets/images/shelf-default.png" alt="The NewShot shelf with three recent captures at the screen edge" width="1176" height="324">
         </div>
       </div>
     </div>
 
-    <section class="section" id="workflow">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">Workflow</p>
-          <h2>Capture is just the start.<br>The next step is the point.</h2>
-          <p>The system tool leaves the image on your Desktop. NewShot puts it into the next step: shelf it, read it, mark it up, or drag it into the window you are already using.</p>
-        </div>
+    <div class="numbers">
+      <div class="num"><b>6</b><span>capture entries</span></div>
+      <div class="num"><b>7</b><span>annotation tools</span></div>
+      <div class="num"><b>4</b><span>interface languages</span></div>
+      <div class="num"><b>0</b><span>telemetry</span></div>
+    </div>
+  </section>
 
-        <div class="steps">
-          <div class="step">
-            <span class="step-number">1</span>
-            <h3>Capture</h3>
-            <p>Region, window, full screen, all displays, or a scrolling long shot. On mouse-up, the action bar is right there.</p>
-          </div>
-          <div class="step">
-            <span class="step-number">2</span>
-            <h3>Shelf it</h3>
-            <p>Recent shots wait at the screen edge in order. Reorder, use the keyboard, follow across displays, or collapse to a slim handle.</p>
-          </div>
-          <div class="step">
-            <span class="step-number">3</span>
-            <h3>Drag it out</h3>
-            <p>Drag a card out and it becomes a real file. Drop it into Finder, an upload area, WeChat, Feishu, or Slack.</p>
-          </div>
+  <section class="showcase" id="showcase">
+    <div class="wrap">
+      <div class="showcase-head">
+        <div class="sec-head">
+          <p class="sec-kicker">Interface</p>
+          <h2>Every screen is the app itself</h2>
+          <p>Rendered offscreen by the app's own views — nothing is redrawn.</p>
+        </div>
+        <div class="showcase-controls">
+          <button class="icon-btn" type="button" id="prev" aria-label="Previous">←</button>
+          <button class="icon-btn" type="button" id="next" aria-label="Next">→</button>
+          <button class="icon-btn" type="button" id="pause" aria-label="Pause autoplay" aria-pressed="false">Ⅱ</button>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">Features</p>
-          <h2>Everything it needs.<br>Nothing it doesn't.</h2>
-          <p>No account, no cloud sync, no subscription. Every feature starts from the question: what happens after this screenshot?</p>
-        </div>
-
-        <div class="feature-grid">
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-camera"/></svg></div>
-            <h3>Capture &amp; scrolling capture</h3>
-            <p>Region, freeform lasso, window, full screen, all displays; scrolling shots are captured frame by frame and stitched. Built on ScreenCaptureKit, with mixed scaling and Retina pixels.</p>
-            <span class="mini-tag">PNG / JPEG · 1x / 2x</span>
+      <div class="viewport" id="viewport">
+        <div class="rail" id="rail">
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="../assets/images/quick-menu.en.png" alt="Quick menu: eight actions in a ring" width="1320" height="920"></div></figure>
+            <div class="slide-meta"><span class="idx">01</span><h3>Quick menu</h3><p>One shortcut opens eight actions on the display you are using. Order and count are adjustable.</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-shelf"/></svg></div>
-            <h3>The shelf</h3>
-            <p>Recent shots wait at the screen edge. Reorder them, drag one out as a file, use keyboard mode, follow across displays, adjust count and opacity.</p>
-            <span class="mini-tag">Drag out as a file</span>
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="../assets/images/shelf-default.png" alt="The shelf: three recent captures in order" width="1176" height="324"></div></figure>
+            <div class="slide-meta"><span class="idx">02</span><h3>The shelf</h3><p>Recent captures wait at the screen edge. Reorder, use the keyboard, drag out as a file.</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-text"/></svg></div>
-            <h3>OCR &amp; smart actions</h3>
-            <p>Apple Vision runs locally; huge images are tiled automatically. When it finds a code, link, or email, it offers copy, open, or compose.</p>
-            <span class="mini-tag">Fully offline</span>
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="../assets/images/action-bar.png" alt="The four actions in the selection action bar" width="1015" height="221"></div></figure>
+            <div class="slide-meta"><span class="idx">03</span><h3>Selection action bar</h3><p>Copy (↵), scan a barcode (S), edit (E), pin (⌘P).</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
-            <h3>Annotation &amp; share appearance</h3>
-            <p>Eight tools with full undo/redo. Background, padding, radius, shadow, and stroke preview live on the canvas; copy and post.</p>
-            <span class="mini-tag">New in 1.7</span>
+          <article class="slide">
+            <figure class="slide-frame glass is-full"><div class="inner"><img src="../assets/images/share-appearance.png" alt="Share appearance in the editor: background, padding, radius, and shadow preview live" width="1280" height="800"></div></figure>
+            <div class="slide-meta"><span class="idx">04</span><h3>Share appearance</h3><p>Background, padding, radius, shadow, and stroke preview live on the canvas.</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-barcode"/></svg></div>
-            <h3>Barcodes &amp; QR</h3>
-            <p>QR, Code128, EAN, PDF417, Aztec, DataMatrix. Press S in the action bar, R to recapture animated codes, then copy or open.</p>
-            <span class="mini-tag">No editor needed</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-pin"/></svg></div>
-            <h3>Pin</h3>
-            <p>⌘P pins the selection to your screen. Move, zoom, change opacity, right-click to copy image or text; pinned content stays out of recordings and later captures.</p>
-            <span class="mini-tag">10%–800%</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-record"/></svg></div>
-            <h3>Screen &amp; audio recording</h3>
-            <p>Display, window, or region; system audio, microphone, or both. Atomic publish, 10-second checkpoints, 59-minute segments, and automatic save if the UI freezes.</p>
-            <span class="mini-tag">MP4 / M4A</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-lock"/></svg></div>
-            <h3>History &amp; privacy</h3>
-            <p>History is encrypted locally with AES-256-GCM; the key stays on this Mac. Full OCR text is off by default, and exports can redact.</p>
-            <span class="mini-tag">No telemetry</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-window"/></svg></div>
-            <h3>Native &amp; four languages</h3>
-            <p>SwiftUI interface; Liquid Glass on macOS 26 with graceful fallback. Simplified Chinese, English, Japanese, and Korean.</p>
-            <span class="mini-tag">Universal</span>
+          <article class="slide">
+            <figure class="slide-frame glass is-full"><div class="inner"><img src="../assets/images/recording-hud.png" alt="Recording: red capture frame and floating controls" width="1200" height="760"></div></figure>
+            <div class="slide-meta"><span class="idx">05</span><h3>Recording</h3><p>A red frame marks the capture area; the controls float on top.</p></div>
           </article>
         </div>
       </div>
-    </section>
+      <div class="showcase-foot" id="dots" aria-label="Interface slides"></div>
+    </div>
+  </section>
 
-    <section class="section" id="showcase">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">Interface</p>
-          <h2>Real macOS interaction,<br>not a web mock.</h2>
-          <p>Scroll sideways, one at a time. The interface is the app itself; illustrations are labelled.</p>
+  <section class="wrap section" id="library">
+    <div class="library-panel glass" data-reveal>
+      <div class="lib-top">
+        <div>
+          <p class="sec-kicker">Unified library</p>
+          <h2>Screenshots, audio, video, and colours<br>in one window</h2>
         </div>
-
-        <div class="showcase" data-showcase tabindex="0" role="group" aria-roledescription="carousel" aria-label="Interface examples">
-          <div class="showcase-track" data-showcase-track>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">Quick menu</p>
-                <h3>Eight actions, right by the pointer</h3>
-                <p>One global shortcut opens the menu on the display the pointer is on.</p>
-                <ul>
-                  <li>Eight actions around a ring, order and count adjustable</li>
-                  <li>Direction highlights, the centre is a dead zone</li>
-                  <li>Closes before acting, so captures and recordings never include it</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-desktop">
-                <img src="../assets/images/quick-menu.en.png" alt="Illustration of the quick menu: eight actions in a ring" width="1320" height="920" loading="lazy">
-                <figcaption>Illustration: eight actions in a ring over a real-time blurred desktop</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">The shelf</p>
-                <h3>Stop hunting for the file</h3>
-                <p>Recent captures wait at the screen edge in order; drag one out and it becomes a file.</p>
-                <ul>
-                  <li>Drag out to a file without opening Finder</li>
-                  <li>Reorder by dragging, or drive it entirely from the keyboard</li>
-                  <li>Closing the window does not empty the shelf</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="../assets/images/shelf.png" alt="The shelf and the selection action bar" width="1272" height="653" loading="lazy">
-                <figcaption>The shelf: recent captures at the screen edge, with the selection bar below</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">Action bar</p>
-                <h3>Four destinations, right after the drag</h3>
-                <p>Release the selection and the bar appears next to it: copy, scan a barcode, edit, pin.</p>
-                <ul>
-                  <li>Every action carries a shortcut</li>
-                  <li>The selection still drags, resizes in eight directions, and nudges with arrow keys</li>
-                  <li>PNG, or JPEG with adjustable quality</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-strip">
-                <img src="../assets/images/action-bar.png" alt="Selection action bar: copy, scan barcode, edit, pin" width="1015" height="221" loading="lazy">
-                <figcaption>Selection action bar: copy, scan barcode, edit, pin</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">OCR actions</p>
-                <h3>Read the text, offer the next step</h3>
-                <p>Recognition runs on-device. Codes, links, and addresses become buttons you can press.</p>
-                <ul>
-                  <li>Apple Vision, entirely local</li>
-                  <li>Recognition language selectable</li>
-                  <li>Results go straight to the clipboard or into the editor</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-strip">
-                <img src="../assets/images/ocr-actions.png" alt="OCR actions: the banner offers to copy the code it found" width="652" height="216" loading="lazy">
-                <figcaption>A verification code is recognised and offered for copying</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">Share appearance</p>
-                <h3>The same image, said differently</h3>
-                <p>Background, padding, radius, shadow, and stroke preview live before you commit.</p>
-                <ul>
-                  <li>Templates and custom values side by side</li>
-                  <li>The canvas is the export</li>
-                  <li>You copy the styled image, not the raw capture</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="../assets/images/share-appearance.png" alt="Editor share appearance previewing background, padding, radius, and shadow" width="1600" height="1000" loading="lazy">
-                <figcaption>Editor share appearance: background, padding, radius, and shadow preview live</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">Recording</p>
-                <h3>See exactly what is being recorded</h3>
-                <p>A red frame marks the capture area and the capsule controls float on top.</p>
-                <ul>
-                  <li>Area, window, or full screen</li>
-                  <li>System audio and microphone toggled separately</li>
-                  <li>Preview before keeping the take</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="../assets/images/recording-hud.png" alt="Recording HUD: red capture frame and capsule controls" width="1600" height="1013" loading="lazy">
-                <figcaption>Recording HUD: red capture frame and capsule controls</figcaption>
-              </figure>
-            </article>
-          </div>
-          <div class="showcase-controls">
-            <button type="button" class="showcase-arrow" data-showcase-prev aria-label="Previous">&#8592;</button>
-            <div class="showcase-dots" data-showcase-dots></div>
-            <button type="button" class="showcase-arrow" data-showcase-next aria-label="Next">&#8594;</button>
-          </div>
+        <p>The library organises local content by type and state. Search, filter, sort, batch export, and merge happen here — no digging through Finder folders.</p>
+      </div>
+      <figure class="lib-shot">
+        <img src="../assets/images/library.png" alt="The unified library: sidebar by All, Favourites, type and status; recent captures in the list; details and actions for the selection on the right" width="1440" height="900" loading="lazy">
+      </figure>
+      <p class="lib-hint">Swipe sideways for the full window</p>
+      <div class="lib-grid">
+        <div class="lib-item">
+          <h3>All and Favourites</h3>
+          <p>Four kinds of content in one list; favourite the ones you reuse and open them from Favourites.</p>
+          <div class="tags"><span class="tag">All</span><span class="tag">Favourites</span></div>
+        </div>
+        <div class="lib-item">
+          <h3>Browse by type</h3>
+          <p>Screenshots, audio, video, and colour history browse separately; search and filters keep working across types.</p>
+          <div class="tags"><span class="tag">Screenshots</span><span class="tag">Audio</span><span class="tag">Video</span><span class="tag">Colors</span></div>
+        </div>
+        <div class="lib-item">
+          <h3>Delete and recover</h3>
+          <p>Deleted items go to Recently Deleted first; interrupted recordings appear under Incomplete, ready to recover or discard.</p>
+          <div class="tags"><span class="tag">Recently Deleted</span><span class="tag">Incomplete</span></div>
+        </div>
+        <div class="lib-item">
+          <h3>Batch work</h3>
+          <p>Select several to export or delete; merge recordings by segment. The sidebar shows library storage.</p>
+          <div class="tags"><span class="tag">Export</span><span class="tag">Merge</span><span class="tag">Storage</span></div>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
+  <section class="wrap section" id="workflow">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">Workflow</p>
+      <h2>Capture is just the start</h2>
+      <p>The system tool leaves the image on your Desktop. NewShot puts it into the next step: shelf it, read it, mark it up, or drag it into the window you are already using.</p>
+    </div>
 
+    <div class="flow">
+      <article class="flow-step glass" data-reveal>
+        <span class="n">01</span>
+        <h3>Capture</h3>
+        <p>Region, window, full screen, all displays, or a scrolling long shot. On mouse-up, the action bar is right there.</p>
+      </article>
+      <article class="flow-step glass" data-reveal>
+        <span class="n">02</span>
+        <h3>Shelf it</h3>
+        <p>Recent shots wait at the screen edge in order. Reorder, use the keyboard, follow across displays, collapse to a slim handle.</p>
+      </article>
+      <article class="flow-step glass" data-reveal>
+        <span class="n">03</span>
+        <h3>Drag it out</h3>
+        <p>Drag a card out and it becomes a real file. Drop it into Finder, an upload area, WeChat, Feishu, or Slack.</p>
+      </article>
+    </div>
 
-    <section class="section" id="download">
-      <div class="container">
-        <div class="download-card">
-          <div>
-            <p class="kicker" style="color:#AAA0FF">Download</p>
-            <h2>Put the workflow<br>on your Mac.</h2>
-            <p>Universal (Apple Silicon and Intel). macOS 13.0 or later. On first launch, allow it in System Settings → Privacy &amp; Security.</p>
-            <div class="download-note">Fixed self-signed certificate · Sparkle in-place updates · SHA-256 checksum in the release · Apache-2.0 license</div>
+    <figure class="flow-strip glass" data-reveal>
+      <img src="../assets/images/action-bar.png" alt="Selection action bar: copy, scan barcode, edit, pin" width="1015" height="221" loading="lazy">
+      <figcaption><strong>Selection action bar</strong>: copy (↵), scan a barcode (S), edit (E), pin (⌘P). It appears next to the selection on mouse-up.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap section" id="features">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">Features</p>
+      <h2>What this version does</h2>
+      <p>Every piece happens in the same window, with no plug-ins and no account.</p>
+    </div>
+
+    <div class="bento">
+      <article class="tile big glass" data-reveal>
+        <h3>Capture &amp; scrolling capture</h3>
+        <p>Region, freeform lasso, window, full screen, and all displays. Scrolling shots are captured frame by frame and stitched, with mixed scaling and Retina pixels.</p>
+        <div class="art"><img src="../assets/images/share-appearance.png" alt="A window capture and its parameters in the editor" width="1280" height="800" loading="lazy"></div>
+      </article>
+      <article class="tile glass" data-reveal>
+        <h3>The shelf</h3>
+        <p>Waits at the screen edge in order; drag out as a file.</p>
+        <div class="art"><img src="../assets/images/shelf-drag.png" alt="Dragging a card out of the shelf" width="1176" height="516" loading="lazy"></div>
+      </article>
+      <article class="tile glass" data-reveal>
+        <h3>Pin</h3>
+        <p>Keep a selection on screen; move it, zoom it, change its opacity.</p>
+        <div class="art"><img class="chip" src="../assets/images/action-pin.png" alt="Pin (⌘P) in the selection action bar" width="270" height="140" loading="lazy"></div>
+      </article>
+      <article class="tile wide glass" data-reveal>
+        <h3>OCR &amp; barcodes</h3>
+        <p>Apple Vision reads text on-device and tiles huge images; barcodes cover QR, Code128, EAN, PDF417, Aztec, and DataMatrix.</p>
+        <div class="art"><img src="../assets/images/ocr-toast.png" alt="A verification code is recognised and offered for copying" width="544" height="108" loading="lazy"></div>
+      </article>
+      <article class="tile tall glass" data-reveal>
+        <h3>Annotation &amp; share appearance</h3>
+        <p>Seven tools with full undo and redo. Background, padding, radius, shadow, and stroke preview live.</p>
+        <div class="art"><img src="../assets/images/window-styled.png" alt="A window capture with share appearance applied" width="1256" height="856" loading="lazy"></div>
+      </article>
+      <article class="tile wide glass" data-reveal>
+        <h3>Screen &amp; audio recording</h3>
+        <p>Display, window, or region; system audio and microphone toggled separately. 10-second checkpoints, 59-minute segments.</p>
+        <div class="art"><img src="../assets/images/recording-hud.png" alt="Recording: red capture frame and controls" width="1200" height="760" loading="lazy"></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap demo" id="demo">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">Interface demo</p>
+      <h2>Read the content, offer the next step</h2>
+      <p>Recognition runs on-device. Pick a sample to see what a code, link, or email becomes.</p>
+    </div>
+
+    <div class="demo-panel glass" data-reveal>
+      <div class="demo-inner">
+        <div class="demo-visual">
+          <img src="../assets/images/ocr-actions.png" alt="When a verification code is recognised, the banner offers to copy it" width="652" height="216">
+        </div>
+        <div class="demo-side">
+          <h3>Smart actions</h3>
+          <p>Sample data; the interface actions match this release.</p>
+          <div class="samples" role="group" aria-label="Sample content">
+            <button class="sample" type="button" data-kind="code" aria-pressed="true"><span>Verification code</span>482 193</button>
+            <button class="sample" type="button" data-kind="link" aria-pressed="false"><span>Link</span>https://github.com/blackkcold/newshot</button>
+            <button class="sample" type="button" data-kind="mail" aria-pressed="false"><span>Email</span>hello@example.com</button>
           </div>
-          <div class="download-actions">
-            <a class="primary-button" href="https://github.com/blackkcold/newshot/releases/latest">
-              <svg aria-hidden="true"><use href="#icon-download"/></svg>
-              Download DMG
-            </a>
-            <div class="download-links">
-              <a href="https://github.com/blackkcold/newshot/releases/latest" target="_blank" rel="noopener">SHA-256</a>
-              <a href="https://github.com/blackkcold/newshot/releases/latest/download/appcast.xml" target="_blank" rel="noopener">appcast</a>
-              <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-            </div>
+          <div class="result">
+            <b>Result</b>
+            <div id="resultText">Verification code · Copy code</div>
           </div>
+          <p class="demo-note">Interface demo: samples are not uploaded or written to history.</p>
         </div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="section faq" id="faq">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">FAQ</p>
-          <h2>Before you install.</h2>
+  <section class="wrap section" id="privacy">
+    <div class="privacy-panel glass" data-reveal>
+      <div class="privacy-copy">
+        <p class="sec-kicker">Privacy</p>
+        <h2>Recognition and data<br>stay on this Mac</h2>
+        <p>No account, no cloud sync, no telemetry. Capture uses ScreenCaptureKit; OCR and barcodes use Apple Vision on-device. History is encrypted with AES-256-GCM, and the key never leaves this Mac.</p>
+        <div class="promise">
+          <span class="chip">No account</span>
+          <span class="chip">No cloud sync</span>
+          <span class="chip">No telemetry</span>
         </div>
-
-        <details>
-          <summary>macOS says it cannot verify the developer. What do I do?</summary>
-          <p>Open System Settings → Privacy &amp; Security, click “Open Anyway” in the security section, and confirm. NewShot has no Apple Developer ID; this is the normal first-run flow for a self-signed app. The fixed certificate means later automatic updates do not repeat it.</p>
-        </details>
-
-        <details>
-          <summary>Which permissions does it need?</summary>
-          <p>Screen Recording covers screenshots, scrolling capture, screen recording, and system audio. Microphone is needed only when the microphone is selected as an audio source. Denying one permission disables only that feature.</p>
-        </details>
-
-        <details>
-          <summary>Are my screenshots or text uploaded?</summary>
-          <p>No. Capture uses ScreenCaptureKit locally, OCR uses Apple Vision on-device, and barcodes use the local Vision barcode framework. There is no telemetry and no background upload. NewShot connects only when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day).</p>
-        </details>
-
-        <details>
-          <summary>Does it run on Intel Macs, and which languages are supported?</summary>
-          <p>Releases are Universal binaries (arm64 + x86_64) and require macOS 13.0 or later. The UI supports Simplified Chinese, English, Japanese, and Korean, and follows the system language.</p>
-        </details>
-
-        <details>
-          <summary>Where are history and recordings stored?</summary>
-          <p>Screenshots and OCR text live in <code>~/Library/Application Support/SnapGlass/History/v2/</code> and are encrypted with AES-256-GCM; thumbnails are not encrypted. Screen and audio recordings live in the folder you choose and are not encrypted. See the <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy Statement</a>.</p>
-        </details>
-
-        <details>
-          <summary>Why is there no audio in my screen recording?</summary>
-          <p>Check that the source is a display, window, or region and that system audio is enabled; system audio needs Screen Recording permission. If system audio fails to start, NewShot keeps recording video and tells you after saving that the video was saved without system audio, rather than discarding the whole recording.</p>
-        </details>
-
-        <details>
-          <summary>How is this different from the system screenshot tool?</summary>
-          <p>If you only need capture-and-copy, the system tool is enough. Use NewShot for the shelf workflow, scrolling capture, OCR with next-step actions, share appearance, or screen and audio recording. They coexist without shortcut conflicts.</p>
-        </details>
-
-        <details>
-          <summary>How do I uninstall it completely?</summary>
-          <p>Quit NewShot and move the app to the Trash. To remove local data, also delete <code>~/Library/Application Support/SnapGlass/</code>, <code>~/Library/Preferences/com.snapglass.app.plist</code>, and <code>~/Library/Logs/SnapGlass/</code>. Screen and audio recordings live in the folder you chose and must be deleted separately.</p>
-        </details>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="../">
-            <span class="logo-mark" aria-hidden="true">
-              <img src="../assets/favicon.svg" alt="" width="30" height="30">
-            </span>
-            <span>NewShot</span>
-          </a>
-          <p>Offline-first screenshot, OCR, screen and audio recording for macOS. Open source, no telemetry, data stays on your Mac.</p>
-        </div>
-
-        <nav class="footer-links" aria-label="Footer">
-          <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://github.com/blackkcold/newshot/releases" target="_blank" rel="noopener">Releases</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
+        <div class="privacy-links">
+          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy Statement</a>
           <a href="https://github.com/blackkcold/newshot/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">Security</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0 License</a>
-        </nav>
+        </div>
       </div>
-
-      <div class="footer-bottom">
-        <span>© 2026 SnapGlass Contributors · Apache-2.0 License</span>
-        <span>Made with SwiftUI · Not affiliated with Apple</span>
+      <div>
+        <dl class="spec">
+          <div><dt>Network</dt><dd>Update checks and language packs only</dd></div>
+          <div><dt>History</dt><dd>AES-256-GCM, key on this Mac</dd></div>
+          <div><dt>Thumbnails</dt><dd>Not encrypted, stored locally</dd></div>
+          <div><dt>Recordings</dt><dd>In the folder you choose, not encrypted</dd></div>
+          <div><dt>Permissions</dt><dd>Screen Recording, Microphone, on demand</dd></div>
+          <div><dt>Telemetry</dt><dd>None</dd></div>
+        </dl>
       </div>
     </div>
-  </footer>
+  </section>
 
-  <script src="../assets/app.js" defer></script>
+  <section class="wrap download" id="download">
+    <div class="download-panel glass">
+      <div>
+        <p class="sec-kicker">Download</p>
+        <h2>Download NewShot</h2>
+        <p class="sub">Universal (Apple Silicon and Intel), macOS 13.0 or later. Apache-2.0 licensed, source public.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/blackkcold/newshot/releases/latest">Download DMG</a>
+          <a class="btn btn-glass glass" href="https://github.com/blackkcold/newshot/releases/latest">SHA-256</a>
+        </div>
+        <p class="hash">Checksums and the appcast are on <a href="https://github.com/blackkcold/newshot/releases/latest">GitHub Releases</a>; the changelog is in <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>.</p>
+      </div>
+      <div>
+        <dl class="spec">
+          <div><dt>Version</dt><dd>Latest GitHub release</dd></div>
+          <div><dt>Architecture</dt><dd>Universal (arm64 + x86_64)</dd></div>
+          <div><dt>System</dt><dd>macOS 13.0 or later</dd></div>
+          <div><dt>Languages</dt><dd>Simplified Chinese, English, Japanese, Korean</dd></div>
+          <div><dt>License</dt><dd>Apache-2.0</dd></div>
+        </dl>
+        <p class="install"><b>First launch:</b> if macOS says it cannot verify the developer, click “Open Anyway” in System Settings → Privacy &amp; Security. NewShot uses a self-signed certificate, so this step is expected.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section faq" id="faq">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">FAQ</p>
+      <h2>Before you install.</h2>
+    </div>
+
+    <div class="faq-list">
+      <details>
+        <summary>macOS says it cannot verify the developer. What do I do?</summary>
+        <p>Open System Settings → Privacy &amp; Security, click “Open Anyway” in the security section, and confirm. NewShot has no Apple Developer ID; this is the normal first-run flow for a self-signed app. The fixed certificate means later automatic updates do not repeat it.</p>
+      </details>
+      <details>
+        <summary>Which permissions does it need?</summary>
+        <p>Screen Recording covers screenshots, scrolling capture, screen recording, and system audio. Microphone is needed only when the microphone is selected as an audio source. Denying one permission disables only that feature.</p>
+      </details>
+      <details>
+        <summary>Are my screenshots or text uploaded?</summary>
+        <p>No. Capture uses ScreenCaptureKit locally, OCR uses Apple Vision on-device, and barcodes use the local Vision barcode framework. There is no telemetry and no background upload. NewShot connects only when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day).</p>
+      </details>
+      <details>
+        <summary>Does it run on Intel Macs, and which languages are supported?</summary>
+        <p>Releases are Universal binaries (arm64 + x86_64) and require macOS 13.0 or later. The UI supports Simplified Chinese, English, Japanese, and Korean, and follows the system language.</p>
+      </details>
+      <details>
+        <summary>Where are history and recordings stored?</summary>
+        <p>Screenshots and OCR text live in <code>~/Library/Application Support/SnapGlass/History/v2/</code> and are encrypted with AES-256-GCM; thumbnails are not encrypted. Screen and audio recordings live in the folder you choose and are not encrypted. See the <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy Statement</a>.</p>
+      </details>
+      <details>
+        <summary>Why is there no audio in my screen recording?</summary>
+        <p>Check that the source is a display, window, or region and that system audio is enabled; system audio needs Screen Recording permission. If system audio fails to start, NewShot keeps recording video and tells you after saving that the video was saved without system audio, rather than discarding the whole recording.</p>
+      </details>
+      <details>
+        <summary>How do I uninstall it completely?</summary>
+        <p>Quit NewShot and move the app to the Trash. To remove local data, also delete <code>~/Library/Application Support/SnapGlass/</code>, <code>~/Library/Preferences/com.snapglass.app.plist</code>, and <code>~/Library/Logs/SnapGlass/</code>. Screen and audio recordings live in the folder you chose and must be deleted separately.</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>NewShot · Apache-2.0 · Data stays on your Mac</span>
+    <div class="foot-links">
+      <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">Source</a>
+      <a href="https://github.com/blackkcold/newshot/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+      <a href="../" hreflang="zh-Hans" lang="zh-Hans">中文</a>
+    </div>
+  </div>
+</footer>
+
+<script src="../assets/app.js" defer></script>
 </body>
 </html>

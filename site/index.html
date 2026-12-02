@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="zh-Hans" data-theme="light">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NewShot — macOS 截图、滚动截图、OCR 与录屏｜离线优先</title>
-  <meta name="description" content="NewShot 是一款开源、离线优先的 macOS 截图工具：截图架拖出即文件、滚动长图、Apple Vision OCR 智能动作、分享外观、录屏与录音。无遥测，Apache-2.0 许可。">
+  <meta name="description" content="NewShot 是一款开源、离线优先的 macOS 截图工具：区域、窗口、全屏与滚动截图，Apple Vision 本机 OCR 与条码，标注、置顶、截图架、统一资料库，以及录屏与录音。无遥测，Apache-2.0 许可。">
   <meta name="keywords" content="macOS 截图, 滚动截图, OCR, 屏幕录制, 录音, 二维码识别, 截图工具, 离线, 隐私, 开源, NewShot">
   <meta name="author" content="SnapGlass Contributors">
-  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#08080a" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fafafc">
   <link rel="canonical" href="https://blackkcold.github.io/newshot/">
   <link rel="alternate" hreflang="zh-Hans" href="https://blackkcold.github.io/newshot/">
   <link rel="alternate" hreflang="en" href="https://blackkcold.github.io/newshot/en/">
@@ -18,30 +17,20 @@
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NewShot">
-  <meta property="og:title" content="NewShot — 不止于截图。">
-  <meta property="og:description" content="开源、离线优先的 macOS 截图 / 滚动截图 / OCR / 录屏与录音工具。截取、处理、分享，一条工作流。">
+  <meta property="og:title" content="NewShot — macOS 截图、滚动截图、OCR 与录屏">
+  <meta property="og:description" content="区域、窗口、全屏与滚动截图，本机 OCR、标注、置顶、资料库与录屏。开源、无遥测，数据留在本机。">
   <meta property="og:url" content="https://blackkcold.github.io/newshot/">
   <meta property="og:image" content="https://blackkcold.github.io/newshot/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="NewShot：Orbit 品牌卡片，展示截图、滚动截图、OCR 与录屏工作流">
+  <meta property="og:image:alt" content="NewShot：玻璃卡片式社交预览，展示窗口截图与截图架">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="NewShot — 不止于截图。">
-  <meta name="twitter:description" content="开源、离线优先的 macOS 截图 / OCR / 录屏工具。">
+  <meta name="twitter:title" content="NewShot — macOS 截图、滚动截图、OCR 与录屏">
+  <meta name="twitter:description" content="区域、窗口、全屏与滚动截图，本机 OCR、标注、置顶、资料库与录屏。开源、无遥测。">
   <meta name="twitter:image" content="https://blackkcold.github.io/newshot/assets/og.png">
-  <meta name="twitter:image:alt" content="NewShot：Orbit 品牌卡片，展示截图、滚动截图、OCR 与录屏工作流">
-
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("snapglass-theme");
-        var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.theme = saved || (dark ? "dark" : "light");
-      } catch (error) {}
-    }());
-  </script>
+  <meta name="twitter:image:alt" content="NewShot：玻璃卡片式社交预览，展示窗口截图与截图架">
 
   <script type="application/ld+json">
   {
@@ -50,7 +39,6 @@
     "name": "NewShot",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "macOS 13.0 or later",
-    "softwareVersion": "1.13.0",
     "description": "开源、离线优先的 macOS 截图、滚动截图、OCR、条码、录屏与录音工具。Apple Vision 本地识别，无遥测。",
     "url": "https://blackkcold.github.io/newshot/",
     "downloadUrl": "https://github.com/blackkcold/newshot/releases/latest",
@@ -68,503 +56,375 @@
     }
   }
   </script>
+  <noscript><style>[data-reveal]{opacity:1;transform:none}</style></noscript>
 </head>
 <body>
-  <a class="skip" href="#main">跳到主要内容</a>
+<div class="aura" aria-hidden="true"></div>
+<a class="skip" href="#main">跳到主要内容</a>
 
-  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
-    <symbol id="icon-github" viewBox="0 0 24 24" fill="currentColor">
-      <path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.88-1.36-3.88-1.36-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.35.78 1.05.78 2.12v3.14c0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"/>
-    </symbol>
-    <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/>
-    </symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m5 12 4.5 4.5L19 7"/>
-    </symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 12h14m0 0-5-5m5 5-5 5"/>
-    </symbol>
-    <symbol id="icon-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4.5 8.5h3l1.4-2h6.2l1.4 2h3a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/>
-      <circle cx="12" cy="14" r="4"/>
-    </symbol>
-    <symbol id="icon-shelf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="5" width="7" height="14" rx="2"/>
-      <rect x="14" y="5" width="7" height="9" rx="2"/>
-      <path d="M14 18h7"/>
-    </symbol>
-    <symbol id="icon-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 6V4h14v2M12 4v16M8 20h8"/>
-    </symbol>
-    <symbol id="icon-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m12 3 1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3Z"/>
-      <path d="M19 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>
-    </symbol>
-    <symbol id="icon-barcode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-      <path d="M4 5v14M7.5 5v14M11 5v14M14.5 5v14M18 5v14M20.5 5v14"/>
-    </symbol>
-    <symbol id="icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m9 4 6 6M14 5l5 5-2.8.9-4.3 4.3-.9 2.8-5-5 2.8-.9 4.3-4.3L14 5Z"/>
-      <path d="m8 16-4 4"/>
-    </symbol>
-    <symbol id="icon-record" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="8"/>
-      <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
-    </symbol>
-    <symbol id="icon-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="4.5" y="10" width="15" height="10.5" rx="2"/>
-      <path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
-      <path d="M12 14v2.5"/>
-    </symbol>
-    <symbol id="icon-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2"/>
-      <path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>
-    </symbol>
-    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="9" y="9" width="11" height="11" rx="2"/>
-      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>
-    </symbol>
-    <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 20h9"/>
-      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-    </symbol>
-    <symbol id="icon-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 3h7l5 5v13H6z"/>
-      <path d="M13 3v5h5"/>
-    </symbol>
-    <symbol id="icon-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3Z"/>
-      <path d="m9 12 2 2 4-4"/>
-    </symbol>
-    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-      <circle cx="12" cy="12" r="4"/>
-      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>
-    </symbol>
-    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>
-    </symbol>
-    <symbol id="icon-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M14 4h6v6M20 4l-9 9"/>
-      <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/>
-    </symbol>
-  </svg>
-
-  <header class="nav" id="nav">
-    <div class="container nav-inner">
-      <a class="brand" href="./" aria-label="NewShot 首页">
-        <span class="logo-mark" aria-hidden="true">
-          <img src="assets/favicon.svg" alt="" width="30" height="30">
-        </span>
-        <span>NewShot</span>
-      </a>
-
-      <nav class="nav-links" aria-label="主导航">
-        <a href="#workflow">工作流</a>
-        <a href="#features">功能</a>
-        <a href="#showcase">界面</a>
-        <a href="#download">下载</a>
-        <a href="#faq">常见问题</a>
-      </nav>
-
-      <div class="nav-actions">
-        <a class="ghost-button" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">
-          <svg width="16" height="16" aria-hidden="true"><use href="#icon-github"/></svg>
-          GitHub
-        </a>
-        <button class="icon-button" id="theme-toggle" type="button" aria-label="切换深色模式" data-label-dark="切换到浅色模式" data-label-light="切换到深色模式">
-          <svg class="theme-sun" aria-hidden="true"><use href="#icon-sun"/></svg>
-          <svg class="theme-moon" aria-hidden="true"><use href="#icon-moon"/></svg>
-        </button>
-        <a class="lang-switch" href="en/" hreflang="en" lang="en">EN</a>
-      </div>
+<div class="nav-shell">
+  <header class="nav glass" id="nav">
+    <a class="brand" href="./" aria-label="NewShot 首页">
+      <img src="assets/favicon.svg" alt="" width="26" height="26">
+      <span>NewShot</span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#showcase">界面</a>
+      <a href="#library">资料库</a>
+      <a href="#workflow">工作流</a>
+      <a href="#features">功能</a>
+      <a href="#download">下载</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="nav-right">
+      <a class="gh" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub</a>
+      <a class="lang-link" href="en/" hreflang="en" lang="en">EN</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/blackkcold/newshot/releases/latest">下载</a>
+      <button class="menu-btn" type="button" id="menuBtn" aria-expanded="false" aria-controls="navDrawer" aria-label="打开菜单">☰</button>
     </div>
   </header>
 
-  <main id="main">
-    <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="eyebrow"><span class="dot"></span>macOS 13+ · Universal · Apache-2.0</span>
-          <h1>不止于截图。<br><span class="gradient-text">截取 · 处理 · 分享</span></h1>
-          <p class="hero-lead">NewShot 把截图、滚动长图、OCR、条码、录屏与录音放进一条工作流。识别在本机完成，没有遥测，也没有后台上传。</p>
+  <div class="nav-drawer glass" id="navDrawer" hidden>
+    <a href="#showcase">界面</a>
+    <a href="#library">资料库</a>
+    <a href="#workflow">工作流</a>
+    <a href="#features">功能</a>
+    <a href="#download">下载</a>
+    <a href="#faq">常见问题</a>
+    <div class="drawer-sep" aria-hidden="true"></div>
+    <a href="en/" hreflang="en" lang="en">English</a>
+    <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub 源码</a>
+  </div>
+</div>
 
-          <div class="hero-cta">
-            <a class="primary-button" href="https://github.com/blackkcold/newshot/releases/latest">
-              <svg aria-hidden="true"><use href="#icon-download"/></svg>
-              下载最新版
-            </a>
-            <a class="secondary-button" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">
-              <svg aria-hidden="true"><use href="#icon-github"/></svg>
-              查看 GitHub
-            </a>
-          </div>
+<main id="main">
+  <section class="wrap hero">
+    <span class="pill"><i></i>macOS 13+ · Universal · Apache-2.0</span>
+    <h1>macOS 截图、滚动截图<br>OCR 与录屏</h1>
+    <p class="hero-lead">区域、窗口、全屏和滚动截图；标注、识别文字与条码、置顶，或拖出为文件。可录屏与录音，识别在本机完成。</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/blackkcold/newshot/releases/latest">下载 NewShot</a>
+      <a class="btn btn-glass glass" href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">查看源码</a>
+    </div>
+    <div class="hero-meta">
+      <span class="chip">macOS 13.0 及以上</span>
+      <span class="chip">Apple Silicon 与 Intel</span>
+      <span class="chip">简体中文 · English · 日本語 · 한국어</span>
+    </div>
 
-          <div class="hero-meta">
-            <span>macOS 13+</span><span class="sep"></span>
-            <span>Apple Silicon / Intel</span><span class="sep"></span>
-            <span>无遥测</span>
-          </div>
-          <p class="hero-note">首次打开需在「系统设置 → 隐私与安全性」中允许运行。</p>
-        </div>
-
-        <div class="hero-visual">
-          <div class="shelf-stage">
-            <div class="hero-shot-frame">
-              <img src="assets/images/shelf.png" alt="NewShot 截图架与选区动作栏：三张演示截图挂在架上，动作栏提供复制、识别条码、编辑和置顶" width="1272" height="653">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <div class="stage-light" aria-hidden="true"></div>
+        <div class="stage-tilt" id="tilt">
+          <div class="panel glass" id="panel">
+            <div class="desk">
+              <img class="main" src="assets/images/window-styled.png" alt="NewShot 编辑器中的窗口截图，应用了背景、留白与圆角" width="1256" height="856">
             </div>
           </div>
-          <p class="visual-caption">截图架 + 选区动作栏 · 拖出即成为系统文件</p>
-        </div>
-      </div>
-    </section>
-
-    <div class="container">
-      <div class="trust">
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>离线 OCR</strong>Apple Vision 在本机识别</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>无遥测</strong>不联网也能完整使用</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>AES-256-GCM</strong>历史记录本地加密</div>
-        </div>
-        <div class="trust-item">
-          <svg aria-hidden="true"><use href="#icon-check"/></svg>
-          <div><strong>Apache-2.0 开源</strong>代码与数据路径可审计</div>
+          <img class="stage-shelf" src="assets/images/shelf-default.png" alt="NewShot 截图架：三张最近截图排列在屏幕边缘" width="1176" height="324">
         </div>
       </div>
     </div>
 
-    <section class="section" id="workflow">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">工作流</p>
-          <h2>截图只是开始。<br>接下来才是重点。</h2>
-          <p>系统截图把图片放在桌面，NewShot 把它放进下一步：挂上架、识别、标注，或者直接拖进正在用的窗口。</p>
-        </div>
+    <div class="numbers">
+      <div class="num"><b>6</b><span>种截图入口</span></div>
+      <div class="num"><b>7</b><span>种标注工具</span></div>
+      <div class="num"><b>4</b><span>种界面语言</span></div>
+      <div class="num"><b>0</b><span>遥测</span></div>
+    </div>
+  </section>
 
-        <div class="steps">
-          <div class="step">
-            <span class="step-number">1</span>
-            <h3>截下来</h3>
-            <p>区域、窗口、全屏、所有显示器或滚动长图。松开鼠标，动作栏就在选区旁边。</p>
-          </div>
-          <div class="step">
-            <span class="step-number">2</span>
-            <h3>挂上架</h3>
-            <p>最近几张截图按顺序挂在屏幕边缘。拖动排序，键盘选图，跨屏跟随，空闲时收成细把手。</p>
-          </div>
-          <div class="step">
-            <span class="step-number">3</span>
-            <h3>拖出去</h3>
-            <p>把卡片拖出架体，它就是一个真实文件。落进 Finder、浏览器上传区、微信、飞书或 Slack。</p>
-          </div>
+  <section class="showcase" id="showcase">
+    <div class="wrap">
+      <div class="showcase-head">
+        <div class="sec-head">
+          <p class="sec-kicker">界面</p>
+          <h2>每个界面都是应用本身</h2>
+          <p>截图由应用自己的界面离屏渲染，没有重绘的示意图。</p>
+        </div>
+        <div class="showcase-controls">
+          <button class="icon-btn" type="button" id="prev" aria-label="上一张">←</button>
+          <button class="icon-btn" type="button" id="next" aria-label="下一张">→</button>
+          <button class="icon-btn" type="button" id="pause" aria-label="暂停自动切换" aria-pressed="false">Ⅱ</button>
         </div>
       </div>
-    </section>
 
-    <section class="section" id="features">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">功能</p>
-          <h2>该有的都有，<br>不该有的没有。</h2>
-          <p>没有账号，没有云同步，没有订阅。每一个功能都围绕“截完这张图之后要做什么”设计。</p>
-        </div>
-
-        <div class="feature-grid">
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-camera"/></svg></div>
-            <h3>截图与滚动截图</h3>
-            <p>区域、自由圈选、窗口、全屏、所有显示器；滚动长图逐帧采集并拼接。基于 ScreenCaptureKit，支持混合缩放与 Retina 像素。</p>
-            <span class="mini-tag">PNG / JPEG · 1x / 2x</span>
+      <div class="viewport" id="viewport">
+        <div class="rail" id="rail">
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="assets/images/quick-menu.png" alt="快捷菜单：8 个动作沿圆周排列" width="1320" height="920"></div></figure>
+            <div class="slide-meta"><span class="idx">01</span><h3>快捷菜单</h3><p>一次快捷键，在当前显示器打开 8 个动作。顺序与数量可调整。</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-shelf"/></svg></div>
-            <h3>截图架</h3>
-            <p>最近截图挂在屏幕边缘，拖动排序，拖出即文件。支持键盘模式、跨屏跟随、卡片数量与透明度调整。</p>
-            <span class="mini-tag">拖出即文件</span>
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="assets/images/shelf-default.png" alt="截图架：三张最近截图按顺序排列" width="1176" height="324"></div></figure>
+            <div class="slide-meta"><span class="idx">02</span><h3>截图架</h3><p>最近截图挂在屏幕边缘，拖动排序、键盘选择，拖出即文件。</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-text"/></svg></div>
-            <h3>OCR 与智能动作</h3>
-            <p>Apple Vision 本地识别，超大图自动分块。识别到验证码、链接或邮箱时，直接给出复制、打开或发邮件。</p>
-            <span class="mini-tag">完全离线</span>
+          <article class="slide">
+            <figure class="slide-frame glass"><div class="inner"><img src="assets/images/action-bar.png" alt="选区动作栏的四个动作" width="1015" height="221"></div></figure>
+            <div class="slide-meta"><span class="idx">03</span><h3>选区动作栏</h3><p>复制（↵）、识别条码（S）、编辑（E）、置顶（⌘P）。</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-sparkles"/></svg></div>
-            <h3>标注与分享外观</h3>
-            <p>8 种标注工具，完整撤销重做。背景、留白、圆角、投影、描边在画布上实时预览，复制出去就能发。</p>
-            <span class="mini-tag">分享外观</span>
+          <article class="slide">
+            <figure class="slide-frame glass is-full"><div class="inner"><img src="assets/images/share-appearance.png" alt="编辑器分享外观：画布实时显示背景、留白、圆角与投影" width="1280" height="800"></div></figure>
+            <div class="slide-meta"><span class="idx">04</span><h3>分享外观</h3><p>背景、留白、圆角、投影与描边在画布上实时预览。</p></div>
           </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-barcode"/></svg></div>
-            <h3>条码与二维码</h3>
-            <p>QR、Code128、EAN、PDF417、Aztec、DataMatrix。动作栏按 S 直接识别，R 重截动画码，结果一键复制或打开。</p>
-            <span class="mini-tag">不进编辑器</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-pin"/></svg></div>
-            <h3>置顶</h3>
-            <p>⌘P 把选区钉在屏幕上。拖动、缩放、调透明度，右键复制图片或文字；置顶内容不会进入录屏或后续截图。</p>
-            <span class="mini-tag">10%–800%</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-record"/></svg></div>
-            <h3>录屏与录音</h3>
-            <p>显示器、窗口或区域；系统声音、麦克风或两者。原子发布、10 秒 checkpoint、59 分钟分段，界面卡死也会自动保存。</p>
-            <span class="mini-tag">MP4 / M4A</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-lock"/></svg></div>
-            <h3>历史与隐私</h3>
-            <p>历史记录 AES-256-GCM 本地加密，密钥只在本机。完整 OCR 文字默认不保存；导出时支持脱敏。</p>
-            <span class="mini-tag">无遥测</span>
-          </article>
-
-          <article class="feature">
-            <div class="feature-icon"><svg aria-hidden="true"><use href="#icon-window"/></svg></div>
-            <h3>原生与四语言</h3>
-            <p>SwiftUI 原生界面，macOS 26 自动启用 Liquid Glass，低版本自动降级。简体中文、English、日本語、한국어。</p>
-            <span class="mini-tag">Universal</span>
+          <article class="slide">
+            <figure class="slide-frame glass is-full"><div class="inner"><img src="assets/images/recording-hud.png" alt="录屏：红色录制范围与控制条" width="1200" height="760"></div></figure>
+            <div class="slide-meta"><span class="idx">05</span><h3>录屏</h3><p>红框标出录制范围，控制条浮在最上层。</p></div>
           </article>
         </div>
       </div>
-    </section>
+      <div class="showcase-foot" id="dots" aria-label="界面切换"></div>
+    </div>
+  </section>
 
-    <section class="section" id="showcase">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">界面</p>
-          <h2>真实的 macOS 交互，<br>不套壳。</h2>
-          <p>横向滑动，逐个看。界面取自应用本身；示意图已在图下标注。</p>
+  <section class="wrap section" id="library">
+    <div class="library-panel glass" data-reveal>
+      <div class="lib-top">
+        <div>
+          <p class="sec-kicker">统一资料库</p>
+          <h2>截图、录音、录屏与取色<br>在同一个窗口</h2>
         </div>
-
-        <div class="showcase" data-showcase tabindex="0" role="group" aria-roledescription="carousel" aria-label="界面示例">
-          <div class="showcase-track" data-showcase-track>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">快捷菜单</p>
-                <h3>指针旁边，八个动作</h3>
-                <p>一个全局快捷键，菜单就在指针所在的那块屏幕上展开。</p>
-                <ul>
-                  <li>八个动作沿圆周排列，顺序与数量可配</li>
-                  <li>方向高亮、中心死区，指针停在中间不误选</li>
-                  <li>动作先离屏再执行，截图与录屏不会拍到它</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-desktop">
-                <img src="assets/images/quick-menu.png" alt="快捷菜单示意图：八个动作沿圆周排列，背景是实时窗后模糊" width="1320" height="920" loading="lazy">
-                <figcaption>示意图：八个动作沿圆周排列，背景为实时窗后模糊</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">截图架</p>
-                <h3>截图之后，不用再找文件</h3>
-                <p>最近截图按顺序挂在屏幕边缘，拖出来就是文件。</p>
-                <ul>
-                  <li>拖出即文件，不经过 Finder</li>
-                  <li>拖动排序，也有完整的键盘模式</li>
-                  <li>关掉窗口不会把架子里的截图弄丢</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="assets/images/shelf.png" alt="截图架与选区动作栏：三张演示截图挂在架上" width="1272" height="653" loading="lazy">
-                <figcaption>截图架：最近截图挂在屏幕边缘，下方是选区动作栏</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">选区动作栏</p>
-                <h3>松手之后，四个去向</h3>
-                <p>选区一松开，动作栏就贴在旁边：复制、识别条码、编辑、置顶。</p>
-                <ul>
-                  <li>每个动作都带快捷键</li>
-                  <li>选区仍可拖动、八向缩放、方向键微调</li>
-                  <li>PNG 与可调质量的 JPEG 自动选择</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-strip">
-                <img src="assets/images/action-bar.png" alt="选区动作栏：复制图片、识别条码、编辑截图、置顶图片" width="1015" height="221" loading="lazy">
-                <figcaption>选区动作栏：复制图片、识别条码、编辑截图、置顶图片</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">OCR 智能动作</p>
-                <h3>认出文字，直接给出下一步</h3>
-                <p>识别在本机完成。图里的验证码、链接、邮箱会变成可以点的动作。</p>
-                <ul>
-                  <li>Apple Vision 本机识别，不上传</li>
-                  <li>中英日韩四种识别语言可选</li>
-                  <li>识别结果直接进剪贴板，或交给编辑器</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-strip">
-                <img src="assets/images/ocr-actions.png" alt="OCR 智能动作：识别到验证码时提示条直接给出复制按钮" width="652" height="216" loading="lazy">
-                <figcaption>识别到验证码时，提示条直接给出复制按钮</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">分享外观</p>
-                <h3>同一张图，换一种说法</h3>
-                <p>背景、留白、圆角、投影与描边实时预览，一个快捷键套用模板。</p>
-                <ul>
-                  <li>模板与自定义并存，改一下就生效</li>
-                  <li>画布实时预览，所见即导出</li>
-                  <li>复制的是分享图，不是原始截图</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="assets/images/share-appearance.png" alt="编辑器分享外观：画布实时显示背景、留白、圆角与投影" width="1600" height="1000" loading="lazy">
-                <figcaption>编辑器分享外观：画布实时显示背景、留白、圆角与投影</figcaption>
-              </figure>
-            </article>
-            <article class="showcase-card">
-              <div class="showcase-copy">
-                <p class="kicker">录屏与录音</p>
-                <h3>先看清楚在录哪儿</h3>
-                <p>录制范围用红框标出，胶囊控制条浮在最上层，随时能停。</p>
-                <ul>
-                  <li>区域、窗口或全屏</li>
-                  <li>系统声音与麦克风分别开关</li>
-                  <li>保存前可以预览，不合格就重录</li>
-                </ul>
-              </div>
-              <figure class="showcase-visual is-canvas">
-                <img src="assets/images/recording-hud.png" alt="录制 HUD：红色录制范围边框与胶囊控制条" width="1600" height="1013" loading="lazy">
-                <figcaption>录制 HUD：红色录制范围边框与胶囊控制条</figcaption>
-              </figure>
-            </article>
-          </div>
-          <div class="showcase-controls">
-            <button type="button" class="showcase-arrow" data-showcase-prev aria-label="上一个">&#8592;</button>
-            <div class="showcase-dots" data-showcase-dots></div>
-            <button type="button" class="showcase-arrow" data-showcase-next aria-label="下一个">&#8594;</button>
-          </div>
-        </div>
+        <p>资料库按类型和状态整理本机内容。搜索、筛选、排序、批量导出与合并都在这里完成，不需要去 Finder 里逐个目录找文件。</p>
       </div>
-    </section>
-
-
-
-    <section class="section" id="download">
-      <div class="container">
-        <div class="download-card">
-          <div>
-            <p class="kicker" style="color:#AAA0FF">下载</p>
-            <h2>把截图工作流<br>装进 Mac。</h2>
-            <p>Universal（Apple Silicon 与 Intel）。最低 macOS 13.0。首次打开需在「系统设置 → 隐私与安全性」中允许运行。</p>
-            <div class="download-note">固定自签名证书 · Sparkle 原地更新 · SHA-256 校验文件随 Release 提供 · Apache-2.0 许可</div>
-          </div>
-          <div class="download-actions">
-            <a class="primary-button" href="https://github.com/blackkcold/newshot/releases/latest">
-              <svg aria-hidden="true"><use href="#icon-download"/></svg>
-              下载 DMG
-            </a>
-            <div class="download-links">
-              <a href="https://github.com/blackkcold/newshot/releases/latest" target="_blank" rel="noopener">SHA-256</a>
-              <a href="https://github.com/blackkcold/newshot/releases/latest/download/appcast.xml" target="_blank" rel="noopener">appcast</a>
-              <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日志</a>
-            </div>
-          </div>
+      <figure class="lib-shot">
+        <img src="assets/images/library.png" alt="统一资料库：左侧按全部、收藏、类型和状态分类，列表显示最近截图，右侧为选中项的信息与操作" width="1440" height="900" loading="lazy">
+      </figure>
+      <p class="lib-hint">横向滑动查看完整界面</p>
+      <div class="lib-grid">
+        <div class="lib-item">
+          <h3>全部与收藏</h3>
+          <p>四类内容在同一列表；收藏常用条目，之后从「收藏」直接打开。</p>
+          <div class="tags"><span class="tag">All</span><span class="tag">Favourites</span></div>
         </div>
-      </div>
-    </section>
-
-    <section class="section faq" id="faq">
-      <div class="container">
-        <div class="section-head">
-          <p class="kicker">常见问题</p>
-          <h2>装之前，<br>你可能想知道。</h2>
+        <div class="lib-item">
+          <h3>按类型浏览</h3>
+          <p>截图、音频、视频与颜色历史分开浏览；搜索与筛选在切换类型后仍然可用。</p>
+          <div class="tags"><span class="tag">Screenshots</span><span class="tag">Audio</span><span class="tag">Video</span><span class="tag">Colors</span></div>
         </div>
-
-        <details>
-          <summary>首次打开提示「无法验证开发者」怎么办？</summary>
-          <p>打开「系统设置 → 隐私与安全性」，在安全性区域点「仍要打开」，然后再次确认。NewShot 没有 Apple Developer ID，这是自签名应用的正常首次流程；固定证书让后续自动更新不再重复授权。</p>
-        </details>
-
-        <details>
-          <summary>需要哪些系统权限？</summary>
-          <p>「屏幕录制」用于截图、滚动截图、录屏与系统声音；「麦克风」仅在选择麦克风作为录音来源时需要。拒绝某一项只会禁用对应功能。</p>
-        </details>
-
-        <details>
-          <summary>截图或文字会被上传吗？</summary>
-          <p>不会。截图由 ScreenCaptureKit 在本机捕获，OCR 使用 Apple Vision 本地框架，条码使用本地 Vision barcode。没有遥测，没有后台上传。只有你主动检查更新、主动下载 Tesseract 语言包，或明确开启自动检查更新（每天最多一次）时才会联网。</p>
-        </details>
-
-        <details>
-          <summary>支持 Intel Mac 和哪些语言？</summary>
-          <p>Release 提供 Universal 二进制（arm64 + x86_64），最低 macOS 13.0。界面支持简体中文、English、日本語、한국어，并跟随系统语言。</p>
-        </details>
-
-        <details>
-          <summary>历史记录和录屏文件存在哪里？</summary>
-          <p>截图与 OCR 文本在 <code>~/Library/Application Support/SnapGlass/History/v2/</code>，使用 AES-256-GCM 加密；缩略图未加密。录屏 / 录音成品在你选择的录制目录中，未加密。详见 <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">隐私声明</a>。</p>
-        </details>
-
-        <details>
-          <summary>录屏没有声音？</summary>
-          <p>先确认录制来源是显示器、窗口或区域，并开启了系统音频；系统音频需要「屏幕录制」权限。若系统音频启动失败，NewShot 会继续录视频，并在保存后提示「系统音频未能录制，视频已保存」，不会让整段录制作废。</p>
-        </details>
-
-        <details>
-          <summary>和系统截图怎么选？</summary>
-          <p>只需要「截完即复制」时，系统截图足够。需要截图架取用、滚动长图、识别后直接办事、分享外观或录屏录音时，用 NewShot。两者可以共存，快捷键不冲突。</p>
-        </details>
-
-        <details>
-          <summary>如何彻底卸载？</summary>
-          <p>退出 NewShot，把应用拖进废纸篓；如需删除本地数据，再删除 <code>~/Library/Application Support/SnapGlass/</code>、<code>~/Library/Preferences/com.snapglass.app.plist</code> 与 <code>~/Library/Logs/SnapGlass/</code>。录屏 / 录音成品在你选择的录制目录中，需要单独删除。</p>
-        </details>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="./">
-            <span class="logo-mark" aria-hidden="true">
-              <img src="assets/favicon.svg" alt="" width="30" height="30">
-            </span>
-            <span>NewShot</span>
-          </a>
-          <p>离线优先的 macOS 截图、OCR、录屏与录音工具。开源、无遥测、数据留在本机。</p>
+        <div class="lib-item">
+          <h3>删除与恢复</h3>
+          <p>删除内容先进入「最近删除」；中断的录制列在「未完成」，可恢复或清理。</p>
+          <div class="tags"><span class="tag">Recently Deleted</span><span class="tag">Incomplete</span></div>
         </div>
-
-        <nav class="footer-links" aria-label="页脚导航">
-          <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">GitHub</a>
-          <a href="https://github.com/blackkcold/newshot/releases" target="_blank" rel="noopener">Releases</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日志</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">隐私</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">安全</a>
-          <a href="https://github.com/blackkcold/newshot/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0 许可</a>
-        </nav>
-      </div>
-
-      <div class="footer-bottom">
-        <span>© 2026 SnapGlass Contributors · Apache-2.0 License</span>
-        <span>Made with SwiftUI · 与 Apple 无隶属关系</span>
+        <div class="lib-item">
+          <h3>批量处理</h3>
+          <p>多选后批量导出或删除；录屏按段合并。侧栏显示资料库占用的存储。</p>
+          <div class="tags"><span class="tag">Export</span><span class="tag">Merge</span><span class="tag">Storage</span></div>
+        </div>
       </div>
     </div>
-  </footer>
+  </section>
 
-  <script src="assets/app.js" defer></script>
+  <section class="wrap section" id="workflow">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">工作流</p>
+      <h2>截图只是开始</h2>
+      <p>系统截图把图片放在桌面。NewShot 把它放进下一步：挂上架、识别、标注，或者直接拖进正在用的窗口。</p>
+    </div>
+
+    <div class="flow">
+      <article class="flow-step glass" data-reveal>
+        <span class="n">01</span>
+        <h3>截下来</h3>
+        <p>区域、窗口、全屏、所有显示器或滚动长图。松开鼠标，动作栏就在选区旁边。</p>
+      </article>
+      <article class="flow-step glass" data-reveal>
+        <span class="n">02</span>
+        <h3>挂上架</h3>
+        <p>最近几张截图按顺序挂在屏幕边缘。拖动排序，键盘选图，跨屏跟随，空闲时收成细把手。</p>
+      </article>
+      <article class="flow-step glass" data-reveal>
+        <span class="n">03</span>
+        <h3>拖出去</h3>
+        <p>把卡片拖出架体，它就是一个真实文件。落进 Finder、浏览器上传区、微信、飞书或 Slack。</p>
+      </article>
+    </div>
+
+    <figure class="flow-strip glass" data-reveal>
+      <img src="assets/images/action-bar.png" alt="选区动作栏：复制图片、识别条码、编辑截图、置顶图片" width="1015" height="221" loading="lazy">
+      <figcaption><strong>选区动作栏</strong>：复制（↵）、识别条码（S）、编辑（E）、置顶（⌘P）。松手就在选区旁边。</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap section" id="features">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">功能</p>
+      <h2>当前版本的主要功能</h2>
+      <p>每一项都在同一个界面里完成，不需要插件或账号。</p>
+    </div>
+
+    <div class="bento">
+      <article class="tile big glass" data-reveal>
+        <h3>截图与滚动截图</h3>
+        <p>区域、自由圈选、窗口、全屏和所有显示器。滚动长图逐帧采集并拼接，支持混合缩放与 Retina 像素。</p>
+        <div class="art"><img src="assets/images/share-appearance.png" alt="编辑器中的窗口截图与参数面板" width="1280" height="800" loading="lazy"></div>
+      </article>
+      <article class="tile glass" data-reveal>
+        <h3>截图架</h3>
+        <p>按顺序挂在屏幕边缘，拖出即文件。</p>
+        <div class="art"><img src="assets/images/shelf-drag.png" alt="从截图架拖出一张卡片" width="1176" height="516" loading="lazy"></div>
+      </article>
+      <article class="tile glass" data-reveal>
+        <h3>置顶</h3>
+        <p>把选区固定在屏幕上，拖动、缩放、调整透明度。</p>
+        <div class="art"><img class="chip" src="assets/images/action-pin.png" alt="选区动作栏中的置顶图片（⌘P）" width="270" height="140" loading="lazy"></div>
+      </article>
+      <article class="tile wide glass" data-reveal>
+        <h3>OCR 与条码</h3>
+        <p>Apple Vision 在本机识别文字，超大图自动分块；条码支持 QR、Code128、EAN、PDF417、Aztec、DataMatrix。</p>
+        <div class="art"><img src="assets/images/ocr-toast.png" alt="识别到验证码时提示复制" width="544" height="108" loading="lazy"></div>
+      </article>
+      <article class="tile tall glass" data-reveal>
+        <h3>标注与分享外观</h3>
+        <p>7 种工具，完整撤销与重做。背景、留白、圆角、投影、描边实时预览。</p>
+        <div class="art"><img src="assets/images/window-styled.png" alt="应用了分享外观的窗口截图" width="1256" height="856" loading="lazy"></div>
+      </article>
+      <article class="tile wide glass" data-reveal>
+        <h3>录屏与录音</h3>
+        <p>显示器、窗口或区域；系统声音与麦克风分别开关。10 秒检查点、59 分钟分段。</p>
+        <div class="art"><img src="assets/images/recording-hud.png" alt="录屏：红色录制范围与控制条" width="1200" height="760" loading="lazy"></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap demo" id="demo">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">界面演示</p>
+      <h2>识别到内容，直接给出下一步</h2>
+      <p>识别在本机完成。选择下面的示例，查看验证码、链接和邮箱分别对应哪个动作。</p>
+    </div>
+
+    <div class="demo-panel glass" data-reveal>
+      <div class="demo-inner">
+        <div class="demo-visual">
+          <img src="assets/images/ocr-actions.png" alt="识别到验证码时，提示条给出复制按钮" width="652" height="216">
+        </div>
+        <div class="demo-side">
+          <h3>智能动作</h3>
+          <p>示例数据，界面动作与当前版本一致。</p>
+          <div class="samples" role="group" aria-label="示例内容">
+            <button class="sample" type="button" data-kind="code" aria-pressed="true"><span>验证码</span>482 193</button>
+            <button class="sample" type="button" data-kind="link" aria-pressed="false"><span>链接</span>https://github.com/blackkcold/newshot</button>
+            <button class="sample" type="button" data-kind="mail" aria-pressed="false"><span>邮箱</span>hello@example.com</button>
+          </div>
+          <div class="result">
+            <b>识别结果</b>
+            <div id="resultText">验证码 · 复制验证码</div>
+          </div>
+          <p class="demo-note">界面演示：示例数据不会上传，也不会写入历史。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section" id="privacy">
+    <div class="privacy-panel glass" data-reveal>
+      <div class="privacy-copy">
+        <p class="sec-kicker">隐私</p>
+        <h2>识别与数据，<br>都留在本机</h2>
+        <p>没有账号，没有云同步，没有遥测。截图由 ScreenCaptureKit 捕获，OCR 与条码由 Apple Vision 在本机完成；历史记录以 AES-256-GCM 加密，密钥只存在这台 Mac。</p>
+        <div class="promise">
+          <span class="chip">无账号</span>
+          <span class="chip">无云同步</span>
+          <span class="chip">无遥测</span>
+        </div>
+        <div class="privacy-links">
+          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">隐私声明</a>
+          <a href="https://github.com/blackkcold/newshot/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">安全说明</a>
+        </div>
+      </div>
+      <div>
+        <dl class="spec">
+          <div><dt>联网</dt><dd>仅检查更新与下载语言包</dd></div>
+          <div><dt>历史记录</dt><dd>AES-256-GCM，密钥在本机</dd></div>
+          <div><dt>缩略图</dt><dd>不加密，存于本机</dd></div>
+          <div><dt>录屏与录音</dt><dd>保存在你选择的目录，不加密</dd></div>
+          <div><dt>权限</dt><dd>屏幕录制、麦克风，按需申请</dd></div>
+          <div><dt>遥测</dt><dd>无</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap download" id="download">
+    <div class="download-panel glass">
+      <div>
+        <p class="sec-kicker">下载</p>
+        <h2>下载 NewShot</h2>
+        <p class="sub">Universal（Apple Silicon 与 Intel），适用于 macOS 13.0 及以上。Apache-2.0 许可，源码公开。</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/blackkcold/newshot/releases/latest">下载 DMG</a>
+          <a class="btn btn-glass glass" href="https://github.com/blackkcold/newshot/releases/latest">SHA-256</a>
+        </div>
+        <p class="hash">校验文件与 appcast 见 <a href="https://github.com/blackkcold/newshot/releases/latest">GitHub Releases</a>；更新日志见 <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>。</p>
+      </div>
+      <div>
+        <dl class="spec">
+          <div><dt>版本</dt><dd>GitHub Releases 最新版</dd></div>
+          <div><dt>架构</dt><dd>Universal（arm64 + x86_64）</dd></div>
+          <div><dt>系统</dt><dd>macOS 13.0 及以上</dd></div>
+          <div><dt>语言</dt><dd>简体中文、English、日本語、한국어</dd></div>
+          <div><dt>许可</dt><dd>Apache-2.0</dd></div>
+        </dl>
+        <p class="install"><b>首次打开：</b>如果系统提示无法验证开发者，请在「系统设置 → 隐私与安全性」中点击「仍要打开」。NewShot 使用自签名证书，因此需要这一步。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap section faq" id="faq">
+    <div class="sec-head" data-reveal>
+      <p class="sec-kicker">常见问题</p>
+      <h2>装之前，<br>你可能想知道。</h2>
+    </div>
+
+    <div class="faq-list">
+      <details>
+        <summary>首次打开提示「无法验证开发者」怎么办？</summary>
+        <p>打开「系统设置 → 隐私与安全性」，在安全性区域点「仍要打开」，然后再次确认。NewShot 没有 Apple Developer ID，这是自签名应用的正常首次流程；固定证书让后续自动更新不再重复授权。</p>
+      </details>
+      <details>
+        <summary>需要哪些系统权限？</summary>
+        <p>「屏幕录制」用于截图、滚动截图、录屏与系统声音；「麦克风」仅在选择麦克风作为录音来源时需要。拒绝某一项只会禁用对应功能。</p>
+      </details>
+      <details>
+        <summary>截图或文字会被上传吗？</summary>
+        <p>不会。截图由 ScreenCaptureKit 在本机捕获，OCR 使用 Apple Vision 本地框架，条码使用本地 Vision barcode。没有遥测，没有后台上传。只有你主动检查更新、主动下载 Tesseract 语言包，或明确开启自动检查更新（每天最多一次）时才会联网。</p>
+      </details>
+      <details>
+        <summary>支持 Intel Mac 和哪些语言？</summary>
+        <p>Release 提供 Universal 二进制（arm64 + x86_64），最低 macOS 13.0。界面支持简体中文、English、日本語、한국어，并跟随系统语言。</p>
+      </details>
+      <details>
+        <summary>历史记录和录屏文件存在哪里？</summary>
+        <p>截图与 OCR 文本在 <code>~/Library/Application Support/SnapGlass/History/v2/</code>，使用 AES-256-GCM 加密；缩略图未加密。录屏 / 录音成品在你选择的录制目录中，未加密。详见 <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">隐私声明</a>。</p>
+      </details>
+      <details>
+        <summary>录屏没有声音？</summary>
+        <p>先确认录制来源是显示器、窗口或区域，并开启了系统音频；系统音频需要「屏幕录制」权限。若系统音频启动失败，NewShot 会继续录视频，并在保存后提示「系统音频未能录制，视频已保存」，不会让整段录制作废。</p>
+      </details>
+      <details>
+        <summary>如何彻底卸载？</summary>
+        <p>退出 NewShot，把应用拖进废纸篓；如需删除本地数据，再删除 <code>~/Library/Application Support/SnapGlass/</code>、<code>~/Library/Preferences/com.snapglass.app.plist</code> 与 <code>~/Library/Logs/SnapGlass/</code>。录屏 / 录音成品在你选择的录制目录中，需要单独删除。</p>
+      </details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span>NewShot · Apache-2.0 · 数据留在本机</span>
+    <div class="foot-links">
+      <a href="https://github.com/blackkcold/newshot" target="_blank" rel="noopener">源码</a>
+      <a href="https://github.com/blackkcold/newshot/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日志</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/Docs/PRIVACY.md" target="_blank" rel="noopener">隐私声明</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/Docs/SECURITY.md" target="_blank" rel="noopener">安全</a>
+      <a href="https://github.com/blackkcold/newshot/blob/main/LICENSE" target="_blank" rel="noopener">许可</a>
+      <a href="en/" hreflang="en" lang="en">English</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/app.js" defer></script>
 </body>
 </html>
