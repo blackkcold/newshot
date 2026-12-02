@@ -410,6 +410,15 @@ private struct LibraryInspectorPreview: View {
     }
 
     private func load() async {
+        #if DEBUG
+            // The showcase renders demo entries that are not in the encrypted history store.
+            if ProcessInfo.processInfo.environment["SNAPGLASS_SHOWCASE"] == "1",
+                let cached = viewModel.thumbnails[item.id]
+            {
+                image = cached
+                return
+            }
+        #endif
         switch item {
         case .screenshot(let entry):
             guard let history = HistoryActor.shared,

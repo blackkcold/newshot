@@ -114,19 +114,25 @@ private func drawCard(icon: NSImage, canvasWidth: CGFloat, canvasHeight: CGFloat
 
 private func drawBackground(canvasWidth: CGFloat, canvasHeight: CGFloat) {
     let background = NSRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight)
-    srgb("#08080A").setFill()
+    srgb("#FAFAFC").setFill()
     background.fill()
 
     drawRadialGlow(
         center: NSPoint(x: 110, y: 20),
         radius: 560,
-        color: srgb("#5145AE", alpha: 0.34),
+        color: srgb("#8C7EEA", alpha: 0.2),
         canvasHeight: canvasHeight
     )
     drawRadialGlow(
         center: NSPoint(x: designWidth - 90, y: designHeight - 10),
         radius: 500,
-        color: srgb("#AAA0FF", alpha: 0.16),
+        color: srgb("#7DACE8", alpha: 0.16),
+        canvasHeight: canvasHeight
+    )
+    drawRadialGlow(
+        center: NSPoint(x: 520, y: 610),
+        radius: 420,
+        color: srgb("#F0E2D6", alpha: 0.26),
         canvasHeight: canvasHeight
     )
 }
@@ -146,7 +152,7 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
         TextLine(
             text: "NewShot",
             font: .systemFont(ofSize: 29, weight: .bold),
-            color: srgb("#F5F5F7"),
+            color: srgb("#111114"),
             originX: 140,
             top: 64,
             width: 300,
@@ -156,14 +162,14 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
 
     // Availability dot and eyebrow.
     let dot = NSBezierPath(ovalIn: NSRect(x: 74, y: canvasHeight - 145 - 7, width: 7, height: 7))
-    srgb("#AAA0FF").setFill()
+    srgb("#5145AE").setFill()
     dot.fill()
 
     _ = drawText(
         TextLine(
             text: "MACOS · OFFLINE-FIRST · APACHE-2.0",
             font: .systemFont(ofSize: 14, weight: .semibold),
-            color: srgb("#A1A1A6"),
+            color: srgb("#73737D"),
             originX: 92,
             top: 134,
             width: 520,
@@ -177,7 +183,7 @@ private func drawHeadline(canvasHeight: CGFloat) {
         TextLine(
             text: "Beyond a",
             font: .systemFont(ofSize: 74, weight: .bold),
-            color: srgb("#F5F5F7"),
+            color: srgb("#111114"),
             originX: 72,
             top: 178,
             width: 640,
@@ -189,7 +195,7 @@ private func drawHeadline(canvasHeight: CGFloat) {
         TextLine(
             text: "screenshot.",
             font: .systemFont(ofSize: 74, weight: .bold),
-            color: srgb("#AAA0FF"),
+            color: srgb("#5145AE"),
             originX: 72,
             top: 256,
             width: 640,
@@ -202,7 +208,7 @@ private func drawHeadline(canvasHeight: CGFloat) {
         TextLine(
             text: "Capture, create, and share in one workflow.\nRecognition stays on your Mac.",
             font: .systemFont(ofSize: 20, weight: .regular),
-            color: srgb("#A1A1A6"),
+            color: srgb("#6F6F79"),
             originX: 72,
             top: 368,
             width: 560,
@@ -215,20 +221,20 @@ private func drawDomainCapsule(canvasHeight: CGFloat) {
     let domainFont = NSFont.systemFont(ofSize: 15, weight: .semibold)
     let domain = NSAttributedString(
         string: "blackkcold.github.io/",
-        attributes: [.font: domainFont, .foregroundColor: srgb("#C7C7CC")]
+        attributes: [.font: domainFont, .foregroundColor: srgb("#3F3F46")]
     )
     let repo = NSAttributedString(
         string: "newshot",
-        attributes: [.font: domainFont, .foregroundColor: srgb("#AAA0FF")]
+        attributes: [.font: domainFont, .foregroundColor: srgb("#5145AE")]
     )
     let pillText = NSMutableAttributedString()
     pillText.append(domain)
     pillText.append(repo)
     let pillWidth = ceil(pillText.size().width) + 28
     let pillRect = NSRect(x: 72, y: canvasHeight - 484 - 38, width: pillWidth, height: 38)
-    srgb("#FFFFFF", alpha: 0.05).setFill()
+    srgb("#FFFFFF", alpha: 0.62).setFill()
     roundedRect(pillRect, radius: 19).fill()
-    srgb("#FFFFFF", alpha: 0.14).setStroke()
+    srgb("#111114", alpha: 0.10).setStroke()
     let pillBorder = roundedRect(pillRect, radius: 19)
     pillBorder.lineWidth = 1
     pillBorder.stroke()
@@ -242,7 +248,7 @@ private func drawProductNote(canvasHeight: CGFloat) {
         TextLine(
             text: "UNIVERSAL · NO TELEMETRY",
             font: .systemFont(ofSize: 12, weight: .semibold),
-            color: srgb("#8A8A90"),
+            color: srgb("#9B9BA4"),
             originX: 860,
             top: 64,
             width: 270,
@@ -264,13 +270,13 @@ private func drawOrbitIcon(icon: NSImage, canvasHeight: CGFloat) {
                 width: radius * 2,
                 height: radius * 2
             ))
-        srgb("#AAA0FF", alpha: alpha).setStroke()
+        srgb("#5145AE", alpha: alpha).setStroke()
         ring.lineWidth = lineWidth
         ring.stroke()
     }
 
     let shadow = NSShadow()
-    shadow.shadowColor = srgb("#000000", alpha: 0.48)
+    shadow.shadowColor = srgb("#26214A", alpha: 0.20)
     shadow.shadowBlurRadius = 34
     shadow.shadowOffset = NSSize(width: 0, height: -12)
     NSGraphicsContext.saveGraphicsState()
@@ -289,9 +295,9 @@ private func drawOrbitIcon(icon: NSImage, canvasHeight: CGFloat) {
 
 private func drawActionBar(canvasHeight: CGFloat) {
     let barRect = NSRect(x: 786, y: canvasHeight - 520 - 50, width: 326, height: 50)
-    srgb("#1E1E21", alpha: 0.96).setFill()
+    srgb("#FFFFFF", alpha: 0.82).setFill()
     roundedRect(barRect, radius: 14).fill()
-    srgb("#FFFFFF", alpha: 0.1).setStroke()
+    srgb("#111114", alpha: 0.10).setStroke()
     let barBorder = roundedRect(barRect, radius: 14)
     barBorder.lineWidth = 1
     barBorder.stroke()
@@ -308,11 +314,11 @@ private func drawActionBar(canvasHeight: CGFloat) {
         let keyFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
         let labelText = NSAttributedString(
             string: label,
-            attributes: [.font: labelFont, .foregroundColor: srgb("#F5F5F7")]
+            attributes: [.font: labelFont, .foregroundColor: srgb("#111114")]
         )
         let keyText = NSAttributedString(
             string: " " + key,
-            attributes: [.font: keyFont, .foregroundColor: srgb("#AAA0FF", alpha: 0.9)]
+            attributes: [.font: keyFont, .foregroundColor: srgb("#5145AE")]
         )
         labelText.draw(at: NSPoint(x: cursor, y: barRect.minY + 18))
         let labelWidth = labelText.size().width
@@ -356,7 +362,7 @@ private func render(icon: NSImage, output: Output, root: URL) -> Bool {
     NSGraphicsContext.current = context
     context.imageInterpolation = .high
 
-    srgb("#08080A").setFill()
+    srgb("#FAFAFC").setFill()
     NSRect(x: 0, y: 0, width: width, height: height).fill()
 
     let transform = NSAffineTransform()
