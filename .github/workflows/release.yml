@@ -80,10 +80,27 @@ jobs:
             --release-dir .build/release-output \
             --sign
 
+      - name: Rename the app bundle for the NewShot brand
+        run: |
+          # Sparkle finds the bundle inside the update archive by the installed
+          # app's filename, host name, or bundle identifier (Autoupdate/SUInstaller.m).
+          # The bundle identifier stays com.snapglass.app, so 1.12/1.13 clients can
+          # still install this build; installation replaces the contents at the
+          # user's current path, so existing installs keep their filename.
+          #
+          # Renaming after signing is safe: the signature seals the bundle
+          # contents, not the enclosing directory name.
+          mv .build/release-output/SnapGlass.app .build/release-output/NewShot.app
+          bash scripts/verify-build.sh \
+            --app .build/release-output/NewShot.app \
+            --version "${{ steps.version.outputs.version }}" \
+            --build "$(tr -d '[:space:]' < build.txt)" \
+            --require-ed-key
+
       - name: Package .app into .dmg
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          BUILT_APP=".build/release-output/SnapGlass.app"
+          BUILT_APP=".build/release-output/NewShot.app"
           DMG_NAME="NewShot-v${VERSION}.dmg"
 
           DMGBUILD_PYTHON=".build/dmg-tools/bin/python" \
