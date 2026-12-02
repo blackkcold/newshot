@@ -182,6 +182,7 @@ plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents
 6. GitHub Actions `release.yml` 自动触发：
    - 导入签名证书与 EdDSA 私钥，构建并签名 Release
    - 校验签名身份、构建号递增、`CFBundleVersion`
+   - 把 App bundle 改名为 `NewShot.app` 并复验签名（Bundle ID 不变，旧客户端按 bundle ID 兜底更新）
    - 生成 `.dmg` + `.sha256`
    - 下载上一版 DMG 作为差分基准，生成相对上一版的差分包（`.delta`）
    - 生成签名 `appcast.xml`（含 `<sparkle:deltas>`），并用 App 内置公钥验证 DMG 的 EdDSA 签名
@@ -193,10 +194,14 @@ plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents
 
 1. 执行 `./scripts/build.sh --version X.Y.Z`
 2. 创建隔离工具环境：`python3 -m venv .build/dmg-tools && .build/dmg-tools/bin/python -m pip install dmgbuild`
-3. 打包 `.dmg`：`DMGBUILD_PYTHON=.build/dmg-tools/bin/python bash scripts/package-dmg.sh --app release/vX.Y.Z/SnapGlass.app --version X.Y.Z --output-dir release/vX.Y.Z`
-4. 打 tag 并推送
-5. `gh release create vX.Y.Z release/vX.Y.Z/NewShot-vX.Y.Z.dmg release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256 --title "NewShot vX.Y.Z" --notes-file <release-note.md>`
-6. 更新仓库 Social Preview 并校验（见下节）
+3. 复制一份并改名为 `NewShot.app`（构建产物保持 `SnapGlass.app`，DMG 内统一用新名）：
+   ```bash
+   ditto release/vX.Y.Z/SnapGlass.app /tmp/NewShot.app
+   ```
+4. 打包 `.dmg`：`DMGBUILD_PYTHON=.build/dmg-tools/bin/python bash scripts/package-dmg.sh --app /tmp/NewShot.app --version X.Y.Z --output-dir release/vX.Y.Z`
+5. 打 tag 并推送
+6. `gh release create vX.Y.Z release/vX.Y.Z/NewShot-vX.Y.Z.dmg release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256 --title "NewShot vX.Y.Z" --notes-file <release-note.md>`
+7. 更新仓库 Social Preview 并校验（见下节）
 
 ### 纯文档 / 站点改动
 

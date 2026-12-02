@@ -31,6 +31,7 @@ grid_offset = (0, 0)
 grid_spacing = 100
 
 icon_locations = {
-    "SnapGlass.app": (180, 255),
+    # Match whatever bundle name the packaging step passes in.
+    app_path.name: (180, 255),
     "Applications": (620, 255),
 }

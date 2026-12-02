@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- DMG 内的 App bundle 改名为 `NewShot.app`；Bundle ID、可执行文件名、签名身份与安装路径不变。Sparkle 按 bundle ID 兜底匹配，旧客户端仍可更新；已安装用户的文件名保持 `SnapGlass.app`，全新安装得到 `NewShot.app`。
+
 ### Fixed
 - 社交卡片（`site/assets/og.png`、`Docs/images/social-preview.png`）的域名胶囊仍指向 `snapocr`；改为 `newshot`，与站点 canonical 一致。
 
