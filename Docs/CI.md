@@ -10,14 +10,31 @@
 |--------|------|----------|------|
 | CI | `.github/workflows/ci.yml` | push 到 main / PR 到 main | Lint + Build + Test |
 | Release | `.github/workflows/release.yml` | tag `v*` push | 构建 Release + 创建 GitHub Release |
+| Pages | `.github/workflows/pages.yml` | `site/**` 的 push 到 main | 部署官网 |
+| DCO / CLA | `.github/workflows/dco.yml`、`cla.yml` | PR | 提交署名与贡献授权 |
 
 ---
 
 ## CI 工作流
 
-`.github/workflows/ci.yml` 在每次 push 到 `main` 或 PR 时触发，包含以下 jobs：
+`.github/workflows/ci.yml` 在每次 push 到 `main` 或 PR 时触发。
+
+### 调度模型
+
+GitHub 免费计划同时最多运行 **5 个 macOS job**。2026-12-01 的 run `46620210737` 有 13 个 macOS job、25.7 job-minutes，墙钟 12 分钟，`lint` 直到 run 开始 9 分钟后才拿到 runner——时间几乎都花在排队上。
+
+所以 job 数量本身是成本：当前固定 **6 个 macOS job**（`lint`、`build`、3 个 `packages` 分片、`app-tests`），一个 PR 只占用一轮调度。`changes` 与 `unit-test` 跑在 `ubuntu-latest`，不占用 macOS 槽位。
+
+同一个 PR 的新 push 会取消上一轮（`concurrency.cancel-in-progress`）；push 到 `main` 不取消，避免打断合并后的冒烟构建。
+
+### changes
+- 全量 checkout，用 `origin/<base>...HEAD` 三点 diff 判断改动类型
+- `Docs/**`、`*.md`、`site/**` 之外只要有一个文件被改，`code=true`
+- 只改文档/站点的 PR 输出 `code=false`：四个必需检查在 runner 启动后立即成功退出，**这类 PR 正常合并，不需要 admin merge**
+- diff 失败或取不到 base 分支时按 `code=true` 处理（宁可多跑）
 
 ### lint
+- 只在 `code=true` 时执行；仅文档改动时 job 立即成功退出
 - 下载 `.swiftlint-version` 固定的 `portable_swiftlint.zip`，并用 `scripts/check-swiftlint-version.sh` 校验版本
 - 运行 `scripts/check-swift-format.sh`：先校验 `.swift-format-version`，再以 `--strict` 全仓 lint；`.swift-format-budget` 必须保持 0
 - 运行 `swiftlint lint --strict`
@@ -26,16 +43,32 @@
 `swift-format lint`（非 strict）即使有诊断也返回 0，不能作为闸门。包装脚本用 `--strict` 把每条诊断变成 error，并核对诊断数：Phase 2 已把公开 API 文档债务从 698 清到 0，`.swift-format-budget` 锁定 0，任何诊断都会失败；给脚本传路径时同样是零容忍，用于本地迭代。`swift-format` 不通过 Homebrew 安装：runner 镜像自带的 Xcode 工具链就是本地使用的同一二进制，版本不符时失败而不是静默重排。SwiftLint 同理按 `.swiftlint-version` 固定，CI 不再使用 `brew install swiftlint`，避免 runner 解析到不同版本导致同一份代码忽红忽绿。
 
 ### build
-- `xcodegen generate`
-- `xcodebuild -configuration Release build`（无签名）
-- 上传构建产物 artifact（`SnapGlass.app`）
+- `xcodegen generate` + `xcodebuild -configuration Release build`（无签名）
+- 同时跑 `scripts/test-library-cli.sh`：两者都要 checkout + xcodegen，分成两个 job 等于把同一段准备重复两遍
+- 不再上传 `SnapGlass-app` 产物：没有 job 消费它，Release 由 `release.yml` 从源码重新构建
+- 只在 `code=true` 时执行
+
+### packages
+- 9 个 Package 分成 3 个分片，按实测时长配平（各约 5 分钟），而不是按目录字母序：
+
+| 分片 | Package |
+|---|---|
+| `capture` | CaptureCore、AutomationCore |
+| `recognize` | OCRCore、BarcodeCore、LibraryCore |
+| `core` | SharedKit、HistoryCore、ScrollCore、AnnotationCore |
+
+- OCRCore 跳过依赖真实 Vision OCR 的集成测试（`VisionIntegrationTests` 与 `pipelineFallsBackToVisionWhenTesseractDataIsMissing`）：无头 CI runner 上 Vision 首次初始化可能挂起。本地仍完整运行这些测试（见 `scripts/test.sh`）
+- CaptureCore 用 `--no-parallel`：音频/环形缓冲测试使用私有 dispatch queue，在 3-core runner 上与 687 个测试并行可能死锁
+- 任一 Package 测试失败则整个分片失败；只改文档/站点时整个 job 跳过
+
+### app-tests
+- 三个 App scheme 的 `xcodebuild test`（`EditorInteractionTests`、`WindowLifecycleStateTests`、`MenuBarCoachPanelTests`）
+- 15 分钟 timeout：卡住的 runner 变成失败的检查，而不是让 PR 一直等
+- 只在 `code=true` 时执行
 
 ### unit-test
-- 对所有 Packages 执行 `swift test`：
-  - SharedKit / CaptureCore / OCRCore / BarcodeCore / AnnotationCore / ScrollCore / HistoryCore / AutomationCore
-- 任一 Package 测试失败则 job 失败
-- job 与 step 均设置 `timeout-minutes`，避免单个 Package 挂起导致无限等待
-- OCRCore 在 CI 上跳过依赖真实 Vision OCR 的集成测试（`VisionIntegrationTests` 与 `pipelineFallsBackToVisionWhenTesseractDataIsMissing`）：无头 CI runner 上 Vision 首次初始化可能挂起。本地仍完整运行这些测试（见 `scripts/test.sh`）
+- `needs: [changes, packages]` + `if: always()`：自己不跑测试，只把分片结果转成分支保护认识的单一结论
+- `code=true` 要求分片全部 success；`code=false` 要求分片确为 skipped；`changes` 自身失败则判失败
 
 ---
 
@@ -98,8 +131,9 @@ shasum -a 256 SnapGlass-vX.Y.Z.dmg
 
 | Job | Runner | 说明 |
 |-----|--------|------|
-| lint / build / unit-test | `macos-latest` | GitHub 托管的 macOS runner |
-| release | `macos-latest` | GitHub 托管 |
+| `changes` / `unit-test` | `ubuntu-latest` | 只读 diff 与汇总结果，不碰 macOS |
+| `lint` / `build` / `packages` / `app-tests` | `macos-latest` | GitHub 托管的 macOS runner |
+| `release` | `macos-latest` | GitHub 托管 |
 
 `macos-latest` 当前解析到 `macos-26-arm64`（Xcode 26.6）。镜像升级会同时改变工具链里的 `swift-format`，
 届时 lint job 会因版本不符而失败——这是预期行为：先确认新版输出差异，再一次全量格式化并更新
@@ -129,4 +163,4 @@ xcodebuild -project SnapGlass.xcodeproj -scheme SnapGlass -configuration Release
 
 ---
 
-*最后更新: 2026-11-25*
+*最后更新: 2026-12-02*
