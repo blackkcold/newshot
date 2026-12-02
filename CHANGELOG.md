@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-02
+
+### Added
+-
+
+### Fixed
+-
+
+### Changed
+-
+
 ### Changed
 - CI 从 13 个 macOS job 降到 6 个：9 个 package 分片按实测时长合并为 3 个，`library-cli` 合进 `build`，`unit-test` 汇总 job 移到 `ubuntu-latest`。按 run `46620210737` 的口径（13 个 job、25.7 job-minutes、墙钟 12 分钟），一个 PR 现在只占一轮 macOS 调度。
 - 只改 `Docs/`、`*.md`、`site/` 的 PR 不再跑 macOS 矩阵：`changes` job 输出 `code=false`，四个必需检查立即成功退出，这类 PR 恢复正常合并，不再需要 admin merge。
