@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
             echo "Usage: $0 --app PATH --version X.Y.Z --output-dir PATH [--timestamp YYYYMMDDTHHMMSSZ]"
             echo ""
             echo "  --timestamp  可选。UTC 打包时刻，写进 DMG 文件名做区分（实验打包用）。"
-            echo "               缺省时文件名保持正式发布的规范名 SnapGlass-vX.Y.Z.dmg。"
+            echo "               缺省时文件名保持正式发布的规范名 NewShot-vX.Y.Z.dmg。"
             exit 0
             ;;
         *)
@@ -69,9 +69,9 @@ fi
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
 APP_PATH="$(cd "$(dirname "$APP_PATH")" && pwd)/$(basename "$APP_PATH")"
-DMG_NAME="SnapGlass-v${VERSION}.dmg"
+DMG_NAME="NewShot-v${VERSION}.dmg"
 if [[ -n "$TIMESTAMP" ]]; then
-    DMG_NAME="SnapGlass-v${VERSION}-${TIMESTAMP}.dmg"
+    DMG_NAME="NewShot-v${VERSION}-${TIMESTAMP}.dmg"
 fi
 DMG_PATH="$OUTPUT_DIR/$DMG_NAME"
 CHECKSUM_PATH="$DMG_PATH.sha256"
@@ -93,7 +93,7 @@ echo "▸ Creating branded DMG"
     -D "app_path=$APP_PATH" \
     -D "background_path=$BACKGROUND_PATH" \
     -D "icon_path=$APP_PATH/Contents/Resources/AppIcon.icns" \
-    "SnapGlass" \
+    "NewShot" \
     "$DMG_PATH"
 
 (

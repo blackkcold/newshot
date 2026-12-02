@@ -114,14 +114,14 @@ git push origin vX.Y.Z
 
 GitHub Release 页面提供：
 
-- `SnapGlass-vX.Y.Z.dmg` — 安装包
-- `SnapGlass-vX.Y.Z.dmg.sha256` — SHA-256 校验文件
-- `SnapGlass-update.json` — App 检查更新使用的固定名称静态清单
+- `NewShot-vX.Y.Z.dmg` — 安装包
+- `NewShot-vX.Y.Z.dmg.sha256` — SHA-256 校验文件
+- `SnapGlass-update.json` — 1.4.x 旧版客户端使用的固定名称兼容清单
 
 用户验证完整性：
 
 ```bash
-shasum -a 256 SnapGlass-vX.Y.Z.dmg
+shasum -a 256 NewShot-vX.Y.Z.dmg
 # 对比 .sha256 文件内容
 ```
 

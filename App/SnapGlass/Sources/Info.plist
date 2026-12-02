@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleDisplayName</key>
+	<string>NewShot</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleLocalizations</key>
@@ -20,7 +22,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon.icns</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>NewShot</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -39,7 +41,7 @@
 		can never be retroactively signed for already installed copies.
 	-->
 	<key>SUFeedURL</key>
-	<string>https://github.com/blackkcold/snapocr/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/blackkcold/newshot/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>p42P65Q1D3b8IUFkUu6RMjiibnkR6n5X7dCwZb9BgDA=</string>
 	<key>SUAutomaticallyUpdate</key>
@@ -55,6 +57,6 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 SnapGlass Contributors. Licensed under the Apache License 2.0.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>SnapGlass uses the microphone only when you choose a recording source that includes it.</string>
+	<string>NewShot uses the microphone only when you choose a recording source that includes it.</string>
 </dict>
 </plist>

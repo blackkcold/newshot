@@ -144,7 +144,7 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
 
     _ = drawText(
         TextLine(
-            text: "SnapGlass",
+            text: "NewShot",
             font: .systemFont(ofSize: 29, weight: .bold),
             color: srgb("#F5F5F7"),
             originX: 140,
@@ -161,12 +161,12 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
 
     _ = drawText(
         TextLine(
-            text: "MACOS · OFFLINE-FIRST · MIT",
+            text: "MACOS · OFFLINE-FIRST · APACHE-2.0",
             font: .systemFont(ofSize: 14, weight: .semibold),
             color: srgb("#A1A1A6"),
             originX: 92,
             top: 134,
-            width: 420,
+            width: 520,
             tracking: 1.1,
             canvasHeight: canvasHeight
         ))
@@ -175,7 +175,7 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
 private func drawHeadline(canvasHeight: CGFloat) {
     _ = drawText(
         TextLine(
-            text: "Screenshots",
+            text: "Beyond a",
             font: .systemFont(ofSize: 74, weight: .bold),
             color: srgb("#F5F5F7"),
             originX: 72,
@@ -187,7 +187,7 @@ private func drawHeadline(canvasHeight: CGFloat) {
         ))
     _ = drawText(
         TextLine(
-            text: "that go somewhere.",
+            text: "screenshot.",
             font: .systemFont(ofSize: 74, weight: .bold),
             color: srgb("#AAA0FF"),
             originX: 72,
@@ -200,7 +200,7 @@ private func drawHeadline(canvasHeight: CGFloat) {
 
     _ = drawText(
         TextLine(
-            text: "Capture, scrolling capture, OCR, and recording in one\nworkflow. Recognition stays on your Mac.",
+            text: "Capture, create, and share in one workflow.\nRecognition stays on your Mac.",
             font: .systemFont(ofSize: 20, weight: .regular),
             color: srgb("#A1A1A6"),
             originX: 72,

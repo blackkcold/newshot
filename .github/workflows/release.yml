@@ -84,7 +84,7 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           BUILT_APP=".build/release-output/SnapGlass.app"
-          DMG_NAME="SnapGlass-v${VERSION}.dmg"
+          DMG_NAME="NewShot-v${VERSION}.dmg"
 
           DMGBUILD_PYTHON=".build/dmg-tools/bin/python" \
             bash scripts/package-dmg.sh \
@@ -210,9 +210,9 @@ jobs:
           except Exception:
               prev = ""
           if prev:
-              body.append(f"**Full Changelog**: https://github.com/blackkcold/snapocr/compare/{prev}...{tag}")
+              body.append(f"**Full Changelog**: https://github.com/blackkcold/newshot/compare/{prev}...{tag}")
           else:
-              body.append(f"**Release**: https://github.com/blackkcold/snapocr/releases/tag/{tag}")
+              body.append(f"**Release**: https://github.com/blackkcold/newshot/releases/tag/{tag}")
 
           with open(notes_file, "w", encoding="utf-8") as f:
               f.write("\n".join(body).strip() + "\n")
@@ -241,7 +241,7 @@ jobs:
             exit 0
           fi
           mkdir -p .build/appcast-seed
-          gh release download "$PREV_TAG" --pattern 'SnapGlass-*.dmg' --dir .build/appcast-seed
+          gh release download "$PREV_TAG" --pattern '*-v*.dmg' --dir .build/appcast-seed
           gh release download "$PREV_TAG" --pattern 'appcast.xml' --dir .build/appcast-seed
           PREV_BUILD="$(grep -o '<sparkle:version>[0-9]*' .build/appcast-seed/appcast.xml | head -1 | tr -dc '0-9')"
           if [ -z "$PREV_BUILD" ]; then
@@ -268,7 +268,7 @@ jobs:
             --dmg "$DMG_PATH" \
             --notes "${{ steps.notes.outputs.notes_file }}" \
             --output-dir . \
-            --download-prefix "https://github.com/blackkcold/snapocr/releases/download/${{ steps.version.outputs.tag }}/" \
+            --download-prefix "https://github.com/blackkcold/newshot/releases/download/${{ steps.version.outputs.tag }}/" \
             --key-file "$SPARKLE_ED_KEY" \
             ${DELTA_ARGS[@]+"${DELTA_ARGS[@]}"} \
             --require-signed-feed
@@ -300,7 +300,7 @@ jobs:
           shopt -u nullglob
 
           gh release create "$TAG" \
-            --title "$TAG" \
+            --title "NewShot $TAG" \
              --notes-file "${{ steps.notes.outputs.notes_file }}" \
              "$DMG_PATH" \
              "$SHA_PATH" \

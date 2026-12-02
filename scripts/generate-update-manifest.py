@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate and validate SnapGlass's static update manifest."""
+"""Generate and validate NewShot's static update manifest."""
 
 from __future__ import annotations
 
@@ -19,7 +19,12 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--notes-file", required=True, type=Path)
     parser.add_argument("--checksum-file", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--repository", default="blackkcold/snapocr")
+    parser.add_argument("--repository", default="blackkcold/newshot")
+    parser.add_argument(
+        "--asset-name",
+        default=None,
+        help="DMG asset filename; defaults to NewShot-v<version>.dmg",
+    )
     return parser.parse_args()
 
 
@@ -44,7 +49,9 @@ def main() -> None:
     checksum = read_checksum(arguments.checksum_file)
 
     tag = f"v{version}"
-    asset_name = f"SnapGlass-v{version}.dmg"
+    asset_name = arguments.asset_name or f"NewShot-v{version}.dmg"
+    if not re.fullmatch(r"[A-Za-z0-9._-]+\.dmg", asset_name):
+        raise ValueError(f"Invalid DMG asset name: {asset_name}")
     release_base = f"https://github.com/{arguments.repository}/releases"
     manifest = {
         "schemaVersion": 1,

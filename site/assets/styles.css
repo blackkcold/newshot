@@ -1,4 +1,4 @@
-/* SnapGlass landing page — shared styles for the Chinese and English pages. */
+/* NewShot landing page — shared styles for the Chinese and English pages. */
 
 :root {
   color-scheme: light;
@@ -322,6 +322,11 @@ summary:focus-visible {
   line-height: 1.03;
   letter-spacing: -0.045em;
   font-weight: 700;
+}
+
+/* 英文品牌句比中文长，只给英文页收一档字号；中文页保持现状。 */
+html[lang="en"] .hero h1 {
+  font-size: clamp(2rem, 4.4vw, 3.3rem);
 }
 
 .gradient-text {

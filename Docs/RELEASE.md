@@ -75,8 +75,8 @@ release/
 
 仅以下文件可提交到 Git：
 
-- `release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg`
-- `release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg.sha256`
+- `release/vX.Y.Z/NewShot-vX.Y.Z.dmg`
+- `release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256`
 - `release/vX.Y.Z/SnapGlass-update.json`
 - `release/vX.Y.Z/appcast.xml`
 - `release/vX.Y.Z/BUILD_INFO.json`
@@ -146,9 +146,9 @@ DMGBUILD_PYTHON=.build/dmg-tools/bin/python ./scripts/build.sh --dmg --sign
 | 已签名 App 的 `Contents/Info.plist` → `SGBuildTimestamp` | ISO 8601 UTC | `2026-11-18T09:41:07Z` |
 | `BUILD_INFO.json` → `buildDate` | 同上 | `2026-11-18T09:41:07Z` |
 | 实验目录名 | 紧凑 UTC | `release/exp-v1.4.3-20261118T094107Z-a1b2c3/` |
-| 实验 DMG 文件名 | 紧凑 UTC | `SnapGlass-v1.4.3-20261118T094107Z.dmg` |
+| 实验 DMG 文件名 | 紧凑 UTC | `NewShot-v1.13.0-20261202T090000Z.dmg` |
 
-正式发版的 DMG 名保持规范形式 `SnapGlass-vX.Y.Z.dmg`（1.4.x 客户端按此名降级下载），不带时间戳；App 与 `BUILD_INFO.json` 仍然带时间戳。
+正式发版的 DMG 名使用 `NewShot-vX.Y.Z.dmg`，不带时间戳；App 与 `BUILD_INFO.json` 仍然带时间戳。1.4.x 过渡客户端读 `SnapGlass-update.json`，清单里的 `dmgURL` 指向新文件名；占位仓库 `snapocr` 另存一份 `SnapGlass-vX.Y.Z.dmg`，用于无清单时的降级兜底。
 
 从已构建的 App 读回时间戳（不启动 App、不需要证书）：
 
@@ -195,7 +195,7 @@ plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents
 2. 创建隔离工具环境：`python3 -m venv .build/dmg-tools && .build/dmg-tools/bin/python -m pip install dmgbuild`
 3. 打包 `.dmg`：`DMGBUILD_PYTHON=.build/dmg-tools/bin/python bash scripts/package-dmg.sh --app release/vX.Y.Z/SnapGlass.app --version X.Y.Z --output-dir release/vX.Y.Z`
 4. 打 tag 并推送
-5. `gh release create vX.Y.Z release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg release/vX.Y.Z/SnapGlass-vX.Y.Z.dmg.sha256 --title "vX.Y.Z" --notes-file <release-note.md>`
+5. `gh release create vX.Y.Z release/vX.Y.Z/NewShot-vX.Y.Z.dmg release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256 --title "NewShot vX.Y.Z" --notes-file <release-note.md>`
 6. 更新仓库 Social Preview 并校验（见下节）
 
 ### 纯文档 / 站点改动
@@ -232,7 +232,7 @@ swift scripts/generate-social-images.swift
 
    ```bash
    # 1) 卡片图应指向自定义预览（repository-images.githubusercontent.com），而不是默认卡片
-   curl -s -H "Accept: text/html" https://github.com/blackkcold/snapocr \
+   curl -s -H "Accept: text/html" https://github.com/blackkcold/newshot \
      | grep -o 'og:image" content="[^"]*"'
 
    # 2) 下载该图并核对：仓库卡片应为 1280×640
@@ -241,7 +241,7 @@ swift scripts/generate-social-images.swift
    ```
 
 4. **站点 OG 单独校验**：`site/index.html` / `site/en/index.html` 的 `og:image` 指向
-   `https://blackkcold.github.io/snapocr/assets/og.png`（1200×630）。仓库卡片与站点 OG 可以共用设计，
+   `https://blackkcold.github.io/newshot/assets/og.png`（1200×630）。仓库卡片与站点 OG 可以共用设计，
    但不是同一个文件，必须分别更新和校验。
 
 ---
@@ -285,9 +285,9 @@ emoji 分组按 Conventional Commits 前缀映射，详见 [CONTRIBUTING.md](./C
 
 ---
 
-## 静态更新清单
+## 旧版静态更新清单（1.4.x 兼容）
 
-App 检查更新的流程（不调用受匿名 IP 配额限制的 GitHub REST API）：
+v1.4.x 客户端不使用 Sparkle，仍按下面的流程检查更新。仓库改名为 `newshot` 后，旧路径由占位仓库 `snapocr` 继续提供：
 
 1. 通过 `https://github.com/blackkcold/snapocr/releases/latest` 的 302 重定向发现最新稳定版本号；
 2. 若本地版本不落后于最新版，直接判定为「已是最新」，不再请求清单；
@@ -296,8 +296,12 @@ App 检查更新的流程（不调用受匿名 IP 配额限制的 GitHub REST AP
 4. 清单缺失（404，例如无清单的旧版本）时，按 `SnapGlass-v{版本}.dmg` / `.dmg.sha256`
    命名约定确定性降级，下载时仍以 `.sha256` sidecar 做 SHA-256 校验。
 
-每个 GitHub Release 必须包含固定名称的 `SnapGlass-update.json`。清单由
-`scripts/generate-update-manifest.py` 生成，CI 与本地 `release.sh` 共用同一脚本。
+占位仓库 `snapocr` 的最新 Release 同时提供 `appcast.xml`、`SnapGlass-update.json`，以及一份
+`SnapGlass-vX.Y.Z.dmg` 作为第 4 步的兜底；清单里的 `dmgURL` / `checksumURL` 指向
+`blackkcold/newshot`。1.5.0 及以后使用 Sparkle，不再读这个清单。
+
+每个 GitHub Release 仍必须包含固定名称的 `SnapGlass-update.json`，供 1.4.x 客户端使用。
+清单由 `scripts/generate-update-manifest.py` 生成，CI 与本地 `release.sh` 共用同一脚本。
 清单包含版本、Release Notes、DMG/校验文件地址及 SHA-256；禁止手工维护或在清单中写入凭证。
 
 ---
