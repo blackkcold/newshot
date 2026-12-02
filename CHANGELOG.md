@@ -9,17 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.14.0] - 2026-12-02
 
-### Added
--
-
-### Fixed
--
+> 全新安装的 App 名为 `NewShot.app`；已有安装按 Bundle ID 继续原地更新。
 
 ### Changed
--
-
-### Changed
-- DMG 内的 App bundle 改名为 `NewShot.app`；Bundle ID、可执行文件名、签名身份与安装路径不变。Sparkle 按 bundle ID 兜底匹配，旧客户端仍可更新；已安装用户的文件名保持 `SnapGlass.app`，全新安装得到 `NewShot.app`。
+- DMG 内的 App bundle 改名为 `NewShot.app`；Bundle ID、可执行文件名、签名身份与安装路径不变。Sparkle 在文件名与 host 名都不匹配时按 bundle identifier 兜底（`Autoupdate/SUInstaller.m:101-111`），旧客户端仍可更新；安装目标仍是 `host.bundlePath`，已安装用户的文件名保持 `SnapGlass.app`，全新安装得到 `NewShot.app`。
+- 打包脚本的 DMG 图标布局改为按 App 实际文件名定位，不再硬编码 `SnapGlass.app`。
 
 ### Fixed
 - 社交卡片（`site/assets/og.png`、`Docs/images/social-preview.png`）的域名胶囊仍指向 `snapocr`；改为 `newshot`，与站点 canonical 一致。
@@ -890,7 +884,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.14.0...HEAD
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/blackkcold/snapocr/compare/v1.8.0...v1.9.0
