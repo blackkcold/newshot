@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-02
+
+### Added
+-
+
+### Fixed
+-
+
+### Changed
+-
+
 ### Changed
 - DMG 内的 App bundle 改名为 `NewShot.app`；Bundle ID、可执行文件名、签名身份与安装路径不变。Sparkle 按 bundle ID 兜底匹配，旧客户端仍可更新；已安装用户的文件名保持 `SnapGlass.app`，全新安装得到 `NewShot.app`。
 
