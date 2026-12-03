@@ -13,7 +13,12 @@ final class LibraryViewModel: ObservableObject {
     @Published var searchText = ""
     @Published var filter = LibraryFilter()
     @Published var sort: LibrarySort = .newest
-    @Published var viewMode: LibraryViewMode = .list
+    /// Presentation of the current History window.
+    ///
+    /// Initialized from the Settings default when the window opens and never
+    /// written back: switching inside the window is session-only, and closing
+    /// then reopening the window applies the stored default again.
+    @Published var viewMode: LibraryViewMode = .grid
     @Published var selectedItemID: String?
     @Published var selection: Set<String> = []
     @Published var isSelecting = false
@@ -84,6 +89,7 @@ final class LibraryViewModel: ObservableObject {
         self.deletionService = RecordingDeletionService(metadataStore: metadataStore)
         self.exportService = LibraryExportService()
         self.mergeService = RecordingMergeService()
+        self.viewMode = LibraryViewModePreference.mode()
     }
 
     // MARK: - Feedback

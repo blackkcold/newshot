@@ -1,4 +1,5 @@
 import LibraryCore
+import SharedKit
 import SwiftUI
 
 // MARK: - Header
@@ -7,6 +8,12 @@ struct LibraryHeader: View {
     @ObservedObject var viewModel: LibraryViewModel
     let isWide: Bool
     let openInspector: () -> Void
+
+    /// The search index only contains OCR text when the user asked history to
+    /// store it. The placeholder says so instead of promising a search that the
+    /// default privacy setting cannot deliver.
+    @AppStorage(PreferenceKeys.historySaveFullText)
+    private var storesFullText = PreferenceDefaults.historySaveFullText
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,18 +37,23 @@ struct LibraryHeader: View {
                         Text("Last 7 days").tag(LibraryDateRange.last7Days)
                         Text("Last 30 days").tag(LibraryDateRange.last30Days)
                     }
-                    Picker("Duration", selection: $viewModel.filter.duration) {
-                        Text("Any duration").tag(LibraryDurationFilter.any)
-                        Text("Under 1 min").tag(LibraryDurationFilter.underOneMinute)
-                        Text("1–10 min").tag(LibraryDurationFilter.oneToTenMinutes)
-                        Text("10–60 min").tag(LibraryDurationFilter.tenToSixtyMinutes)
-                        Text("Over 1 hour").tag(LibraryDurationFilter.overOneHour)
-                    }
-                    Picker("Status", selection: $viewModel.filter.status) {
-                        Text("Any status").tag(LibraryStatusFilter.any)
-                        Text("Complete").tag(LibraryStatusFilter.complete)
-                        Text("Partial").tag(LibraryStatusFilter.partial)
-                        Text("Offline").tag(LibraryStatusFilter.offline)
+                    // Duration and status describe recordings only. Offering
+                    // them in All would quietly filter screenshots out of the
+                    // unified list, so they live in the recording sections.
+                    if viewModel.supportsRecordingFilters {
+                        Picker("Duration", selection: $viewModel.filter.duration) {
+                            Text("Any duration").tag(LibraryDurationFilter.any)
+                            Text("Under 1 min").tag(LibraryDurationFilter.underOneMinute)
+                            Text("1–10 min").tag(LibraryDurationFilter.oneToTenMinutes)
+                            Text("10–60 min").tag(LibraryDurationFilter.tenToSixtyMinutes)
+                            Text("Over 1 hour").tag(LibraryDurationFilter.overOneHour)
+                        }
+                        Picker("Status", selection: $viewModel.filter.status) {
+                            Text("Any status").tag(LibraryStatusFilter.any)
+                            Text("Complete").tag(LibraryStatusFilter.complete)
+                            Text("Partial").tag(LibraryStatusFilter.partial)
+                            Text("Offline").tag(LibraryStatusFilter.offline)
+                        }
                     }
                     Toggle("Favourites only", isOn: $viewModel.filter.favouritesOnly)
                     Divider()
@@ -73,8 +85,12 @@ struct LibraryHeader: View {
                     viewModel.section != .recentlyDeleted
                 {
                     Picker("View", selection: $viewModel.viewMode) {
-                        Image(systemName: "list.bullet").tag(LibraryViewMode.list)
-                        Image(systemName: "square.grid.2x2").tag(LibraryViewMode.grid)
+                        Image(systemName: "list.bullet")
+                            .accessibilityLabel(Text("List"))
+                            .tag(LibraryViewMode.list)
+                        Image(systemName: "square.grid.2x2")
+                            .accessibilityLabel(Text("Gallery"))
+                            .tag(LibraryViewMode.grid)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -89,16 +105,25 @@ struct LibraryHeader: View {
                     }
                     .accessibilityIdentifier("library.select")
                     .frame(minHeight: 28)
-                }
 
-                if isWide {
-                    Button(action: openInspector) {
-                        Image(systemName: "sidebar.right")
-                            .frame(width: 22, height: 22)
+                    // Details are demand-driven. In a wide window this toggles
+                    // the side panel; in a narrow window it opens the sheet. A
+                    // narrow window only grows the button once there is a
+                    // selection, which keeps the crowded header readable while
+                    // browsing and still gives the sheet an obvious trigger.
+                    if isWide || viewModel.selectedItem != nil {
+                        Button(action: openInspector) {
+                            Image(systemName: isWide ? "sidebar.right" : "info.circle")
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.borderless)
+                        .help(isWide ? Text("Toggle inspector") : Text("Show Details"))
+                        .accessibilityLabel(
+                            isWide ? Text("Toggle inspector") : Text("Show Details")
+                        )
+                        .accessibilityIdentifier("library.details")
+                        .disabled(viewModel.selectedItem == nil)
                     }
-                    .buttonStyle(.borderless)
-                    .help("Toggle inspector")
-                    .disabled(viewModel.selectedItem == nil)
                 }
 
                 if viewModel.isRefreshing {
@@ -130,7 +155,7 @@ struct LibraryHeader: View {
         HStack(spacing: 5) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("Search title, date or OCR text", text: $viewModel.searchText)
+            TextField(searchPlaceholder, text: $viewModel.searchText)
                 .textFieldStyle(.plain)
                 .font(DS.Typography.body)
                 .accessibilityIdentifier("library.search")
@@ -154,6 +179,15 @@ struct LibraryHeader: View {
             in: RoundedRectangle(cornerRadius: 7, style: .continuous)
         )
         .frame(minWidth: 150, idealWidth: 220, maxWidth: 260)
+    }
+
+    /// Search covers the title, source app, window title and tags. OCR text is
+    /// only searchable while history stores it, which is off by default, so the
+    /// default placeholder does not promise it.
+    private var searchPlaceholder: LocalizedStringKey {
+        storesFullText
+            ? "Search titles, apps, windows, tags and OCR text"
+            : "Search titles, apps, windows and tags"
     }
 
     private var activeFilterChips: some View {

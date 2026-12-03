@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-03
+
+> 本版两项新功能：快捷菜单的圆环顺序编辑器，以及历史资料库的默认打开方式。
+
+### Added
+- 快捷菜单设置新增圆环排序编辑器：拖动圆环或「隐藏动作」列表调整顺序，跨可见/隐藏边界时交换而非改变显示数量；支持 Move to Position、⌘Z 撤销与 Esc 取消，拖放仅在松手时提交一次。
+- 历史资料库新增「默认打开方式」（图墙/列表），首次默认图墙；窗口内切换只对当前窗口生效，关闭重开时恢复默认。
+
+### Changed
+- 历史图墙的截图缩略图改为等比完整显示、不裁切，保留按天分组、录音波形与录屏封面；所有媒体分区共用当前视图，切换视图时保留搜索、筛选与选中，并恢复键盘焦点。
+- 历史库交互改为单击仅选中、详情按需打开：宽窗使用侧栏、窄窗使用 sheet，支持方向键导航、`⌘I` 显示详情与空格 Quick Look，原有批量与快捷键保持不变。
+- 搜索占位按「保存完整 OCR 文本」开关显示真实可搜范围；时长/状态筛选只在录音/录屏分区出现，All 中不再静默排除截图。
+- 快捷菜单圆环编辑器的拖动浮层针对紧凑窗口调整：浮层悬在编辑器整体之上并跟随指针、不拦截命中；拖动期间以开始时的「已隐藏」行落点为准，窗口宽度变化不会让落点漂移。
+
 ## [1.14.0] - 2026-12-02
 
 > 全新安装的 App 名为 `NewShot.app`；已有安装按 Bundle ID 继续原地更新。
@@ -884,7 +898,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.15.1...HEAD
+[1.15.1]: https://github.com/blackkcold/newshot/compare/v1.14.0...v1.15.1
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/blackkcold/snapocr/compare/v1.8.0...v1.9.0

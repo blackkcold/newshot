@@ -26,6 +26,8 @@ struct QuickMenuPreferencesCard: View {
     @State private var size = FogMenuPreferences.size()
     /// The stored live-blur radius, applied on the next opening.
     @State private var blurRadius = FogMenuPreferences.blurRadius()
+    /// Whether the spacious ring order editor is presented.
+    @State private var isEditingOrder = false
 
     /// Explains that the blur is composited live and no pixels are captured.
     private static let blurCaption: LocalizedStringKey =
@@ -99,13 +101,8 @@ struct QuickMenuPreferencesCard: View {
                 .fixedSize()
             }
 
-            VStack(spacing: 0) {
-                ForEach(Array(configuration.order.enumerated()), id: \.element) { index, action in
-                    actionRow(action: action, index: index)
-                    if index < configuration.order.count - 1 {
-                        Divider()
-                    }
-                }
+            QuickMenuOrderSummary(configuration: configuration, size: size) {
+                isEditingOrder = true
             }
 
             PreferencesCardCaption(
@@ -230,6 +227,9 @@ struct QuickMenuPreferencesCard: View {
         .onAppear {
             syncShortcutAndConflict()
         }
+        .sheet(isPresented: $isEditingOrder) {
+            QuickMenuRingEditorSheet(configuration: $configuration, size: size)
+        }
     }
 
     // MARK: - Shortcut status
@@ -259,78 +259,7 @@ struct QuickMenuPreferencesCard: View {
         }
     }
 
-    // MARK: - Action rows
-
-    /// One configurable action with reorder buttons.
-    ///
-    /// Hidden rows keep their buttons: a hidden action must still be movable into
-    /// view, otherwise the order would be half-editable.
-    ///
-    /// - Parameters:
-    ///   - action: The action shown in this row.
-    ///   - index: Its position in the full order.
-    /// - Returns: The row view.
-    private func actionRow(action: FogMenuActionID, index: Int) -> some View {
-        let isHidden = index >= configuration.itemCount
-
-        return HStack(spacing: 10) {
-            Image(systemName: action.systemImageName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 18)
-
-            Text(LocalizedStringKey(action.localizationKey))
-                .font(.body)
-                .foregroundStyle(.primary)
-
-            if isHidden {
-                Text("Hidden")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(.quaternary.opacity(0.4), in: Capsule())
-            }
-
-            Spacer(minLength: 0)
-
-            Button {
-                move(action, by: -1)
-            } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.borderless)
-            .controlSize(.small)
-            .disabled(index == 0)
-            .accessibilityLabel(Text(verbatim: moveLabel(for: action, upward: true)))
-
-            Button {
-                move(action, by: 1)
-            } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.borderless)
-            .controlSize(.small)
-            .disabled(index == configuration.order.count - 1)
-            .accessibilityLabel(Text(verbatim: moveLabel(for: action, upward: false)))
-        }
-        .padding(.vertical, 4)
-        .opacity(isHidden ? 0.55 : 1)
-    }
-
     // MARK: - Actions
-
-    /// Moves an action by one slot, keeping every other action in place.
-    ///
-    /// - Parameters:
-    ///   - action: The action to move.
-    ///   - offset: `-1` up, `1` down.
-    private func move(_ action: FogMenuActionID, by offset: Int) {
-        guard let index = configuration.order.firstIndex(of: action) else { return }
-        let target = index + offset
-        guard configuration.order.indices.contains(target) else { return }
-        configuration.order.swapAt(index, target)
-    }
 
     /// Writes the working copy and re-applies the hot key registration.
     private func persist() {
@@ -398,16 +327,5 @@ struct QuickMenuPreferencesCard: View {
         size = FogMenuPreferences.size()
         blurRadius = FogMenuPreferences.blurRadius()
         syncShortcutAndConflict()
-    }
-
-    /// VoiceOver label for a reorder button.
-    ///
-    /// - Parameters:
-    ///   - action: The action being moved.
-    ///   - upward: Whether the button moves the action up.
-    /// - Returns: A localized sentence naming the action.
-    private func moveLabel(for action: FogMenuActionID, upward: Bool) -> String {
-        let name = AppLocalization.string(action.localizationKey)
-        return AppLocalization.string(upward ? "Move %@ up" : "Move %@ down", name)
     }
 }

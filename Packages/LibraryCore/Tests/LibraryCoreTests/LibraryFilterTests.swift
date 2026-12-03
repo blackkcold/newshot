@@ -71,6 +71,24 @@ struct LibraryFilterTests {
                 date: now, duration: 3_600, status: .complete, isFavourite: false, locationPath: nil, now: now))
     }
 
+    @Test("Recording-only criteria skip items without a duration or status")
+    func recordingCriteriaSkipScreenshots() {
+        // The unified library mixes screenshots with recordings. A duration or
+        // status filter must not silently exclude a screenshot, which has
+        // neither value.
+        let filter = LibraryFilter(duration: .underOneMinute, status: .partial)
+        #expect(
+            filter.matches(
+                date: now,
+                duration: nil,
+                status: nil,
+                isFavourite: false,
+                locationPath: nil,
+                now: now
+            )
+        )
+    }
+
     @Test("Date and status filters reject mismatches")
     func dateAndStatus() {
         let calendar = Calendar(identifier: .gregorian)

@@ -269,6 +269,24 @@
 "Hidden" = "숨김";
 "Move %@ up" = "%@ 위로 이동";
 "Move %@ down" = "%@ 아래로 이동";
+"Quick Menu Order" = "빠른 메뉴 순서";
+"Edit Quick Menu Order" = "빠른 메뉴 순서 편집";
+"Click the ring to edit the order." = "링을 클릭하여 순서를 편집하십시오.";
+"Hidden actions: %lld" = "숨긴 동작: %lld";
+"Hidden Actions" = "숨긴 동작";
+"No hidden actions." = "숨긴 동작이 없습니다.";
+"Move to Position" = "위치로 이동";
+"Position %d" = "위치 %d";
+"Position %d of %d" = "%d번째 위치(총 %d개)";
+"%@, position %d of %d" = "%@, %d번째 위치(총 %d개)";
+"Drag actions around the ring. Drop one on a slot to take that position." =
+    "링에서 동작을 드래그하여 슬롯에 놓으면 해당 위치로 이동합니다.";
+"Dragging between the ring and Hidden swaps the two actions." =
+    "링과 '숨김' 사이로 드래그하면 두 동작이 서로 바뀝니다.";
+"Drag within Hidden to reorder." = "'숨김' 안에서 드래그하여 순서를 바꿀 수 있습니다.";
+"Drag to reorder, or use Move to Position." = "드래그하여 순서를 바꾸거나 '위치로 이동'을 사용하십시오.";
+"Changes are saved when you drop an action. Press Escape to cancel a drag." =
+    "동작을 놓으면 저장됩니다. Esc를 누르면 드래그가 취소됩니다.";
 "Reset Quick Menu" = "빠른 메뉴 초기화";
 "Unavailable actions keep their position and appear dimmed." = "사용할 수 없는 동작은 위치를 유지한 채 흐리게 표시됩니다.";
 "Quick Menu Preview" = "빠른 메뉴 미리보기";
@@ -1130,6 +1148,14 @@
 "Name" = "이름";
 "Toggle inspector" = "검사기 전환";
 "Search title, date or OCR text" = "제목, 날짜 또는 OCR 텍스트 검색";
+"Gallery" = "갤러리";
+"List" = "목록";
+"Default view" = "기본 보기";
+"History Window" = "기록 창";
+"Used when the History window opens. A view switch inside the window only lasts for that window." = "기록 창을 열 때 사용됩니다. 창 안에서 전환한 보기는 해당 창에서만 유지됩니다.";
+"Show Details" = "세부 정보 보기";
+"Search titles, apps, windows and tags" = "제목, 앱, 창 및 태그 검색";
+"Search titles, apps, windows, tags and OCR text" = "제목, 앱, 창, 태그 및 OCR 텍스트 검색";
 "Loading library…" = "라이브러리 불러오는 중…";
 "Library unavailable" = "라이브러리를 사용할 수 없습니다";
 "No results" = "결과 없음";

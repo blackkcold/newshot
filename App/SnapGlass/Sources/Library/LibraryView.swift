@@ -12,7 +12,11 @@ struct LibraryView: View {
     @StateObject private var viewModel = LibraryViewModel()
     @StateObject private var rootWatcher = LibraryRootWatcher()
     @ObservedObject private var deepLink = LibraryDeepLink.shared
-    @State private var showInspectorSheet = false
+    /// SwiftUI may reuse the History window (and this view model) when the user
+    /// closes and reopens it. Remembering the close is what makes the Settings
+    /// default apply again without resetting a view switch during the same
+    /// window session.
+    @State private var windowClosedSinceLastAppear = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -25,11 +29,7 @@ struct LibraryView: View {
                         viewModel: viewModel,
                         isWide: isWide,
                         openInspector: {
-                            if isWide {
-                                viewModel.isInspectorPresented.toggle()
-                            } else {
-                                showInspectorSheet = true
-                            }
+                            viewModel.toggleDetails()
                         }
                     )
                     Divider().opacity(0.55)
@@ -66,7 +66,7 @@ struct LibraryView: View {
                     LibraryContent(
                         viewModel: viewModel,
                         captureViewModel: captureViewModel,
-                        isInspectorSheetPresented: showInspectorSheet
+                        isInspectorSheetPresented: detailsSheetIsPresented(isWide: isWide)
                     )
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -91,7 +91,15 @@ struct LibraryView: View {
                 }
             }
             .animation(.easeInOut(duration: DS.Motion.base), value: viewModel.isInspectorPresented)
-            .sheet(isPresented: $showInspectorSheet) {
+            .onChange(of: isWide) { _ in
+                // Crossing the width threshold changes the details surface. Close
+                // it instead of letting a side panel turn into an unexpected
+                // sheet (or the reverse) while the user is resizing.
+                if viewModel.isInspectorPresented {
+                    viewModel.isInspectorPresented = false
+                }
+            }
+            .sheet(isPresented: detailsSheetBinding(isWide: isWide)) {
                 if let item = viewModel.selectedItem {
                     LibraryInspector(
                         viewModel: viewModel,
@@ -119,22 +127,40 @@ struct LibraryView: View {
         }
         .task { await viewModel.load() }
         .onAppear {
+            // A fresh view model already read the default in `init`; this path
+            // covers a reused History window that was closed and reopened.
+            if windowClosedSinceLastAppear {
+                viewModel.applyStoredDefaultViewMode()
+                // Also repeated from `onDisappear`: if the window teardown ever
+                // skipped that callback, a reused window still opens on
+                // browsing rather than resurrecting the last details sheet.
+                viewModel.isInspectorPresented = false
+            }
+            windowClosedSinceLastAppear = false
             rootWatcher.start(
                 roots: RecordingExportRoots.current().map(\.root)
             )
+            if let request = deepLink.consume() {
+                viewModel.handleDeepLink(request)
+            }
         }
         .onDisappear {
+            windowClosedSinceLastAppear = true
+            // Do not keep a details surface alive across a window close. If the
+            // view model survives, the next open starts with browsing only.
+            viewModel.isInspectorPresented = false
             rootWatcher.stop()
+        }
+        .onChange(of: viewModel.filter) { _ in
+            // A filter can hide the item whose details are open. Close the
+            // surface rather than leaving it pointing at something the list no
+            // longer shows; the selection itself is kept.
+            viewModel.closeDetailsIfSelectionIsHidden()
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .recordingLibraryDidChange)
         ) { _ in
             Task { await viewModel.refresh() }
-        }
-        .onAppear {
-            if let request = deepLink.consume() {
-                viewModel.handleDeepLink(request)
-            }
         }
         .onChange(of: deepLink.request) { request in
             guard let request else { return }
@@ -145,5 +171,25 @@ struct LibraryView: View {
             Task { await viewModel.refreshScreenshots() }
         }
         .toast(message: $viewModel.toastMessage, edge: .bottom)
+    }
+
+    /// A narrow window presents details as a sheet, and only while there is an
+    /// item to show. Wide windows use the side panel instead.
+    private func detailsSheetIsPresented(isWide: Bool) -> Bool {
+        !isWide && viewModel.isInspectorPresented && viewModel.selectedItem != nil
+    }
+
+    /// Dismissing the sheet (Escape, swipe or the inspector's close button) also
+    /// clears the model state, so the next selection does not reopen details on
+    /// its own.
+    private func detailsSheetBinding(isWide: Bool) -> Binding<Bool> {
+        Binding(
+            get: { detailsSheetIsPresented(isWide: isWide) },
+            set: { isPresented in
+                if !isPresented {
+                    viewModel.isInspectorPresented = false
+                }
+            }
+        )
     }
 }

@@ -75,6 +75,12 @@ struct LibraryContent: View {
                 isGridFocused = true
             }
         }
+        .onChange(of: viewModel.viewMode) { _ in
+            // The list and gallery are different ScrollViews, so swapping them
+            // can drop keyboard focus. Restore it so arrows and space keep
+            // working immediately after a view switch.
+            isGridFocused = true
+        }
     }
 
     // MARK: - Keyboard commands
@@ -126,6 +132,8 @@ struct LibraryContent: View {
             quickLookSelected()
         case .open:
             openSelectedItem()
+        case .details:
+            viewModel.toggleDetails()
         case .export:
             if !viewModel.isSelecting || viewModel.selection.isEmpty {
                 guard let id = viewModel.selectedItemID else { return }
@@ -149,6 +157,7 @@ struct LibraryContent: View {
         switch command {
         case .preview: return " "
         case .open: return .return
+        case .details: return "i"
         case .export: return "e"
         case .delete: return .delete
         case .favourite: return "f"

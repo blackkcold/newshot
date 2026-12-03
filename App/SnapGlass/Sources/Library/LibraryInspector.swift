@@ -77,6 +77,8 @@ struct LibraryInspector: View {
             .buttonStyle(.plain)
 
             Button {
+                // The sheet binding, the wide panel and the Escape key all end
+                // up at this one state value.
                 viewModel.isInspectorPresented = false
             } label: {
                 Image(systemName: "xmark")
@@ -84,6 +86,7 @@ struct LibraryInspector: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Close"))
         }
     }
 

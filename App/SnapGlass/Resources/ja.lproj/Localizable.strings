@@ -269,6 +269,24 @@
 "Hidden" = "非表示";
 "Move %@ up" = "%@ を上へ移動";
 "Move %@ down" = "%@ を下へ移動";
+"Quick Menu Order" = "クイックメニューの順序";
+"Edit Quick Menu Order" = "クイックメニューの順序を編集";
+"Click the ring to edit the order." = "リングをクリックして順序を編集します。";
+"Hidden actions: %lld" = "非表示のアクション：%lld";
+"Hidden Actions" = "非表示のアクション";
+"No hidden actions." = "非表示のアクションはありません。";
+"Move to Position" = "位置へ移動";
+"Position %d" = "位置 %d";
+"Position %d of %d" = "%d / %d の位置";
+"%@, position %d of %d" = "%@、%d / %d の位置";
+"Drag actions around the ring. Drop one on a slot to take that position." =
+    "リング上でアクションをドラッグし、スロットにドロップするとその位置になります。";
+"Dragging between the ring and Hidden swaps the two actions." =
+    "リングと「非表示」の間でドラッグすると、2 つのアクションが入れ替わります。";
+"Drag within Hidden to reorder." = "「非表示」内でドラッグすると並べ替えられます。";
+"Drag to reorder, or use Move to Position." = "ドラッグで並べ替え、または「位置へ移動」を使用します。";
+"Changes are saved when you drop an action. Press Escape to cancel a drag." =
+    "アクションをドロップすると保存されます。Esc でドラッグをキャンセルします。";
 "Reset Quick Menu" = "クイックメニューをリセット";
 "Unavailable actions keep their position and appear dimmed." = "使用できないアクションは位置を保ったまま淡色表示になります。";
 "Quick Menu Preview" = "クイックメニュープレビュー";
@@ -1130,6 +1148,14 @@
 "Name" = "名前";
 "Toggle inspector" = "インスペクタを切り替え";
 "Search title, date or OCR text" = "タイトル、日付、OCR テキストを検索";
+"Gallery" = "ギャラリー";
+"List" = "リスト";
+"Default view" = "デフォルト表示";
+"History Window" = "履歴ウインドウ";
+"Used when the History window opens. A view switch inside the window only lasts for that window." = "履歴ウインドウを開くときに使用します。ウインドウ内での表示切り替えは、そのウインドウ内だけに適用されます。";
+"Show Details" = "詳細を表示";
+"Search titles, apps, windows and tags" = "タイトル、アプリ、ウインドウ、タグを検索";
+"Search titles, apps, windows, tags and OCR text" = "タイトル、アプリ、ウインドウ、タグ、OCR テキストを検索";
 "Loading library…" = "ライブラリを読み込み中…";
 "Library unavailable" = "ライブラリを利用できません";
 "No results" = "結果がありません";

@@ -27,6 +27,7 @@ extension LibraryViewModel {
         recordingGroups = loadedSnapshot.groups
         sessionGroups = loadedSnapshot.sessionGroups
         offlineRoots = loadedSnapshot.offlineRoots
+        reconcileSelectionAfterReload()
         await loadTrash()
         if let colorHistory = ColorHistoryStore.shared {
             let count = await colorHistory.count()
@@ -63,8 +64,17 @@ extension LibraryViewModel {
         section = group.kind == .audio ? .audio : .video
         selectedItemID = group.id
         expandedGroupIDs.insert(group.id)
-        isInspectorPresented = true
-        if request.action == .merge {
+        switch request.action {
+        case .select:
+            // A deep link while another sheet is open must not queue a second
+            // sheet. The item stays selected; details can be opened afterwards.
+            isInspectorPresented = !hasPresentedSheet
+        case .merge:
+            // The merge sheet is already a complete surface. Do not leave the
+            // details state armed behind it: in a narrow window that would try
+            // to present two sheets from the same update, and reopening details
+            // after the merge sheet closed would be a surprise.
+            isInspectorPresented = false
             isShowingMergeSheet = true
         }
     }
@@ -75,6 +85,26 @@ extension LibraryViewModel {
 
     func refreshScreenshots() async {
         screenshots = await loadScreenshots()
+        closeDetailsIfSelectionIsHidden()
+    }
+
+    /// Drops a selection that no longer exists after a full reload, and closes
+    /// details instead of leaving a panel or sheet pointed at a deleted item.
+    private func reconcileSelectionAfterReload() {
+        guard let selectedItemID else { return }
+        guard !allItems.contains(where: { $0.id == selectedItemID }) else { return }
+        self.selectedItemID = nil
+        isInspectorPresented = false
+    }
+
+    /// A search, filter or paging refresh can hide the selected item without
+    /// deleting it. Keep the selection ID (clearing the search brings it back)
+    /// but close the details surface so it never floats over a list that no
+    /// longer contains the item.
+    func closeDetailsIfSelectionIsHidden() {
+        guard isInspectorPresented, let selectedItemID else { return }
+        guard !filteredItems.contains(where: { $0.id == selectedItemID }) else { return }
+        isInspectorPresented = false
     }
 
     func searchTextChanged() {
@@ -175,23 +205,17 @@ extension LibraryViewModel {
                     return false
                 }
 
-                if filter.favouritesOnly, !item.isFavourite { return false }
-
-                if case .screenshot = item,
-                    filter.duration != .any || filter.status != .any
-                {
-                    return false
-                }
-
-                let status = item.recordingGroup?.state.filterValue ?? .complete
-                let location = item.recordingGroup?.roots.first?.path
+                // Duration and status only describe recordings. Passing `nil`
+                // for a screenshot skips those two criteria instead of treating
+                // it as a zero-length complete recording and filtering it out.
+                let group = item.recordingGroup
                 guard
                     filter.matches(
                         date: item.date,
-                        duration: item.duration ?? 0,
-                        status: status,
+                        duration: group?.duration,
+                        status: group.map { $0.state.filterValue },
                         isFavourite: item.isFavourite,
-                        locationPath: location
+                        locationPath: group?.roots.first?.path
                     )
                 else { return false }
 
@@ -216,6 +240,12 @@ extension LibraryViewModel {
                 items: (grouped[day] ?? []).sorted(by: sortComparator)
             )
         }
+    }
+
+    /// Item identifiers in the order currently drawn: day sections, then the
+    /// active sort within each day. Arrow-key movement walks this list.
+    var visibleItemIDs: [String] {
+        daySections.flatMap { $0.items.map(\.id) }
     }
 
     var selectedItem: LibraryCore.LibraryItem? {

@@ -269,6 +269,24 @@
 "Hidden" = "已隐藏";
 "Move %@ up" = "将 %@ 上移";
 "Move %@ down" = "将 %@ 下移";
+"Quick Menu Order" = "快捷菜单顺序";
+"Edit Quick Menu Order" = "编辑快捷菜单顺序";
+"Click the ring to edit the order." = "点击圆环编辑顺序。";
+"Hidden actions: %lld" = "已隐藏的操作：%lld";
+"Hidden Actions" = "已隐藏的操作";
+"No hidden actions." = "没有已隐藏的操作。";
+"Move to Position" = "移动到位置";
+"Position %d" = "位置 %d";
+"Position %d of %d" = "第 %d 位，共 %d 位";
+"%@, position %d of %d" = "%@，第 %d 位，共 %d 位";
+"Drag actions around the ring. Drop one on a slot to take that position." =
+    "沿圆环拖动操作，拖到某个槽位即可占据该位置。";
+"Dragging between the ring and Hidden swaps the two actions." =
+    "在圆环与“已隐藏”之间拖动会互换两个操作。";
+"Drag within Hidden to reorder." = "在“已隐藏”中拖动可重新排序。";
+"Drag to reorder, or use Move to Position." = "拖动可重新排序，或使用“移动到位置”。";
+"Changes are saved when you drop an action. Press Escape to cancel a drag." =
+    "松开操作后保存。按 Esc 取消拖动。";
 "Reset Quick Menu" = "重置快捷菜单";
 "Unavailable actions keep their position and appear dimmed." = "不可用的操作保留原位置并显示为灰色。";
 "Quick Menu Preview" = "快捷菜单预览";
@@ -1130,6 +1148,14 @@
 "Name" = "名称";
 "Toggle inspector" = "切换检查器";
 "Search title, date or OCR text" = "搜索标题、日期或 OCR 文本";
+"Gallery" = "图墙";
+"List" = "列表";
+"Default view" = "默认视图";
+"History Window" = "历史记录窗口";
+"Used when the History window opens. A view switch inside the window only lasts for that window." = "打开历史记录窗口时使用。在窗口内切换视图只对本次窗口有效。";
+"Show Details" = "显示详情";
+"Search titles, apps, windows and tags" = "搜索标题、应用、窗口和标签";
+"Search titles, apps, windows, tags and OCR text" = "搜索标题、应用、窗口、标签和 OCR 文本";
 "Loading library…" = "正在加载资料库…";
 "Library unavailable" = "资料库不可用";
 "No results" = "没有结果";
