@@ -12,6 +12,12 @@ struct LibraryListView: View {
     let gridFocus: FocusState<Bool>.Binding
 
     var body: some View {
+        ScrollViewReader { proxy in
+            list(proxy: proxy)
+        }
+    }
+
+    private func list(proxy: ScrollViewProxy) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(viewModel.daySections) { section in
@@ -62,6 +68,30 @@ struct LibraryListView: View {
         }
         .focusable()
         .focused(gridFocus)
+        .onMoveCommand { direction in
+            moveSelection(direction, proxy: proxy)
+        }
+        .onAppear {
+            scrollToSelection(proxy)
+        }
+    }
+
+    private func moveSelection(_ direction: MoveCommandDirection, proxy: ScrollViewProxy) {
+        guard
+            let target = libraryMoveTargetID(
+                in: viewModel.visibleItemIDs,
+                from: viewModel.selectedItemID,
+                direction: direction,
+                columns: 1
+            )
+        else { return }
+        viewModel.selectItem(target)
+        proxy.scrollTo(target, anchor: .center)
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard let id = viewModel.selectedItemID else { return }
+        proxy.scrollTo(id, anchor: .center)
     }
 }
 
@@ -163,9 +193,12 @@ private struct LibraryListRow: View {
             contextMenu
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(Text(libraryAccessibilityLabel(item)))
         .accessibilityAction(named: Text("Open"), openItem)
+        .accessibilityAction(named: Text("Show Details")) {
+            viewModel.presentDetails(for: item)
+        }
         .accessibilityAction(named: Text("Toggle favourite")) {
             Task { await viewModel.toggleFavourite(item) }
         }
@@ -185,6 +218,11 @@ private struct LibraryListRow: View {
             openItem()
         } label: {
             Label(item.mediaKind == .screenshot ? "Open in Editor" : "Open", systemImage: "arrow.up.forward.app")
+        }
+        Button {
+            viewModel.presentDetails(for: item)
+        } label: {
+            Label("Show Details", systemImage: "info.circle")
         }
         Button {
             viewModel.revealInFinder(item)
@@ -277,11 +315,21 @@ struct LibraryGridView: View {
     let captureViewModel: CaptureViewModel
     let gridFocus: FocusState<Bool>.Binding
 
+    /// Column count of the adaptive grid at the current window width. Arrow-key
+    /// up/down moves a whole row, so the count has to match what LazyVGrid drew.
+    @State private var columnCount = 1
+
     private let columns = [
         GridItem(.adaptive(minimum: 170, maximum: 240), spacing: DS.Space.s12, alignment: .top)
     ]
 
     var body: some View {
+        ScrollViewReader { proxy in
+            grid(proxy: proxy)
+        }
+    }
+
+    private func grid(proxy: ScrollViewProxy) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(viewModel.daySections) { section in
@@ -319,11 +367,65 @@ struct LibraryGridView: View {
                     .padding(.vertical, DS.Space.s12)
                 }
             }
+            .background(gridWidthReader)
             .padding(.horizontal, DS.Space.s12)
             .padding(.bottom, 84)
         }
         .focusable()
         .focused(gridFocus)
+        .onMoveCommand { direction in
+            moveSelection(direction, proxy: proxy)
+        }
+        .onAppear {
+            scrollToSelection(proxy)
+        }
+    }
+
+    /// Measures the space the adaptive grid actually has and derives the same
+    /// column count LazyVGrid chooses.
+    ///
+    /// The reader is attached before the page padding, so its width is already
+    /// the grid's content width; subtracting the padding again would undercount
+    /// a column exactly at the breakpoint.
+    private var gridWidthReader: some View {
+        GeometryReader { geometry in
+            Color.clear
+                .onAppear {
+                    updateColumnCount(for: geometry.size.width)
+                }
+                .onChange(of: geometry.size.width) { width in
+                    updateColumnCount(for: width)
+                }
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func updateColumnCount(for availableWidth: CGFloat) {
+        let spacing = DS.Space.s12
+        let minimumWidth: CGFloat = 170
+        let width = max(0, availableWidth)
+        let count = max(1, Int((width + spacing) / (minimumWidth + spacing)))
+        if count != columnCount {
+            columnCount = count
+        }
+    }
+
+    private func moveSelection(_ direction: MoveCommandDirection, proxy: ScrollViewProxy) {
+        guard
+            let target = libraryMoveTargetID(
+                in: viewModel.visibleItemIDs,
+                from: viewModel.selectedItemID,
+                direction: direction,
+                columns: columnCount
+            )
+        else { return }
+        viewModel.selectItem(target)
+        proxy.scrollTo(target, anchor: .center)
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy) {
+        guard let id = viewModel.selectedItemID else { return }
+        proxy.scrollTo(id, anchor: .center)
     }
 }
 
@@ -339,9 +441,9 @@ private struct LibraryGridCard: View {
             //
             // `Color.clear` has no intrinsic size, so the container takes the
             // column width and a fixed 108pt height. The thumbnail is an overlay:
-            // its own aspect ratio cannot widen the card, and `scaledToFill` is
-            // cropped by `.clipped()` at the column edge instead of pushing into
-            // the next column.
+            // its own aspect ratio cannot widen the card. Screenshots are fitted
+            // whole; recording covers fill and are cropped by `.clipped()` at the
+            // column edge instead of pushing into the next column.
             //
             // Badges are overlays on the cover, not ZStack children.
             //
@@ -408,6 +510,11 @@ private struct LibraryGridCard: View {
                 Label(item.mediaKind == .screenshot ? "Open in Editor" : "Open", systemImage: "arrow.up.forward.app")
             }
             Button {
+                viewModel.presentDetails(for: item)
+            } label: {
+                Label("Show Details", systemImage: "info.circle")
+            }
+            Button {
                 viewModel.revealInFinder(item)
             } label: {
                 Label("Show in Finder", systemImage: "folder")
@@ -438,8 +545,15 @@ private struct LibraryGridCard: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(Text(libraryAccessibilityLabel(item)))
+        .accessibilityAction(named: Text("Open"), openItem)
+        .accessibilityAction(named: Text("Show Details")) {
+            viewModel.presentDetails(for: item)
+        }
+        .accessibilityAction(named: Text("Toggle favourite")) {
+            Task { await viewModel.toggleFavourite(item) }
+        }
     }
 
     /// Media-type badge, group count, and the favourite toggle across the top edge.
@@ -535,10 +649,16 @@ private struct LibraryThumbnailView: View {
 
     var body: some View {
         ZStack {
+            // A screenshot is shown whole: cropping the cover hid the edges of
+            // the capture the user is actually looking for. Letterboxing on the
+            // card's own surface keeps the aspect ratio intact. Recordings keep
+            // cover semantics, so their poster art still fills the tile.
+            Color(nsColor: .controlBackgroundColor)
+
             if let image {
                 Image(nsImage: image)
                     .resizable()
-                    .scaledToFill()
+                    .aspectRatio(contentMode: item.mediaKind == .screenshot ? .fit : .fill)
             } else {
                 LinearGradient(
                     colors: placeholderColors,

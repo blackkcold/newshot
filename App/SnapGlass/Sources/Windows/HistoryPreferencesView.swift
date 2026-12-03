@@ -1,5 +1,6 @@
 import AppKit
 import HistoryCore
+import LibraryCore
 import SharedKit
 import SwiftUI
 
@@ -20,6 +21,8 @@ struct HistoryPreferencesView: View {
     private var colorHistoryEnabled = PreferenceDefaults.colorHistoryEnabled
     @AppStorage(PreferenceKeys.colorHistoryMaxItems)
     private var storedColorHistoryMaxItems = PreferenceDefaults.colorHistoryMaxItems
+    @AppStorage(PreferenceKeys.historyDefaultViewMode)
+    private var storedDefaultViewMode = PreferenceDefaults.historyDefaultViewMode
 
     @State private var maxItems = PreferenceDefaults.historyMaxItems
     @State private var retentionDays = PreferenceDefaults.historyRetentionDays
@@ -41,6 +44,12 @@ struct HistoryPreferencesView: View {
         ScrollView {
             PreferencesCardGrid {
                 dashboardCard
+
+                // The legacy history window is gallery-only, so the default
+                // view setting would be a no-op there.
+                if LibraryFeature.isEnabled {
+                    libraryCard
+                }
 
                 retentionCard
 
@@ -81,6 +90,37 @@ struct HistoryPreferencesView: View {
         HistoryStorageDashboard(storageSizeGB: $storageSize) {
             requestPolicyChange()
         }
+    }
+
+    private var libraryCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "square.grid.2x2", title: "History Window")
+
+            Picker("Default view", selection: defaultViewMode) {
+                Label("Gallery", systemImage: "square.grid.2x2")
+                    .tag(LibraryViewMode.grid.rawValue)
+                Label("List", systemImage: "list.bullet")
+                    .tag(LibraryViewMode.list.rawValue)
+            }
+            .pickerStyle(.segmented)
+
+            PreferencesCardCaption(
+                text:
+                    "Used when the History window opens. A view switch inside the window only lasts for that window."
+            )
+        }
+    }
+
+    /// Display-friendly binding: an unknown stored value falls back to the
+    /// default instead of leaving the picker with no selection.
+    private var defaultViewMode: Binding<String> {
+        Binding(
+            get: {
+                LibraryViewMode(rawValue: storedDefaultViewMode)?.rawValue
+                    ?? PreferenceDefaults.historyDefaultViewMode
+            },
+            set: { storedDefaultViewMode = $0 }
+        )
     }
 
     private var retentionCard: some View {

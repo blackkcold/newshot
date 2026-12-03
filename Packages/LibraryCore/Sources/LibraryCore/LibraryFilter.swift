@@ -122,10 +122,18 @@ public struct LibraryFilter: Sendable, Equatable {
     /// The location criterion compares paths exactly, and relative date ranges
     /// are resolved against `now`.
     ///
+    /// `seconds` and `itemStatus` are optional because the unified library mixes
+    /// screenshots with recordings: a screenshot has no duration or publication
+    /// status, so passing `nil` skips those criteria instead of silently treating
+    /// the screenshot as a zero-length, complete recording. Callers that filter
+    /// screenshots must pass `nil` for both.
+    ///
     /// - Parameters:
     ///   - date: Capture or start date of the item.
-    ///   - seconds: Duration of the item in seconds.
-    ///   - itemStatus: Publication status of the item.
+    ///   - seconds: Duration of the item in seconds, or `nil` when the item has
+    ///     no duration.
+    ///   - itemStatus: Publication status of the item, or `nil` when the item has
+    ///     no publication status.
     ///   - isFavourite: Whether the user marked the item as a favourite.
     ///   - locationPath: Location path of the item, if it has one.
     ///   - now: Reference time for relative ranges; defaults to the current date.
@@ -133,8 +141,8 @@ public struct LibraryFilter: Sendable, Equatable {
     /// - Returns: `true` if the item passes every criterion.
     public func matches(
         date: Date,
-        duration seconds: TimeInterval,
-        status itemStatus: LibraryStatusFilter,
+        duration seconds: TimeInterval?,
+        status itemStatus: LibraryStatusFilter?,
         isFavourite: Bool,
         locationPath: String?,
         now: Date = Date(),
@@ -143,8 +151,8 @@ public struct LibraryFilter: Sendable, Equatable {
         if favouritesOnly, !isFavourite { return false }
         if let location, location != locationPath { return false }
         guard matchesDate(date, now: now, calendar: calendar) else { return false }
-        guard matchesDuration(seconds) else { return false }
-        if status != .any, itemStatus != status { return false }
+        if let seconds, !matchesDuration(seconds) { return false }
+        if let itemStatus, status != .any, itemStatus != status { return false }
         return true
     }
 

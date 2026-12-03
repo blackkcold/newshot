@@ -7,11 +7,13 @@ import Foundation
 /// shortcut buttons from `LibraryCommand.allCases`, so this table is the single
 /// source of truth: a shortcut cannot drift from its tested mapping.
 ///
-/// Arrow-key movement is not listed: the grid uses `ScrollView` and moving the
-/// selection without scrolling it into view would be worse than no binding.
+/// Arrow-key movement is not listed here: the views handle it with
+/// `onMoveCommand` so the selection can be scrolled into view, including by a
+/// whole grid row for up and down.
 public enum LibraryCommand: String, CaseIterable, Sendable, Hashable {
     case preview
     case open
+    case details
     case export
     case delete
     case favourite
@@ -23,6 +25,7 @@ public enum LibraryCommand: String, CaseIterable, Sendable, Hashable {
         switch self {
         case .preview: return "space"
         case .open: return "return"
+        case .details: return "i"
         case .export: return "e"
         case .delete: return "delete"
         case .favourite: return "f"
@@ -35,7 +38,7 @@ public enum LibraryCommand: String, CaseIterable, Sendable, Hashable {
     public var modifiers: Set<LibraryCommandModifier> {
         switch self {
         case .preview, .open, .cancel: return []
-        case .export, .delete, .selectAll: return [.command]
+        case .details, .export, .delete, .selectAll: return [.command]
         case .favourite: return [.command, .shift]
         }
     }
@@ -45,6 +48,7 @@ public enum LibraryCommand: String, CaseIterable, Sendable, Hashable {
         switch self {
         case .preview: return "Quick Look"
         case .open: return "Open"
+        case .details: return "Show Details"
         case .export: return "Export…"
         case .delete: return "Delete…"
         case .favourite: return "Add favourite"
@@ -152,6 +156,8 @@ public enum LibraryCommandRouter {
             return context.hasSelection
         case .open:
             return context.hasSelection && context.canOpen
+        case .details:
+            return context.hasSelection
         case .export:
             return context.canExport
         case .delete:

@@ -162,6 +162,12 @@ public enum PreferenceKeys {
     public static let historyAutoSave = "history_autoSave"
     /// Whether history stores OCR text with each entry.
     public static let historySaveFullText = "history_saveFullText"
+    /// Default presentation of the unified History window, as a
+    /// `LibraryViewMode` raw value (`grid` or `list`).
+    ///
+    /// Only the default is persisted. Switching the view inside the window
+    /// changes that window only and is never written back.
+    public static let historyDefaultViewMode = "history_defaultViewMode"
     /// Whether picked colors are recorded in the color history.
     public static let colorHistoryEnabled = "history_colorHistoryEnabled"
     /// Maximum number of colors kept in the color history.
@@ -324,6 +330,8 @@ public enum PreferenceDefaults {
     public static let historyAutoSave = true
     /// Store only the image, without OCR text, by default.
     public static let historySaveFullText = false
+    /// Open the History window as a gallery by default.
+    public static let historyDefaultViewMode = "grid"
     /// Record picked colors in the color history by default.
     public static let colorHistoryEnabled = true
     /// Keep up to 100 colors in the color history by default.

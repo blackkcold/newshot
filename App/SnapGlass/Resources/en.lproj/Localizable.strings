@@ -269,6 +269,24 @@
 "Hidden" = "Hidden";
 "Move %@ up" = "Move %@ up";
 "Move %@ down" = "Move %@ down";
+"Quick Menu Order" = "Quick Menu Order";
+"Edit Quick Menu Order" = "Edit Quick Menu Order";
+"Click the ring to edit the order." = "Click the ring to edit the order.";
+"Hidden actions: %lld" = "Hidden actions: %lld";
+"Hidden Actions" = "Hidden Actions";
+"No hidden actions." = "No hidden actions.";
+"Move to Position" = "Move to Position";
+"Position %d" = "Position %d";
+"Position %d of %d" = "Position %d of %d";
+"%@, position %d of %d" = "%@, position %d of %d";
+"Drag actions around the ring. Drop one on a slot to take that position." =
+    "Drag actions around the ring. Drop one on a slot to take that position.";
+"Dragging between the ring and Hidden swaps the two actions." =
+    "Dragging between the ring and Hidden swaps the two actions.";
+"Drag within Hidden to reorder." = "Drag within Hidden to reorder.";
+"Drag to reorder, or use Move to Position." = "Drag to reorder, or use Move to Position.";
+"Changes are saved when you drop an action. Press Escape to cancel a drag." =
+    "Changes are saved when you drop an action. Press Escape to cancel a drag.";
 "Reset Quick Menu" = "Reset Quick Menu";
 "Unavailable actions keep their position and appear dimmed." = "Unavailable actions keep their position and appear dimmed.";
 "Quick Menu Preview" = "Quick Menu Preview";
@@ -1130,6 +1148,14 @@
 "Name" = "Name";
 "Toggle inspector" = "Toggle inspector";
 "Search title, date or OCR text" = "Search title, date or OCR text";
+"Gallery" = "Gallery";
+"List" = "List";
+"Default view" = "Default view";
+"History Window" = "History Window";
+"Used when the History window opens. A view switch inside the window only lasts for that window." = "Used when the History window opens. A view switch inside the window only lasts for that window.";
+"Show Details" = "Show Details";
+"Search titles, apps, windows and tags" = "Search titles, apps, windows and tags";
+"Search titles, apps, windows, tags and OCR text" = "Search titles, apps, windows, tags and OCR text";
 "Loading library…" = "Loading library…";
 "Library unavailable" = "Library unavailable";
 "No results" = "No results";
