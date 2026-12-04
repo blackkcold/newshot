@@ -13,6 +13,8 @@
 | Pages | `.github/workflows/pages.yml` | `site/**` 的 push 到 main | 部署官网 |
 | DCO / CLA | `.github/workflows/dco.yml`、`cla.yml` | PR | 提交署名与贡献授权 |
 
+> `cla.yml` 使用 `pull_request_target`。公共仓库默认阻止该事件；本仓库通过仓库级 Actions policy「Allow pull_request_target for CLA」显式放行，且只针对该文件。修改见 Settings → Actions → Policies。
+
 ---
 
 ## CI 工作流
