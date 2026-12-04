@@ -14,6 +14,8 @@
 | DCO / CLA | `.github/workflows/dco.yml`、`cla.yml` | PR | 提交署名与贡献授权 |
 
 > `cla.yml` 使用 `pull_request_target`。公共仓库默认阻止该事件；本仓库通过仓库级 Actions policy「Allow pull_request_target for CLA」显式放行，且只针对该文件。修改见 Settings → Actions → Policies。
+>
+> `Contributor signed the CLA` 是 `main` 的必需检查；在 PR 模板中勾选 CLA 项即通过，保存描述后会自动重跑。`.github/cla-signatures.txt` 仅作长期记录。
 
 ---
 
