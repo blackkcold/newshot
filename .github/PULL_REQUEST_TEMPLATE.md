@@ -22,7 +22,7 @@
 - [ ] 涉及权限：已在下方说明权限影响
 - [ ] 涉及新依赖：已在下方说明理由
 - [ ] 每个提交含 `Signed-off-by`（`git commit -s`，DCO）
-- [ ] 首次贡献已阅读并同意 [CLA](../Docs/CLA.md)
+- [ ] 我已阅读并同意 [CLA](../Docs/CLA.md)（I have read the CLA and I agree to it.）
 
 ## 权限影响
 

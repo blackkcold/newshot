@@ -274,12 +274,14 @@ func process(engine: VisionOCREngine) async throws { ... }
    ```
    `.github/workflows/dco.yml` 会在 PR 上强制检查，缺一行即失败。
 
-2. **CLA**：首次贡献需阅读 [CLA.md](./CLA.md) 并在 PR 里回复
-   `I have read the CLA and I agree to it.`，维护者会把用户名加入
-   `.github/cla-signatures.txt`。CLA 只授予再许可权，不转让版权。
+2. **CLA**：首次贡献需阅读 [CLA.md](./CLA.md)，并在 PR 模板中勾选
+   `- [x] 我已阅读并同意 CLA（I have read the CLA and I agree to it.）`。
+   `Contributor signed the CLA` 是 `main` 的必需检查，未勾选不能合并；
+   保存 PR 描述后检查会自动重跑。CLA 只授予再许可权，不转让版权。
 
-`.github/workflows/cla.yml` 会自动检测并提示。仓库的 OWNER / MEMBER /
-COLLABORATOR 免签。
+   `.github/cla-signatures.txt` 仍作为长期签名记录保留；维护者可选择性
+   把已确认的贡献者加入，但它不是通过检查的前置条件。仓库的 OWNER /
+   MEMBER / COLLABORATOR 免签。
 
 ### 许可证
 

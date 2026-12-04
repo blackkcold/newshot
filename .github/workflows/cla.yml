@@ -2,7 +2,7 @@ name: CLA
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -29,6 +29,7 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
           ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
 
@@ -49,21 +50,20 @@ jobs:
             exit 0
           fi
 
+          if printf '%s\n' "$PR_BODY" | grep -qiE '^[[:space:]]*-[[:space:]]*\[[xX]\][[:space:]].*I have read the CLA and I agree to it\.'; then
+            echo "$AUTHOR accepted the CLA in the pull request description."
+            if gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name' | grep -qx 'cla:required'; then
+              gh pr edit "$PR" --repo "$REPO" --remove-label "cla:required"
+            fi
+            exit 0
+          fi
+
           already_flagged="$(gh pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name' | grep -cx 'cla:required' || true)"
 
           if [ "$already_flagged" -eq 0 ]; then
-            gh pr comment "$PR" --repo "$REPO" --body "$(cat <<'BODY'
-          Thanks for the pull request. Before it can be merged, please read [Docs/CLA.md](../blob/main/Docs/CLA.md) and confirm you agree by replying with:
-
-          ```
-          I have read the CLA and I agree to it.
-          ```
-
-          A maintainer will add your GitHub username to `.github/cla-signatures.txt`. You only need to do this once.
-          BODY
-            )"
+            gh pr comment "$PR" --repo "$REPO" --body "$(printf 'Before this can be merged, check the CLA box in the pull request description:\n\n- [x] I have read the CLA and I agree to it.\n\nSaving the description re-runs this check automatically. The CLA is at https://github.com/%s/blob/main/Docs/CLA.md.\n' "$REPO")"
             gh pr edit "$PR" --repo "$REPO" --add-label "cla:required"
           fi
 
-          echo "::error::$AUTHOR has not signed the CLA (see Docs/CLA.md)."
+          echo "::error::$AUTHOR has not accepted the CLA (see Docs/CLA.md)."
           exit 1

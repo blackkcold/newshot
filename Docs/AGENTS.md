@@ -149,6 +149,16 @@ Platform Adapter (macOS: Vision, SCK, NSPasteboard)
 
 ---
 
+## 提交与贡献授权
+
+- 每个提交带 `Signed-off-by`（DCO）：`git commit -s`。
+- 创建 PR 时**默认勾选** PR 模板里的 CLA 项：
+  `- [x] I have read the CLA and I agree to it.`
+- `Contributor signed the CLA` 是 `main` 的必需检查；未勾选不能合并。
+- 不要等 CLA 检查变红再补；提交时就带上。
+
+---
+
 ## PR Checklist
 
 ```markdown
@@ -158,6 +168,7 @@ Platform Adapter (macOS: Vision, SCK, NSPasteboard)
 - [ ] lint 通过（swift-format + swiftlint）
 - [ ] 涉及界面文案：四语言键齐全且 `scripts/check-localization.sh` 通过
 - [ ] 涉及权限：在 PR 描述中说明权限影响
+- [ ] CLA 已勾选（agent 默认勾选；`Contributor signed the CLA` 是必需检查）
 ```
 
 ---
