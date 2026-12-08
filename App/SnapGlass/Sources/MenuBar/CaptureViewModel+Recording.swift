@@ -77,6 +77,31 @@ enum RecordingAudioPreferenceStore {
             : PreferenceKeys.recordingScreenAudioBitRate
     }
 
+    /// Microphone input gain limits offered by the audio-only recording settings.
+    static let microphoneGainRange = -12.0...24.0
+
+    /// Returns the validated microphone input gain for new audio-only recordings.
+    ///
+    /// Stored values are clamped to ``microphoneGainRange``; non-finite or missing
+    /// values fall back to the 0 dB default.
+    static func microphoneGainDB(in defaults: UserDefaults = .standard) -> Float {
+        guard
+            let storedValue = defaults.object(forKey: PreferenceKeys.recordingMicrophoneGainDB)
+                as? NSNumber
+        else {
+            return Float(PreferenceDefaults.recordingMicrophoneGainDB)
+        }
+        let rawValue = storedValue.doubleValue
+        guard rawValue.isFinite else {
+            return Float(PreferenceDefaults.recordingMicrophoneGainDB)
+        }
+        let clamped = min(
+            max(rawValue, microphoneGainRange.lowerBound),
+            microphoneGainRange.upperBound
+        )
+        return Float(clamped)
+    }
+
     /// Builds the pipeline roots for a kind's current destination.
     ///
     /// Call this synchronously at invocation, before any permission prompt or
@@ -119,6 +144,7 @@ enum RecordingAudioPreferenceStore {
             ? .separateTracks
             : .mixed
         let bitRate = bitRate(for: .audio, in: defaults)
+        let gainDB = microphoneGainDB(in: defaults)
 
         let channels: [RecordingTrackRole: Int]
         switch (mode, layout) {
@@ -142,7 +168,8 @@ enum RecordingAudioPreferenceStore {
                 layout: layout,
                 sampleRate: 48_000,
                 channelCountByRole: layout == .mixed ? [.mixed: 2] : [.system: 2, .microphone: 1],
-                bitRate: bitRate
+                bitRate: bitRate,
+                microphoneGainDB: gainDB
             )
         }
 
@@ -152,7 +179,8 @@ enum RecordingAudioPreferenceStore {
             layout: layout,
             sampleRate: 48_000,
             channelCountByRole: channels,
-            bitRate: bitRate
+            bitRate: bitRate,
+            microphoneGainDB: gainDB
         )
     }
 }

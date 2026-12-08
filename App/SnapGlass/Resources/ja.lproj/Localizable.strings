@@ -1336,3 +1336,25 @@
 "Screenshot shelf is off in Preferences." = "スクリーンショットシェルフは設定でオフになっています。";
 "No screenshots in the shelf yet." = "シェルフにはまだスクリーンショットがありません。";
 "Hidden while recording." = "録画・録音中は非表示です。";
+
+"Input level: low" = "入力レベル：低い";
+"Input level: normal" = "入力レベル：適切";
+"Input level: high" = "入力レベル：高い";
+"Input level: limiter active" = "入力レベル：リミッター作動中";
+
+"Microphone Check" = "マイクチェック";
+"Microphone input gain" = "マイク入力ゲイン";
+"Applied to new audio recordings. Raise it when the level meter stays in the warning zone." = "新しい音声録音に適用されます。レベルメーターが警告域に留まる場合は上げてください。";
+"Test Microphone" = "マイクをテスト";
+"Stop Test" = "テストを停止";
+"Listening…" = "聞き取り中…";
+"Test finished." = "テストが終了しました。";
+"The microphone is unavailable. Check your input device and try again." = "マイクを利用できません。入力デバイスを確認して再試行してください。";
+"The input device changed. Test stopped." = "入力デバイスが変更されたため、テストを停止しました。";
+"Microphone access is needed to test your microphone." = "マイクをテストするにはマイクへのアクセスが必要です。";
+"Stop the current recording to test the microphone." = "現在の録音を停止してからマイクをテストしてください。";
+"Input is too low. Raise the gain or move closer." = "入力が小さすぎます。ゲインを上げるか、マイクに近づいてください。";
+"Input is too high. Lower the gain." = "入力が大きすぎます。ゲインを下げてください。";
+"Input level looks good." = "入力レベルは適切です。";
+"Could not start the microphone test." = "マイクテストを開始できませんでした。";
+"Waiting for microphone access…" = "マイクへのアクセスを待っています…";

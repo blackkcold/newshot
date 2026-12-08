@@ -286,6 +286,10 @@ final class RecordingSessionController {
     var previewReleaseGeneration = 0
     var previewLifecycleGeneration = 0
     var audioProgress: RecordingProgress?
+    /// The system-audio meter driven by the progress stream.
+    var systemMeter = AudioLevelMeter()
+    /// The microphone meter driven by the progress stream.
+    var micMeter = AudioLevelMeter()
     var latestAudioOutputURL: URL?
     /// Test-channel override for the first-sample deadline; `nil` in normal launches.
     ///

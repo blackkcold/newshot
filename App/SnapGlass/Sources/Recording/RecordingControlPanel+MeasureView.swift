@@ -149,7 +149,7 @@ struct RecordingControlPanelMeasureView: View {
             .font(.system(size: 12, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .frame(minWidth: 38, alignment: .leading)
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: RecordingHUDMetrics.audioMeterSpacing) {
             meterBar
             meterBar
         }
@@ -371,11 +371,17 @@ struct RecordingControlPanelMeasureView: View {
         .frame(width: 20, height: 20)
     }
 
-    /// A fixed bar where the live view draws a `GeometryReader`-driven level.
+    /// A fixed bar where the live view draws a level meter.
+    ///
+    /// It keeps the live meter's geometry but stays static: no `GeometryReader`,
+    /// gradient, or animation may run during a measurement pass.
     private var meterBar: some View {
         Capsule()
             .fill(Color.accentColor.opacity(0.3))
-            .frame(width: 30, height: 3)
+            .frame(
+                width: RecordingHUDMetrics.audioMeterWidth,
+                height: RecordingHUDMetrics.audioMeterHeight
+            )
     }
 
     private var cancelButton: some View {

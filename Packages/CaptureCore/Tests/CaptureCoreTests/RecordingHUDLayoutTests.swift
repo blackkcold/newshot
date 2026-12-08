@@ -91,4 +91,15 @@ struct RecordingHUDLayoutTests {
         #expect(RecordingHUDPlacement.corner(rawValue: "middle") == .topTrailing)
         #expect(RecordingHUDPlacement.corner(rawValue: "", fallback: .bottomTrailing) == .bottomTrailing)
     }
+
+    @Test func audioMeterGeometryFitsInsideTheAudioCapsule() {
+        #expect(RecordingHUDMetrics.audioMeterWidth == 40)
+        #expect(RecordingHUDMetrics.audioMeterHeight == 5)
+        #expect(RecordingHUDMetrics.audioMeterSpacing == 2)
+
+        let metersHeight =
+            2 * RecordingHUDMetrics.audioMeterHeight + RecordingHUDMetrics.audioMeterSpacing
+        #expect(metersHeight == 12)
+        #expect(metersHeight < RecordingHUDMetrics.audioRecordingHeight)
+    }
 }

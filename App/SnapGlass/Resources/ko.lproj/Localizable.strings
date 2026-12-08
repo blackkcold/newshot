@@ -1336,3 +1336,25 @@
 "Screenshot shelf is off in Preferences." = "스크린샷 선반이 설정에서 꺼져 있습니다.";
 "No screenshots in the shelf yet." = "아직 선반에 스크린샷이 없습니다.";
 "Hidden while recording." = "녹음/녹화 중에는 숨겨집니다.";
+
+"Input level: low" = "입력 레벨: 낮음";
+"Input level: normal" = "입력 레벨: 정상";
+"Input level: high" = "입력 레벨: 높음";
+"Input level: limiter active" = "입력 레벨: 리미터 작동 중";
+
+"Microphone Check" = "마이크 확인";
+"Microphone input gain" = "마이크 입력 게인";
+"Applied to new audio recordings. Raise it when the level meter stays in the warning zone." = "새 오디오 녹음에 적용됩니다. 레벨 미터가 경고 영역에 머물면 값을 높이세요.";
+"Test Microphone" = "마이크 테스트";
+"Stop Test" = "테스트 중지";
+"Listening…" = "듣는 중…";
+"Test finished." = "테스트가 끝났습니다.";
+"The microphone is unavailable. Check your input device and try again." = "마이크를 사용할 수 없습니다. 입력 장치를 확인한 후 다시 시도하세요.";
+"The input device changed. Test stopped." = "입력 장치가 변경되어 테스트를 중지했습니다.";
+"Microphone access is needed to test your microphone." = "마이크를 테스트하려면 마이크 접근 권한이 필요합니다.";
+"Stop the current recording to test the microphone." = "현재 녹음을 중지한 후 마이크를 테스트하세요.";
+"Input is too low. Raise the gain or move closer." = "입력이 너무 작습니다. 게인을 높이거나 마이크에 가까이 다가가세요.";
+"Input is too high. Lower the gain." = "입력이 너무 큽니다. 게인을 낮추세요.";
+"Input level looks good." = "입력 레벨이 적절합니다.";
+"Could not start the microphone test." = "마이크 테스트를 시작할 수 없습니다.";
+"Waiting for microphone access…" = "마이크 접근 권한을 기다리는 중…";

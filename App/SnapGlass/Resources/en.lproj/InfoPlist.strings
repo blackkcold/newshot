@@ -1,1 +1,1 @@
-"NSMicrophoneUsageDescription" = "NewShot uses the microphone only when you choose a recording source that includes it.";
+"NSMicrophoneUsageDescription" = "NewShot uses the microphone only when you choose a recording source that includes it, or when you test your microphone in Settings.";

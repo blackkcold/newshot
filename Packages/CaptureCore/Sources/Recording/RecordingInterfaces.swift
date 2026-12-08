@@ -1,7 +1,10 @@
 import Foundation
 
 /// Supplies microphone authorization state and requests access when needed.
-public protocol MicrophoneAuthorizing {
+///
+/// Authorizers are queried from whichever isolation domain starts a recording or
+/// a microphone test, so the protocol requires `Sendable`.
+public protocol MicrophoneAuthorizing: Sendable {
     /// Returns the current authorization state without prompting the user.
     ///
     /// - Returns: The current microphone authorization state.

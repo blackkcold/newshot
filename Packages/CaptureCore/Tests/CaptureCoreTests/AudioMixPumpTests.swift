@@ -5,19 +5,14 @@ import Testing
 
 // swiftlint:disable:next type_body_length
 struct AudioMixPumpTests {
-    private let hostTicksPerSecond: UInt64 = 24_000_000
-    private let sampleRate = 48_000
+    private let support = AudioMixPumpTestSupport()
 
     private func clock() -> AudioSampleClock {
-        AudioSampleClock(
-            epochHostTime: 0,
-            hostTicksPerSecond: hostTicksPerSecond,
-            sampleRate: sampleRate
-        )
+        support.clock()
     }
 
     private func hostTime(forSample sample: Int64) -> UInt64 {
-        UInt64(sample) * hostTicksPerSecond / UInt64(sampleRate)
+        support.hostTime(forSample: sample)
     }
 
     private func makeRing(
@@ -25,13 +20,7 @@ struct AudioMixPumpTests {
         format: AudioSourceFormat = AudioSourceFormat(sampleRate: 48_000, channelCount: 1),
         capacitySeconds: Double = 2.0
     ) throws -> AudioSourceRingBuffer {
-        try AudioSourceRingBuffer(
-            role: role,
-            sampleRate: format.sampleRate,
-            channelCount: format.channelCount,
-            hostTicksPerSecond: hostTicksPerSecond,
-            capacitySeconds: capacitySeconds
-        )
+        try support.makeRing(role: role, format: format, capacitySeconds: capacitySeconds)
     }
 
     private func write(
@@ -39,18 +28,7 @@ struct AudioMixPumpTests {
         to ring: AudioSourceRingBuffer,
         hostTime: UInt64 = 0
     ) {
-        let frames = channels.first?.count ?? 0
-        if channels.count == 1 {
-            channels[0].withUnsafeBufferPointer { first in
-                _ = ring.write(planar: [first], frameCount: frames, hostTime: hostTime)
-            }
-        } else {
-            channels[0].withUnsafeBufferPointer { first in
-                channels[1].withUnsafeBufferPointer { second in
-                    _ = ring.write(planar: [first, second], frameCount: frames, hostTime: hostTime)
-                }
-            }
-        }
+        support.write(channels, to: ring, hostTime: hostTime)
     }
 
     private func inputs(
@@ -61,27 +39,22 @@ struct AudioMixPumpTests {
         generations: [RecordingTrackRole: UUID],
         boundary: Int64? = nil
     ) -> AudioPumpInputs {
-        AudioPumpInputs(
+        support.inputs(
             rings: rings,
-            formatsByRole: formats,
-            activeRoles: active,
-            everEnabledRoles: everEnabled,
-            generationIDs: generations,
-            routeBoundarySample: boundary
+            formats: formats,
+            active: active,
+            everEnabled: everEnabled,
+            generations: generations,
+            boundary: boundary
         )
     }
 
     private func constant(_ value: Float, frames: Int = 480, channels: Int = 1) -> [[Float]] {
-        (0..<channels).map { _ in [Float](repeating: value, count: frames) }
+        support.constant(value, frames: frames, channels: channels)
     }
 
-    private func makePump(layout: AudioOutputLayout) -> AudioMixPump {
-        AudioMixPump(
-            clock: clock(),
-            policy: AudioMixPolicy(sampleRate: sampleRate),
-            layout: layout,
-            blockFrames: 480
-        )
+    private func makePump(layout: AudioOutputLayout, microphoneGainDB: Float = 0) -> AudioMixPump {
+        support.makePump(layout: layout, microphoneGainDB: microphoneGainDB)
     }
 
     @Test func singleTrackProducesOnlyMixedBlock() throws {
@@ -716,4 +689,5 @@ struct AudioMixPumpTests {
         #expect(pump.nextSampleIndex > 480)
         #expect(pump.capturedSourceFrameCount == 960)
     }
+
 }

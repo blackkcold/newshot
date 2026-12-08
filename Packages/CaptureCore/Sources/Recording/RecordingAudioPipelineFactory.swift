@@ -151,7 +151,8 @@ public enum RecordingAudioPipelineFactory {
             policy: AudioMixPolicy(sampleRate: configuration.sampleRate),
             layout: configuration.layout,
             blockFrames: 480,
-            channelCountByRole: configuration.channelCountByRole
+            channelCountByRole: configuration.channelCountByRole,
+            microphoneGainDB: configuration.microphoneGainDB
         )
         return AudioRecordingEngine(
             sink: sink,

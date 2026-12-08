@@ -23,6 +23,28 @@ struct RecordingHUDMeasurementTests {
             duration: 3_723,
             systemLevel: 0.95,
             micLevel: 0.8,
+            systemMeter: AudioLevelMeter.Reading(
+                level: 0.9,
+                peak: 1,
+                rangeStart: 0.5,
+                rangeEnd: 0.95,
+                threshold: 0.3,
+                hot: 0.9,
+                isTooQuiet: false,
+                isHot: true,
+                isLimiting: true
+            ),
+            micMeter: AudioLevelMeter.Reading(
+                level: 0.12,
+                peak: 0.2,
+                rangeStart: 0.1,
+                rangeEnd: 0.25,
+                threshold: 0.4,
+                hot: 0.9,
+                isTooQuiet: true,
+                isHot: false,
+                isLimiting: false
+            ),
             segmentIndex: 7,
             savedCount: 9,
             state: .recording
@@ -43,6 +65,126 @@ struct RecordingHUDMeasurementTests {
 
         #expect(first == second)
         #expect(first.hashValue == second.hashValue)
+    }
+
+    @Test("Resolving accessibility flags preserves both meter readings")
+    func accessibilityResolutionPreservesMeterReadings() {
+        let systemMeter = AudioLevelMeter.Reading(
+            level: 0.62,
+            peak: 0.8,
+            rangeStart: 0.2,
+            rangeEnd: 0.7,
+            threshold: 0.35,
+            hot: 0.9,
+            isTooQuiet: false,
+            isHot: false,
+            isLimiting: true
+        )
+        let micMeter = AudioLevelMeter.Reading(
+            level: 0.18,
+            peak: 0.25,
+            rangeStart: 0.1,
+            rangeEnd: 0.3,
+            threshold: 0.4,
+            hot: 0.85,
+            isTooQuiet: true,
+            isHot: false,
+            isLimiting: false
+        )
+        let presentation = RecordingHUDPresentation(
+            mode: .systemAndMicrophone,
+            duration: 12,
+            systemLevel: 0.62,
+            micLevel: 0.18,
+            systemMeter: systemMeter,
+            micMeter: micMeter,
+            segmentIndex: 0,
+            savedCount: 1,
+            state: .recording
+        )
+
+        let resolved = presentation.resolvingAccessibility(
+            reduceMotion: true,
+            reduceTransparency: true
+        )
+
+        #expect(resolved.systemMeter == systemMeter)
+        #expect(resolved.micMeter == micMeter)
+        #expect(resolved.reduceMotion)
+        #expect(resolved.reduceTransparency)
+    }
+
+    @Test("The input-level key reports the worst active source")
+    func inputLevelKeyUsesWorstActiveSource() {
+        func makeReading(
+            isTooQuiet: Bool = false,
+            isHot: Bool = false,
+            isLimiting: Bool = false
+        ) -> AudioLevelMeter.Reading {
+            AudioLevelMeter.Reading(
+                level: 0.4,
+                peak: 0.5,
+                rangeStart: 0.2,
+                rangeEnd: 0.6,
+                threshold: 0.35,
+                hot: 0.9,
+                isTooQuiet: isTooQuiet,
+                isHot: isHot,
+                isLimiting: isLimiting
+            )
+        }
+
+        func makePresentation(
+            _ mode: AudioSourceMode,
+            system: AudioLevelMeter.Reading,
+            mic: AudioLevelMeter.Reading
+        ) -> RecordingHUDPresentation {
+            RecordingHUDPresentation(
+                mode: mode,
+                duration: 10,
+                systemLevel: 0,
+                micLevel: 0,
+                systemMeter: system,
+                micMeter: mic,
+                segmentIndex: 0,
+                savedCount: 0,
+                state: .recording
+            )
+        }
+
+        let normal = makeReading()
+        let low = makeReading(isTooQuiet: true)
+        let high = makeReading(isHot: true)
+        let limiting = makeReading(isLimiting: true)
+
+        #expect(
+            makePresentation(.system, system: low, mic: normal).inputLevelKey
+                == "Input level: low"
+        )
+        #expect(
+            makePresentation(.microphone, system: normal, mic: high).inputLevelKey
+                == "Input level: high"
+        )
+        #expect(
+            makePresentation(.systemAndMicrophone, system: low, mic: normal).inputLevelKey
+                == "Input level: low"
+        )
+        #expect(
+            makePresentation(.systemAndMicrophone, system: limiting, mic: low).inputLevelKey
+                == "Input level: limiter active"
+        )
+        #expect(
+            makePresentation(.none, system: limiting, mic: limiting).inputLevelKey == nil
+        )
+        // No active source has delivered a sample yet: the HUD must not claim
+        // the input is "normal" before the first tick.
+        #expect(
+            makePresentation(.system, system: .empty, mic: normal).inputLevelKey == nil
+        )
+        #expect(
+            makePresentation(.systemAndMicrophone, system: .empty, mic: low).inputLevelKey
+                == "Input level: low"
+        )
     }
 
     @Test("Language, expansion, and silence warning each produce a different signature")

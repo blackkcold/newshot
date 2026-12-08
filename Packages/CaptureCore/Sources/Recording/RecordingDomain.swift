@@ -124,6 +124,8 @@ public struct AudioRecordingConfiguration: Sendable, Hashable {
     public let channelCountByRole: [RecordingTrackRole: Int]
     /// Target encoded audio bitrate in bits per second.
     public let bitRate: Int
+    /// Microphone-role input gain in decibels, clamped by the pump to `-24...24`.
+    public let microphoneGainDB: Float
 
     /// Creates an audio recording configuration.
     ///
@@ -134,13 +136,15 @@ public struct AudioRecordingConfiguration: Sendable, Hashable {
     ///   - sampleRate: The session sample rate in hertz.
     ///   - channelCountByRole: Channel count for each active track role.
     ///   - bitRate: Target encoded audio bitrate in bits per second.
+    ///   - microphoneGainDB: Microphone input gain in decibels; defaults to 0 dB.
     public init(
         kind: RecordingKind,
         mode: AudioSourceMode,
         layout: AudioOutputLayout,
         sampleRate: Int,
         channelCountByRole: [RecordingTrackRole: Int],
-        bitRate: Int
+        bitRate: Int,
+        microphoneGainDB: Float = 0
     ) {
         self.kind = kind
         self.mode = mode
@@ -148,6 +152,7 @@ public struct AudioRecordingConfiguration: Sendable, Hashable {
         self.sampleRate = sampleRate
         self.channelCountByRole = channelCountByRole
         self.bitRate = bitRate
+        self.microphoneGainDB = microphoneGainDB
     }
 }
 
@@ -255,10 +260,28 @@ public struct RecordingProgress: Sendable, Hashable {
     public let checkpointAgeSeconds: Double
     /// Number of samples known to be missing from the recording.
     public let droppedSamples: Int64
-    /// RMS level from the system-audio input, clamped to `0...1`.
+    /// RMS of the gain- and limiter-processed, channel-mapped system-audio block.
+    ///
+    /// This is the signal that is written, not the raw input; clamped to `0...1`.
     public let systemLevel: Float
-    /// RMS level from the microphone input, clamped to `0...1`.
+    /// RMS of the gain- and limiter-processed, channel-mapped microphone block.
+    ///
+    /// This is the signal that is written, not the raw input; clamped to `0...1`.
     public let micLevel: Float
+    /// Post-per-role-limiter peak of the system-audio block before the `.mixed` master sum.
+    ///
+    /// Zero when the system role is inactive, clamped to `0...1`. ``AudioMixPolicy``
+    /// may still limit the summed `.mixed` block; that master peak is not reported.
+    public let systemPeak: Float
+    /// Post-per-role-limiter peak of the microphone block before the `.mixed` master sum.
+    ///
+    /// Zero when the microphone role is inactive, clamped to `0...1`. ``AudioMixPolicy``
+    /// may still limit the summed `.mixed` block; that master peak is not reported.
+    public let micPeak: Float
+    /// Whether the system-audio limiter engaged during the latest tick.
+    public let systemLimiting: Bool
+    /// Whether the microphone limiter engaged during the latest tick.
+    public let micLimiting: Bool
     /// Real captured source samples observed so far.
     ///
     /// This counts PCM frames actually read from a capture source. Synthetic
@@ -277,8 +300,12 @@ public struct RecordingProgress: Sendable, Hashable {
     ///   - savedSegments: Number of segments that have been fully published.
     ///   - checkpointAgeSeconds: Age in seconds of the newest durable checkpoint.
     ///   - droppedSamples: Number of samples known to be missing from the recording.
-    ///   - systemLevel: System-audio input RMS, clamped to `0...1`.
-    ///   - micLevel: Microphone input RMS, clamped to `0...1`.
+    ///   - systemLevel: Processed system-audio RMS, clamped to `0...1`.
+    ///   - micLevel: Processed microphone RMS, clamped to `0...1`.
+    ///   - systemPeak: Post-limiter system-audio peak before the master sum, clamped to `0...1`.
+    ///   - micPeak: Post-limiter microphone peak before the master sum, clamped to `0...1`.
+    ///   - systemLimiting: Whether the system-audio limiter engaged.
+    ///   - micLimiting: Whether the microphone limiter engaged.
     ///   - capturedSamples: Real captured source samples observed so far.
     public init(
         sessionID: UUID,
@@ -288,6 +315,10 @@ public struct RecordingProgress: Sendable, Hashable {
         droppedSamples: Int64,
         systemLevel: Float = 0,
         micLevel: Float = 0,
+        systemPeak: Float = 0,
+        micPeak: Float = 0,
+        systemLimiting: Bool = false,
+        micLimiting: Bool = false,
         capturedSamples: Int64 = 0
     ) {
         self.sessionID = sessionID
@@ -297,6 +328,10 @@ public struct RecordingProgress: Sendable, Hashable {
         self.droppedSamples = droppedSamples
         self.systemLevel = Self.clampedLevel(systemLevel)
         self.micLevel = Self.clampedLevel(micLevel)
+        self.systemPeak = Self.clampedLevel(systemPeak)
+        self.micPeak = Self.clampedLevel(micPeak)
+        self.systemLimiting = systemLimiting
+        self.micLimiting = micLimiting
         self.capturedSamples = max(0, capturedSamples)
     }
 

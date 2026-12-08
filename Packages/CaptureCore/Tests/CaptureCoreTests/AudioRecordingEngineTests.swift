@@ -354,10 +354,20 @@ struct AudioRecordingEngineTests {
 
     private func configuration(
         mode: AudioSourceMode,
-        layout: AudioOutputLayout
+        layout: AudioOutputLayout,
+        microphoneGainDB: Float = 0
     ) -> AudioRecordingConfiguration {
-        let roles: Set<RecordingTrackRole> =
-            mode == .systemAndMicrophone ? [.system, .microphone] : [.system]
+        let roles: Set<RecordingTrackRole>
+        switch mode {
+        case .system:
+            roles = [.system]
+        case .microphone:
+            roles = [.microphone]
+        case .systemAndMicrophone:
+            roles = [.system, .microphone]
+        case .none:
+            roles = []
+        }
         let channels = Dictionary(uniqueKeysWithValues: roles.map { ($0, 1) })
         return AudioRecordingConfiguration(
             kind: .audio,
@@ -365,17 +375,19 @@ struct AudioRecordingEngineTests {
             layout: layout,
             sampleRate: sampleRate,
             channelCountByRole: channels.merging([.mixed: 1]) { first, _ in first },
-            bitRate: 128_000
+            bitRate: 128_000,
+            microphoneGainDB: microphoneGainDB
         )
     }
 
-    private func pump(layout: AudioOutputLayout) -> AudioMixPump {
+    private func pump(layout: AudioOutputLayout, microphoneGainDB: Float = 0) -> AudioMixPump {
         AudioMixPump(
             clock: clock(),
             policy: AudioMixPolicy(sampleRate: sampleRate),
             layout: layout,
             blockFrames: 480,
-            channelCountByRole: [.system: 1, .microphone: 1, .mixed: 1]
+            channelCountByRole: [.system: 1, .microphone: 1, .mixed: 1],
+            microphoneGainDB: microphoneGainDB
         )
     }
 
@@ -387,6 +399,7 @@ struct AudioRecordingEngineTests {
         layout: AudioOutputLayout,
         hostClock: EngineHostClock,
         scheduler: EngineFakeScheduler,
+        microphoneGainDB: Float = 0,
         sessionFactory: (@Sendable () -> AudioEngineSessionComponents)? = nil
     ) -> AudioRecordingEngine {
         AudioRecordingEngine(
@@ -394,7 +407,7 @@ struct AudioRecordingEngineTests {
             clock: clock(),
             sources: sources,
             routeController: controller,
-            pump: pump(layout: layout),
+            pump: pump(layout: layout, microphoneGainDB: microphoneGainDB),
             scheduler: scheduler,
             sessionFactory: sessionFactory,
             hostClock: { hostClock.current },
@@ -777,6 +790,51 @@ struct AudioRecordingEngineTests {
         #expect(values.0.isEmpty == false)
         #expect(values.1.isEmpty == false)
         #expect(engine.diagnostics.progressSubscriberCount == 0)
+    }
+
+    @Test func progressForwardsMicPeakAndLimiting() async throws {
+        let host = EngineHostClock()
+        let scheduler = EngineFakeScheduler()
+        let sink = RecordingEngineSink()
+        let microphone = try EngineFakeSource(
+            role: .microphone,
+            format: AudioSourceFormat(sampleRate: 48_000, channelCount: 1)
+        )
+        microphone.framesProvider = { [self] in frames(0.6, count: 480 * 3) }
+        microphone.hostTimeProvider = { host.current }
+        let sources: [RecordingTrackRole: any AudioFrameSource] = [.microphone: microphone]
+        let controller = AudioRouteController(authorizer: EngineAuthorizer(.authorized), sources: sources)
+        let engine = engine(
+            sink: sink,
+            sources: sources,
+            controller: controller,
+            layout: .mixed,
+            hostClock: host,
+            scheduler: scheduler,
+            microphoneGainDB: 12
+        )
+        let stream = engine.makeProgressStream()
+
+        try await engine.start(
+            configuration(mode: .microphone, layout: .mixed, microphoneGainDB: 12)
+        )
+        // Clear the 100 ms progress throttle before each publish so the final
+        // snapshot carries the second tick's limiter state.
+        try await Task.sleep(for: .milliseconds(120))
+        host.set(hostTime(forSample: 480))
+        await scheduler.runOnce()
+        try await Task.sleep(for: .milliseconds(120))
+        host.set(hostTime(forSample: 960))
+        await scheduler.runOnce()
+        try await Task.sleep(for: .milliseconds(120))
+        _ = await engine.stop()
+
+        let values = await collect(stream)
+        let last = try #require(values.last)
+        #expect(last.micPeak > 0.9)
+        #expect(last.micLimiting)
+        #expect(last.systemPeak == 0)
+        #expect(last.systemLimiting == false)
     }
 
     @Test func sinkBackpressureIsVisibleInDiagnostics() async throws {

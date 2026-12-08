@@ -63,12 +63,11 @@ public struct AudioMixPolicy: Sendable {
     private let sampleRate: Int
     private let rampDurationSeconds: Double
     private let rampFrameCount: Int
-    private let limiterReleaseStep: Float
 
     private var systemGain: Float = 1
     private var microphoneGain: Float = 1
     private var outputGain: Float = 1
-    private var limiterGain: Float = 1
+    private var limiter: AudioPeakLimiter
 
     /// Creates a mix policy.
     ///
@@ -87,8 +86,7 @@ public struct AudioMixPolicy: Sendable {
         let safeRate = min(max(1, sampleRate), 768_000)
         let rampFrames = Int((Double(safeRate) * duration).rounded())
         self.rampFrameCount = max(1, rampFrames)
-        let releaseFrames = max(1, Int(Double(safeRate) * 0.25))
-        self.limiterReleaseStep = 1 / Float(releaseFrames)
+        self.limiter = AudioPeakLimiter(sampleRate: sampleRate)
     }
 
     /// Mixes one block from each available role.
@@ -189,9 +187,11 @@ public struct AudioMixPolicy: Sendable {
                 }
                 peak = max(peak, abs(frameSamples[channel]))
             }
-            updateLimiter(peak: peak)
+            let limiterGain = limiter.update(peak: peak)
             for channel in 0..<outputChannels {
-                channels[channel][frame] = Self.clamped(frameSamples[channel] * limiterGain)
+                channels[channel][frame] = AudioPeakLimiter.clamp(
+                    frameSamples[channel] * limiterGain
+                )
             }
         }
         return RenderedMix(channels: channels, clipped: clipped, nonFinite: nonFinite)
@@ -235,14 +235,6 @@ public struct AudioMixPolicy: Sendable {
         }
         return (0..<block.channelCount).reduce(0) { count, channel in
             count + (block.channels[channel][frame].isFinite ? 0 : 1)
-        }
-    }
-
-    private mutating func updateLimiter(peak: Float) {
-        if peak > 1 {
-            limiterGain = min(limiterGain, 1 / peak)
-        } else {
-            limiterGain = min(1, limiterGain + limiterReleaseStep)
         }
     }
 
@@ -311,9 +303,5 @@ public struct AudioMixPolicy: Sendable {
         }
         let exponent = min(24, max(-120, decibels)) / 20
         return pow(10, exponent)
-    }
-
-    private static func clamped(_ sample: Float) -> Float {
-        min(1, max(-1, sample))
     }
 }

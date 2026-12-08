@@ -146,6 +146,24 @@ public struct PermissionService: Sendable {
         NSWorkspace.shared.open(url)
     }
 
+    /// 打开系统麦克风权限设置页面
+    ///
+    /// 跳转到: 系统设置 → 隐私与安全性 → 麦克风。
+    /// 用于麦克风试音在权限被拒绝后给出直接入口，不触发系统授权弹窗。
+    public func openMicrophoneSettings() {
+        guard
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+            )
+        else {
+            logger.error("Failed to create microphone privacy preferences URL")
+            return
+        }
+
+        logger.debug("Opening system preferences: \(url.absoluteString)")
+        NSWorkspace.shared.open(url)
+    }
+
     /// 获取当前权限状态的完整描述
     ///
     /// 通过检查权限并返回对应的 `PermissionState`。

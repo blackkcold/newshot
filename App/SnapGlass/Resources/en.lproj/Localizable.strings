@@ -1336,3 +1336,25 @@
 "Screenshot shelf is off in Preferences." = "Screenshot shelf is off in Preferences.";
 "No screenshots in the shelf yet." = "No screenshots in the shelf yet.";
 "Hidden while recording." = "Hidden while recording.";
+
+"Input level: low" = "Input level: low";
+"Input level: normal" = "Input level: normal";
+"Input level: high" = "Input level: high";
+"Input level: limiter active" = "Input level: limiter active";
+
+"Microphone Check" = "Microphone Check";
+"Microphone input gain" = "Microphone input gain";
+"Applied to new audio recordings. Raise it when the level meter stays in the warning zone." = "Applied to new audio recordings. Raise it when the level meter stays in the warning zone.";
+"Test Microphone" = "Test Microphone";
+"Stop Test" = "Stop Test";
+"Listening…" = "Listening…";
+"Test finished." = "Test finished.";
+"The microphone is unavailable. Check your input device and try again." = "The microphone is unavailable. Check your input device and try again.";
+"The input device changed. Test stopped." = "The input device changed. Test stopped.";
+"Microphone access is needed to test your microphone." = "Microphone access is needed to test your microphone.";
+"Stop the current recording to test the microphone." = "Stop the current recording to test the microphone.";
+"Input is too low. Raise the gain or move closer." = "Input is too low. Raise the gain or move closer.";
+"Input is too high. Lower the gain." = "Input is too high. Lower the gain.";
+"Input level looks good." = "Input level looks good.";
+"Could not start the microphone test." = "Could not start the microphone test.";
+"Waiting for microphone access…" = "Waiting for microphone access…";

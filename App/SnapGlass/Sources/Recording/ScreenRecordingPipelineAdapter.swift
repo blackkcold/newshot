@@ -114,7 +114,9 @@ struct ScreenRecordingPipelineAdapter {
             layout: .separateTracks,
             sampleRate: 48_000,
             channelCountByRole: channels,
-            bitRate: audioBitRate
+            bitRate: audioBitRate,
+            // The screen path intentionally ignores the audio-only input gain.
+            microphoneGainDB: 0
         )
         let screenVideo = RecordingConfiguration(
             codec: video.codec,

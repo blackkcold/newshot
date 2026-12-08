@@ -31,6 +31,7 @@ struct AudioRecordingPreferencesView: View {
         ScrollView {
             PreferencesCardGrid {
                 sourceCard
+                MicrophoneTestCard()
                 destinationCard
                 shortcutCard
             }

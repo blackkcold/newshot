@@ -91,6 +91,20 @@ public enum RecordingHUDMetrics {
     /// Fixed audio HUD height; its width is measured from localized content.
     public static let audioRecordingHeight: CGFloat = 44
 
+    /// Width of one level meter inside the audio HUD.
+    ///
+    /// The preferences microphone check reuses the same view at a larger size, so the
+    /// width is a parameter there; this constant is the HUD geometry and the measured
+    /// twin's placeholder.
+    public static let audioMeterWidth: CGFloat = 40
+    /// Height of one level meter inside the audio HUD.
+    public static let audioMeterHeight: CGFloat = 5
+    /// Vertical gap between the system and microphone level meters.
+    ///
+    /// Both meters plus this gap measure `12` pt, which still fits inside the fixed
+    /// `audioRecordingHeight` of `44` pt.
+    public static let audioMeterSpacing: CGFloat = 2
+
     /// Bounds for the countdown capsule.
     public static let countdownBounds = RecordingHUDPanelBounds(
         minWidth: 236,

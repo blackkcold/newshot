@@ -30,6 +30,7 @@ extension RecordingSessionController {
                     await self.settlementSupervisor.heartbeat(generation: generation)
                 }
                 self.audioProgress = progress
+                self.updateAudioMeters(progress)
                 self.updateAudioSilenceWarning(progress)
                 self.updateAudioHUD()
             }
@@ -83,6 +84,8 @@ extension RecordingSessionController {
                     duration: duration,
                     systemLevel: progress?.systemLevel ?? 0,
                     micLevel: progress?.micLevel ?? 0,
+                    systemMeter: systemMeter.reading,
+                    micMeter: micMeter.reading,
                     segmentIndex: segmentIndex,
                     savedCount: progress?.savedSegments ?? 0,
                     state: .recording
@@ -272,6 +275,25 @@ extension RecordingSessionController {
             await previous?.value
             await service.release(lease)
         }
+    }
+
+    /// Advances both level meters once per progress tick.
+    ///
+    /// The model owns the rolling window, dynamic range, peak hold, and limiting
+    /// hold, so the HUD only forwards the processed levels and real elapsed time.
+    private func updateAudioMeters(_ progress: RecordingProgress) {
+        systemMeter.update(
+            rms: progress.systemLevel,
+            peak: progress.systemPeak,
+            limiting: progress.systemLimiting,
+            at: progress.elapsedSeconds
+        )
+        micMeter.update(
+            rms: progress.micLevel,
+            peak: progress.micPeak,
+            limiting: progress.micLimiting,
+            at: progress.elapsedSeconds
+        )
     }
 
     private func updateAudioSilenceWarning(_ progress: RecordingProgress) {
