@@ -8,7 +8,7 @@ struct AgentModeTests {
 
     @Test("No agent flag leaves the app in normal mode")
     func inactiveWithoutFlags() throws {
-        #expect(try AgentMode.parse(arguments: ["/Applications/SnapGlass.app/Contents/MacOS/SnapGlass"]) == nil)
+        #expect(try AgentMode.parse(arguments: ["/Applications/NewShot.app/Contents/MacOS/NewShot"]) == nil)
     }
 
     @Test("Explicit paths and values are parsed")

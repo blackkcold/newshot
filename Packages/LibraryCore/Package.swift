@@ -21,7 +21,7 @@ let package = Package(
         ),
         .testTarget(
             name: "LibraryCoreTests",
-            dependencies: ["LibraryCore", "CaptureCore"]
+            dependencies: ["LibraryCore", "CaptureCore", "HistoryCore"]
         ),
     ]
 )

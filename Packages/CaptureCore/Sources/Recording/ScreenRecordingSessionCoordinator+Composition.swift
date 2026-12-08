@@ -2,6 +2,7 @@ import AVFoundation
 import CoreGraphics
 import CoreMedia
 import Foundation
+import SharedKit
 
 extension ScreenRecordingSessionCoordinator {
     static func makeComposition(
@@ -11,7 +12,7 @@ extension ScreenRecordingSessionCoordinator {
         let sessionID = UUID()
         let recordingRoot = try RecordingLedgerFileSystem.canonicalDirectory(roots.sessionRoot, create: true)
         let sessionsRoot = try RecordingLedgerFileSystem.canonicalDirectory(
-            recordingRoot.appendingPathComponent(".SnapGlassSessions", isDirectory: true),
+            recordingRoot.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true),
             create: true
         )
         let sessionRoot = sessionsRoot.appendingPathComponent(sessionID.uuidString.lowercased(), isDirectory: true)

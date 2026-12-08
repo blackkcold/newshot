@@ -1,5 +1,5 @@
 #!/bin/bash
-# Verifies a built SnapGlass.app before it is packaged or published.
+# Verifies a built NewShot.app before it is packaged or published.
 #
 # Checks, in order:
 #   - bundle identifier and version metadata
@@ -77,7 +77,7 @@ if [[ -n "$EXPECTED_BUILD" ]]; then
 fi
 
 for arch in "${EXPECTED_ARCHS[@]}"; do
-    lipo "$APP/Contents/MacOS/SnapGlass" -verify_arch "$arch" 2>/dev/null \
+    lipo "$APP/Contents/MacOS/NewShot" -verify_arch "$arch" 2>/dev/null \
         || fail "missing $arch slice"
 done
 

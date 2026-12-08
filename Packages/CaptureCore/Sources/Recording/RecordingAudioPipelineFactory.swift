@@ -1,4 +1,5 @@
 import Foundation
+import SharedKit
 
 /// Builds the audio-only recording pipeline used by system and microphone capture.
 public enum RecordingAudioPipelineFactory {
@@ -36,7 +37,7 @@ public enum RecordingAudioPipelineFactory {
 
         let sessionID = UUID()
         let sendableFileManager = RecordingSendableFileManager(fileManager)
-        let sessionsRoot = recordingRoot.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessionsRoot = recordingRoot.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         let canonicalSessionsRoot: URL
         do {
             canonicalSessionsRoot = try RecordingLedgerFileSystem.canonicalDirectory(sessionsRoot, create: true)

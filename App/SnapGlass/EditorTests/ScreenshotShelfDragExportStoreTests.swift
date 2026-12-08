@@ -247,6 +247,29 @@ struct ScreenshotShelfDragExportStoreTests {
         #expect(store.artifact(for: captureID) == artifact)
     }
 
+    @Test func artifactLookupTrustsMemoryUntilVerified() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore(root: root)
+        let captureID = UUID()
+        let data = Data(repeating: 0x44, count: 16)
+        let artifact = try #require(
+            await store.prepare(
+                captureID: captureID,
+                data: data,
+                sourceTypeIdentifier: "public.png"
+            )
+        )
+        try FileManager.default.removeItem(at: artifact.url)
+
+        // The pointer path must not stat the file on every drag event.
+        #expect(store.artifact(for: captureID) == artifact)
+        // Hand-off and copy take the verified path once, then drop the stale entry.
+        #expect(store.verifiedArtifact(for: captureID) == nil)
+        #expect(store.artifact(for: captureID) == nil)
+        #expect(await store.awaitArtifact(for: captureID) == nil)
+    }
+
     @Test func sweepKeepsLiveSessionsAndRemovesDeadOnes() throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

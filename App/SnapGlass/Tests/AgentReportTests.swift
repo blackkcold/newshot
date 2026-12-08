@@ -11,7 +11,7 @@ struct AgentReportTests {
                 pid: 4_242,
                 bundleID: "com.snapglass.app",
                 signedIdentity: "SnapGlass Code Signing",
-                executablePath: "/tmp/SnapGlass.app/Contents/MacOS/SnapGlass"
+                executablePath: "/tmp/NewShot.app/Contents/MacOS/NewShot"
             ),
             session: AgentReport.SessionFacts(
                 id: "0f8fad5b-d9cb-469f-a165-70867728950e",

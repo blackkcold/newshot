@@ -134,7 +134,7 @@ private final class AreaSelectionSession {
         }
         for panel in panels {
             panel.orderFrontRegardless()
-            panel.sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+            panel.sharingType = OverlayCapturePolicy.showcaseSharingType
         }
         let mouseLocation = NSEvent.mouseLocation
         let initialPanel = panels.first { $0.frame.contains(mouseLocation) } ?? panels.first
@@ -265,7 +265,7 @@ final class AreaSelectionPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         // 决策 8 同族：遮罩面板不进入任何录屏、系统截屏或自己的截图。
         // `sharingType` 是逐窗口属性，排序后可能被重置，所以每次前置后重设。
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.showcaseSharingType
         ignoresMouseEvents = false
         acceptsMouseMovedEvents = true
         isMovableByWindowBackground = false
@@ -280,7 +280,7 @@ final class AreaSelectionPanel: NSPanel {
 
     override func orderFrontRegardless() {
         super.orderFrontRegardless()
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.showcaseSharingType
         RecordingWindowExclusionRegistry.shared.register(self)
     }
 

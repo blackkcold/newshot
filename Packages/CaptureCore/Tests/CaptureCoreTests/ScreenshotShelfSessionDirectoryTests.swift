@@ -122,4 +122,38 @@ struct ScreenshotShelfSessionDirectoryTests {
             return Int32.max
         }
     }
+
+    @Test func legacyUUIDStartingWithDigitsIsNotMistakenForAnOwner() throws {
+        // 10 of 16 hex digits are digits, and the first UUID group has eight of them, so roughly
+        // one legacy name in forty used to look like `session-<pid>-<uuid>` and was swept at once.
+        let name = "session-98938061-467B-44D3-AEC6-8B70A282AF34"
+        let now = Date()
+        #expect(ScreenshotShelfSessionDirectoryPolicy.ownerPID(fromDirectoryName: name) == nil)
+        #expect(
+            !ScreenshotShelfSessionDirectoryPolicy.shouldSweep(
+                directoryName: name,
+                modifiedAt: now.addingTimeInterval(-3_600),
+                now: now,
+                grace: 0,
+                legacyGrace: 24 * 60 * 60
+            )
+        )
+        // A real owned name still parses.
+        #expect(
+            ScreenshotShelfSessionDirectoryPolicy.ownerPID(
+                fromDirectoryName: "session-98938061-467B-44D3-AEC6-8B70A282AF34-0F1E2D3C"
+            ) == nil
+        )
+        let sessionID = try #require(
+            UUID(uuidString: "467B44D3-AEC6-8B70-A282-AF34A282AF34")
+        )
+        #expect(
+            ScreenshotShelfSessionDirectoryPolicy.ownerPID(
+                fromDirectoryName: ScreenshotShelfSessionDirectoryPolicy.directoryName(
+                    ownerPID: 4242,
+                    sessionID: sessionID
+                )
+            ) == 4242
+        )
+    }
 }

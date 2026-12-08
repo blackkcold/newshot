@@ -102,7 +102,7 @@ struct AboutPreferencesView: View {
 
             legalRow(
                 title: Text(verbatim: "Apache License 2.0"),
-                detail: AppLocalization.string("SnapGlass is open source under this license."),
+                detail: AppLocalization.string("NewShot is open source under this license."),
                 document: .license
             )
 
@@ -159,7 +159,7 @@ struct AboutPreferencesView: View {
     }
 
     private var copyright: LocalizedStringKey {
-        "Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0."
+        "Copyright © NewShot Contributors. Licensed under the Apache License 2.0."
     }
 
     // MARK: Actions
@@ -342,7 +342,7 @@ struct UpdatesPreferencesView: View {
                 statusHeader(
                     systemImage: "checkmark.seal.fill",
                     tint: .green,
-                    title: AppLocalization.string("SnapGlass is Up to Date"),
+                    title: AppLocalization.string("NewShot is Up to Date"),
                     detail: AppLocalization.string(
                         "You are running the latest version (%@).",
                         version
@@ -360,10 +360,10 @@ struct UpdatesPreferencesView: View {
                     tint: update.isDownloaded ? .green : .accentColor,
                     title: update.isDownloaded
                         ? AppLocalization.string("Update Ready to Install")
-                        : AppLocalization.string("SnapGlass %@ is Available", update.displayVersion),
+                        : AppLocalization.string("NewShot %@ is Available", update.displayVersion),
                     detail: update.isDownloaded
                         ? AppLocalization.string(
-                            "SnapGlass %@ has been downloaded and verified.",
+                            "NewShot %@ has been downloaded and verified.",
                             update.displayVersion
                         )
                         : AppLocalization.string("A new version is ready to download.")

@@ -189,7 +189,7 @@ struct WelcomeView: View {
     /// - Returns: The key describing that page.
     private static func accessibilityTitle(for page: GuidePage) -> String {
         switch page {
-        case .location: "Page 1: where SnapGlass lives"
+        case .location: "Page 1: where NewShot lives"
         case .shortcuts: "Page 2: shortcuts"
         case .capture: "Page 3: after a capture"
         case .record: "Page 4: recording"

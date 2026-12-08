@@ -67,7 +67,7 @@ scripts/agent-test.sh scripts/agent-scenarios/audio-smoke.json --timeout 120
 - `--agent-out <dir>`：`agent.pid`、`report.json`、失败取证；
 - 不注册菜单栏、热键、登录项或 Sparkle；
 - 不写用户 `UserDefaults`，不触碰 `~/Movies/SnapGlass`；
-- 启动前比较测试构建与已安装应用（全新安装为 `/Applications/NewShot.app`，旧安装仍为 `/Applications/SnapGlass.app`，可用 `SNAPGLASS_AGENT_REFERENCE_APP` 指定）的 bundle id 与 designated requirement；不一致会拒绝运行，避免触发第二次 TCC 授权；
+- 启动前比较测试构建与已安装应用（`/Applications/NewShot.app`，可用 `SNAPGLASS_AGENT_REFERENCE_APP` 指定其他路径）的 bundle id 与 designated requirement；不一致会拒绝运行，避免触发第二次 TCC 授权；
 - 脚本在运行前后对用户录制目录、应用支持目录和 `defaults` 做快照，失败时输出差异。
 
 常用场景：

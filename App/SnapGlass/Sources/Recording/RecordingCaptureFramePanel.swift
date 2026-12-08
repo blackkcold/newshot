@@ -40,7 +40,7 @@ final class RecordingCaptureFramePanel: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         contentView = NSHostingView(rootView: RecordingCaptureFrameView())
         setFrame(rect, display: false)
     }
@@ -54,7 +54,7 @@ final class RecordingCaptureFramePanel: NSPanel {
 
     override func orderFrontRegardless() {
         super.orderFrontRegardless()
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         RecordingWindowExclusionRegistry.shared.register(self)
     }
 

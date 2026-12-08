@@ -2,6 +2,7 @@ import CaptureCore
 import Foundation
 import LibraryCore
 import OSLog
+import SharedKit
 
 /// Read-only projection of the recording journals into the unified library.
 ///
@@ -224,7 +225,7 @@ public actor RecordingLibraryService {
                 add(root.appendingPathComponent(relative))
                 add(
                     root
-                        .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                        .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                         .appendingPathComponent(sessionFolderName, isDirectory: true)
                         .appendingPathComponent(relative)
                 )

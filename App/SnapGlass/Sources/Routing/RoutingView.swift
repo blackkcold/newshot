@@ -160,7 +160,7 @@ extension RoutingView {
         VStack(alignment: .leading, spacing: 4) {
             Text("URL Scheme & App Intents")
                 .font(.headline)
-            Text("Automate SnapGlass via URL Scheme and Shortcuts")
+            Text("Automate NewShot via URL Scheme and Shortcuts")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }

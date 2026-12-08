@@ -48,9 +48,9 @@
 
 ### `release/latest/` 快捷入口
 
-每次打包成功后，`build.sh` 会在 `release/latest/SnapGlass.app` 创建（或更新）一个**相对路径软链**，始终指向**最近一次打包**的 app（无论正式发版还是实验打包）。用于快速定位最新产物，方便对比测试。
+每次打包成功后，`build.sh` 会在 `release/latest/NewShot.app` 创建（或更新）一个**相对路径软链**，始终指向**最近一次打包**的 app（无论正式发版还是实验打包）。用于快速定位最新产物，方便对比测试。
 
-- 软链目标：`release/latest/SnapGlass.app -> ../<产物目录>/SnapGlass.app`（相对路径，可移植）。
+- 软链目标：`release/latest/NewShot.app -> ../<产物目录>/NewShot.app`（相对路径，可移植）。
 - **不入库**：`.gitignore` 已忽略 `release/latest/`。
 - 若被指向的产物目录被清理，软链会失效（属预期，重新打包即恢复）。
 
@@ -131,11 +131,15 @@ DMGBUILD_PYTHON=.build/dmg-tools/bin/python ./scripts/build.sh --dmg --sign
 5. `xcodegen generate` → 分别构建 arm64 与 x86_64 Release
 6. 使用 `lipo` 合并主程序并验证 Universal 架构
 7. `ditto` 拷贝 `.app` 到产物目录
-8. 向组装完成的 `SnapGlass.app/Contents/Info.plist` 写入 `SGBuildTimestamp`（`YYYY-MM-DDTHH:MM:SSZ`，即步骤 3 的同一时刻）；写入失败或回读不一致直接中止。此步必须在签名之前，值才会被封进签名
+8. 向组装完成的 `NewShot.app/Contents/Info.plist` 写入 `SGBuildTimestamp`（`YYYY-MM-DDTHH:MM:SSZ`，即步骤 3 的同一时刻）；写入失败或回读不一致直接中止。此步必须在签名之前，值才会被封进签名
 9. 用固定证书按「内层先、容器后」签名，并断言身份、DR 与 `CFBundleVersion`（`--no-sign` 时为 ad-hoc）
 10. 使用 `--dmg` 时，通过 `dmgbuild` 生成品牌背景、Applications 拖放入口与 SHA-256；实验打包的 DMG 文件名含同一 UTC 时间戳
-11. 更新 `release/latest/SnapGlass.app` 软链，指向最近一次打包的 app
-12. 输出 `✅ App packaged: <产物目录>/SnapGlass.app`
+11. 更新 `release/latest/NewShot.app` 软链，指向最近一次打包的 app
+12. 输出 `✅ App packaged: <产物目录>/NewShot.app`
+
+### Finder 仍显示旧名时
+
+改名后 Finder 可能因 LaunchServices 缓存继续显示旧名称：先试 `killall Finder`；仍不刷新时执行 `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/NewShot.app`，再重新打开 Finder。
 
 ### 打包时间戳（`SGBuildTimestamp`）
 
@@ -154,10 +158,10 @@ DMGBUILD_PYTHON=.build/dmg-tools/bin/python ./scripts/build.sh --dmg --sign
 
 ```bash
 # 推荐：单行输出，可直接进脚本或对比
-plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents/Info.plist
+plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/NewShot.app/Contents/Info.plist
 
 # 等价写法
-/usr/libexec/PlistBuddy -c "Print :SGBuildTimestamp" release/vX.Y.Z/SnapGlass.app/Contents/Info.plist
+/usr/libexec/PlistBuddy -c "Print :SGBuildTimestamp" release/vX.Y.Z/NewShot.app/Contents/Info.plist
 ```
 
 用 `date -u` 核对：App 内的 ISO 形式与目录/DMG 名里的紧凑形式应当是同一秒（macOS 可直接换算 `date -j -u -f %Y-%m-%dT%H:%M:%SZ "2026-11-18T09:41:07Z" +%Y%m%dT%H%M%SZ`）。时间戳一律 UTC，不随构建机时区变化。
@@ -194,14 +198,13 @@ plutil -extract SGBuildTimestamp raw release/exp-v1.4.3-*/SnapGlass.app/Contents
 
 1. 执行 `./scripts/build.sh --version X.Y.Z`
 2. 创建隔离工具环境：`python3 -m venv .build/dmg-tools && .build/dmg-tools/bin/python -m pip install dmgbuild`
-3. 复制一份并改名为 `NewShot.app`（构建产物保持 `SnapGlass.app`，DMG 内统一用新名）：
+3. 构建产物已是 `NewShot.app`（`PRODUCT_NAME` 决定），无需再改名；DMG 直接用它：
    ```bash
-   ditto release/vX.Y.Z/SnapGlass.app /tmp/NewShot.app
+   DMGBUILD_PYTHON=.build/dmg-tools/bin/python bash scripts/package-dmg.sh --app release/vX.Y.Z/NewShot.app --version X.Y.Z --output-dir release/vX.Y.Z
    ```
-4. 打包 `.dmg`：`DMGBUILD_PYTHON=.build/dmg-tools/bin/python bash scripts/package-dmg.sh --app /tmp/NewShot.app --version X.Y.Z --output-dir release/vX.Y.Z`
-5. 打 tag 并推送
-6. `gh release create vX.Y.Z release/vX.Y.Z/NewShot-vX.Y.Z.dmg release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256 --title "NewShot vX.Y.Z" --notes-file <release-note.md>`
-7. 更新仓库 Social Preview 并校验（见下节）
+4. 打 tag 并推送
+5. `gh release create vX.Y.Z release/vX.Y.Z/NewShot-vX.Y.Z.dmg release/vX.Y.Z/NewShot-vX.Y.Z.dmg.sha256 --title "NewShot vX.Y.Z" --notes-file <release-note.md>`
+6. 更新仓库 Social Preview 并校验（见下节）
 
 ### 纯文档 / 站点改动
 

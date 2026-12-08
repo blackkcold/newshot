@@ -26,7 +26,7 @@ struct OCRErrorPresentationTests {
         )
         #expect(
             OCRErrorPresentation.message(for: OCRError.engineUnresponsive, localize: localize)
-                == "[Text recognition stopped responding. Restart SnapGlass and try again.]"
+                == "[Text recognition stopped responding. Restart NewShot and try again.]"
         )
         #expect(
             OCRErrorPresentation.message(
@@ -147,7 +147,7 @@ struct OCRErrorPresentationTests {
     @Test func theNewSentencesExistInEveryLanguage() {
         let keys = [
             "Text recognition timed out. Try again with a smaller area.",
-            "Text recognition stopped responding. Restart SnapGlass and try again.",
+            "Text recognition stopped responding. Restart NewShot and try again.",
             "The selected text recognition engine is unavailable.",
             "The language pack for text recognition is not installed. Download it in Settings.",
             "The image is too large to recognize. Try a smaller area.",

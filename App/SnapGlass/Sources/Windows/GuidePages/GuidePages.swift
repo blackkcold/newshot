@@ -16,8 +16,8 @@ struct LocationPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.s18) {
             GuidePageHeader(
-                title: "SnapGlass lives in the menu bar.",
-                subtitle: "Look for the SnapGlass icon on the right, near the clock."
+                title: "NewShot lives in the menu bar.",
+                subtitle: "Look for the NewShot icon on the right, near the clock."
             )
 
             MenuBarDiagram()
@@ -48,7 +48,7 @@ struct LocationPage: View {
 
             Toggle(isOn: $keepInDock) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Keep SnapGlass in the Dock")
+                    Text("Keep NewShot in the Dock")
                         .font(DS.Typography.body)
                     Text("The Dock icon shows whether the app is running.")
                         .font(DS.Typography.caption)
@@ -86,7 +86,7 @@ struct CapturePage: View {
                 .frame(maxWidth: .infinity)
 
             Text(
-                "SnapGlass does not open a window for every screenshot. The shelf holds your recent "
+                "NewShot does not open a window for every screenshot. The shelf holds your recent "
                     + "captures and disappears when you stop using it."
             )
             .font(DS.Typography.body)
@@ -182,7 +182,7 @@ struct RecordPage: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                 }
-                Text("macOS asks once. SnapGlass never records before you press record.")
+                Text("macOS asks once. NewShot never records before you press record.")
                     .font(DS.Typography.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

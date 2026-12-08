@@ -55,7 +55,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2026 SnapGlass Contributors. Licensed under the Apache License 2.0.</string>
+	<string>Copyright © 2026 NewShot Contributors</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>NewShot uses the microphone only when you choose a recording source that includes it, or when you test your microphone in Settings.</string>
 </dict>

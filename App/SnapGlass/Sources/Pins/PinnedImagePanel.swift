@@ -25,7 +25,8 @@ final class PinnedImagePanel: NSPanel {
         isOpaque = false
         hasShadow = true
         // 决策 8：置顶内容不进入任何第三方录屏、系统截屏或后续 SnapGlass 截图。
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        // 只走 showcase 入口：开发者开关不放宽钉图。
+        sharingType = OverlayCapturePolicy.showcaseSharingType
     }
 
     /// ⌘W 需经 `performKeyEquivalent` 处理。

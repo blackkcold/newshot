@@ -192,22 +192,35 @@ struct RecordingPreferencesView: View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "rectangle.inset.filled", title: "Control panel")
 
-            HStack(spacing: 10) {
-                Text("Panel opacity")
-                Slider(value: hudOpacityBinding, in: RecordingHUDPreferences.opacityRange, step: 0.05)
-                    .accessibilityLabel(Text("Panel opacity"))
-                Text("\(Int((hudOpacity * 100).rounded()))%")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .frame(width: 38, alignment: .trailing)
-            }
-            .disabled(hudHidden)
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
+                        HStack(spacing: 10) {
+                            Text("Panel opacity")
+                            Slider(value: hudOpacityBinding, in: RecordingHUDPreferences.opacityRange, step: 0.05)
+                                .accessibilityLabel(Text("Panel opacity"))
+                            Text("\(Int((hudOpacity * 100).rounded()))%")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .frame(width: 38, alignment: .trailing)
+                        }
+                        .disabled(hudHidden)
 
-            Toggle("Restore full opacity while hovering", isOn: $hudHoverRestore)
-                .disabled(hudHidden)
-            Toggle("Hide the floating panel during recordings", isOn: $hudHidden)
-            Toggle("Show a frame around the captured area", isOn: $showCaptureFrame)
-            Toggle("Reveal in Finder when a recording finishes", isOn: $revealOnFinish)
+                        Toggle("Restore full opacity while hovering", isOn: $hudHoverRestore)
+                            .disabled(hudHidden)
+                        Toggle("Hide the floating panel during recordings", isOn: $hudHidden)
+                        Toggle("Show a frame around the captured area", isOn: $showCaptureFrame)
+                        Toggle("Reveal in Finder when a recording finishes", isOn: $revealOnFinish)
+                    }
+                },
+                preview: {
+                    RecordingHUDPreview(
+                        panelOpacity: hudOpacity,
+                        isHidden: hudHidden,
+                        showsCaptureFrame: showCaptureFrame
+                    )
+                }
+            )
 
             PreferencesCardCaption(
                 text: "Panel appearance is shared by audio and screen recordings."
@@ -327,7 +340,7 @@ struct RecordingPreferencesView: View {
         if let customDirectory = RecordingDestinationPreferences.customDirectory(for: .screen) {
             return customDirectory.path
         }
-        return "Movies/SnapGlass/Recordings"
+        return "Movies/\(ProductPaths.recordingsDirectoryName)/Recordings"
     }
 
     private var directoryIsAvailable: Bool {

@@ -35,7 +35,7 @@ struct ShortcutsPage: View {
             Spacer(minLength: 0)
 
             Label {
-                Text("If another app already uses a combination, the shortcut may not reach SnapGlass.")
+                Text("If another app already uses a combination, the shortcut may not reach NewShot.")
                     .font(DS.Typography.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
