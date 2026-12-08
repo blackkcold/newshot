@@ -13,6 +13,12 @@ struct WelcomeView: View {
     @State private var page: GuidePage
     /// Whether the Dock icon stays permanently.
     @State private var keepInDock: Bool
+    /// Whether the collapsed screenshot rail shows its waiting-capture count.
+    @State private var showsShelfCountBadge: Bool
+    /// Whether the count option can take effect: the shelf is enabled and folds to a rail.
+    private var showsShelfCountOption: Bool {
+        ScreenshotShelfPreferences.isEnabled() && ScreenshotShelfPreferences.collapseToRail()
+    }
     /// Called with the page when the user finishes, skips, or closes.
     let onFinish: (GuidePage) -> Void
     /// Called when the user closes without finishing.
@@ -44,6 +50,7 @@ struct WelcomeView: View {
     ) {
         _page = State(initialValue: page)
         _keepInDock = State(initialValue: Self.readsKeepInDock())
+        _showsShelfCountBadge = State(initialValue: ScreenshotShelfPreferences.showsCountBadge())
         self.onFinish = onFinish
         self.onDismiss = onDismiss
         self.onTryCapture = onTryCapture
@@ -67,6 +74,9 @@ struct WelcomeView: View {
         .onChange(of: keepInDock) { newValue in
             writeKeepInDock(newValue)
         }
+        .onChange(of: showsShelfCountBadge) { newValue in
+            ScreenshotShelfPreferences.setShowsCountBadge(newValue)
+        }
         // Esc must be a close without completion, not a no-op. The system close
         // button and ⌘W land in `onDisappear`; both paths report exactly once.
         .onExitCommand {
@@ -77,8 +87,11 @@ struct WelcomeView: View {
         }
         .onAppear {
             // A reopened guide reuses this view instance, so the guard has to be
-            // reset here or the second close would never be reported.
+            // reset here or the second close would never be reported. Refresh the
+            // badge choice too: the user may have changed it in Settings since the
+            // last appearance.
             didReportExit = false
+            showsShelfCountBadge = ScreenshotShelfPreferences.showsCountBadge()
         }
     }
 
@@ -90,7 +103,11 @@ struct WelcomeView: View {
         case .shortcuts:
             ShortcutsPage()
         case .capture:
-            CapturePage(onTryCapture: onTryCapture)
+            CapturePage(
+                onTryCapture: onTryCapture,
+                showsCountBadge: $showsShelfCountBadge,
+                showsCountBadgeOption: showsShelfCountOption
+            )
         case .record:
             RecordPage()
         }

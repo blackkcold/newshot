@@ -77,6 +77,7 @@ final class ScreenshotShelfManager {
     var imageOpacity: Double
     var anchor: ScreenshotShelfAnchor
     var collapseToRail: Bool
+    var showsCountBadge: Bool
     var captureSuppressionCount = 0
     var isRecordingActive = false
     var isRecordingShelfHidden = false
@@ -155,6 +156,7 @@ final class ScreenshotShelfManager {
         imageOpacity = ScreenshotShelfPreferences.imageOpacity(in: defaults)
         anchor = ScreenshotShelfPreferences.anchor(in: defaults)
         collapseToRail = ScreenshotShelfPreferences.collapseToRail(in: defaults)
+        showsCountBadge = ScreenshotShelfPreferences.showsCountBadge(in: defaults)
         viewModel.delegate = self
         viewModel.onPointerInsideChanged = { [weak self] inside in
             self?.handlePointerInside(inside)

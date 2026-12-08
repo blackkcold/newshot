@@ -209,6 +209,25 @@ struct ScreenshotShelfManagerTests {
         #expect(manager.shouldPresentPanel)
     }
 
+    @Test func countBadgePreferenceIsReadAndRefreshedLive() throws {
+        let manager = try makeManager()
+        #expect(manager.showsCountBadge)
+
+        manager.defaults.set(false, forKey: "screenshotShelf_showsCountBadge")
+        manager.refreshPreferences()
+        #expect(!manager.showsCountBadge)
+        if let screen = NSScreen.screens.first {
+            #expect(!manager.makeLayout(for: screen).showsCountBadge)
+        }
+
+        manager.defaults.set(true, forKey: "screenshotShelf_showsCountBadge")
+        manager.refreshPreferences()
+        #expect(manager.showsCountBadge)
+        if let screen = NSScreen.screens.first {
+            #expect(manager.makeLayout(for: screen).showsCountBadge)
+        }
+    }
+
     private func makeManager() throws -> ScreenshotShelfManager {
         let suiteName = "ScreenshotShelfManagerTests-\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {

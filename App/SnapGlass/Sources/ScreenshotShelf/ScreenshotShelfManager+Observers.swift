@@ -166,6 +166,7 @@ extension ScreenshotShelfManager {
         let newCollapseToRail = ScreenshotShelfPreferences.collapseToRail(in: defaults)
         let collapseChanged = newCollapseToRail != collapseToRail
         collapseToRail = newCollapseToRail
+        showsCountBadge = ScreenshotShelfPreferences.showsCountBadge(in: defaults)
         if collapseToRail {
             removeGlobalMonitor()
         } else if collapseChanged, modeState.mode == .collapsed {

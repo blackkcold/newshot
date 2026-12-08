@@ -14,6 +14,7 @@ struct ScreenshotShelfPreferencesTests {
         #expect(ScreenshotShelfPreferences.imageOpacity(in: defaults) == 0.9)
         #expect(ScreenshotShelfPreferences.anchor(in: defaults) == .top)
         #expect(ScreenshotShelfPreferences.collapseToRail(in: defaults))
+        #expect(ScreenshotShelfPreferences.showsCountBadge(in: defaults))
     }
 
     @Test func persistedCollapseToRailRoundTrips() throws {
@@ -25,6 +26,19 @@ struct ScreenshotShelfPreferencesTests {
 
         defaults.set(true, forKey: PreferenceKeys.screenshotShelfCollapseToRail)
         #expect(ScreenshotShelfPreferences.collapseToRail(in: defaults))
+    }
+
+    @Test func showsCountBadgeDefaultsOnAndRoundTripsThroughTheSetter() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(ScreenshotShelfPreferences.showsCountBadge(in: defaults))
+
+        ScreenshotShelfPreferences.setShowsCountBadge(false, in: defaults)
+        #expect(!ScreenshotShelfPreferences.showsCountBadge(in: defaults))
+
+        ScreenshotShelfPreferences.setShowsCountBadge(true, in: defaults)
+        #expect(ScreenshotShelfPreferences.showsCountBadge(in: defaults))
     }
 
     @Test func persistedAnchorRoundTripsAndInvalidValuesFallBackToTop() throws {

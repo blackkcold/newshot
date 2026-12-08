@@ -10,6 +10,8 @@ struct ScreenshotShelfView: View {
     @StateObject private var tutorialHints = TutorialHints.shared
     /// Set when the strip should stop drawing for this appearance.
     @State private var isTutorialStripHidden = false
+    /// Honor the system's motion preference for the badge's appearance.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let coordinateSpaceName = "screenshot-shelf"
 
@@ -99,12 +101,16 @@ struct ScreenshotShelfView: View {
     /// rests on it. It is deliberately small: the always-on-top panel routes pointer events for
     /// its whole frame, so every unused margin would steal clicks from the app underneath.
     ///
-    /// The content below is 50×12 and must stay inside the 56×14 handle window.
+    /// The content is at most 50×12 and must stay inside the 56×14 handle window. When the
+    /// count badge is hidden, the remaining rail centers in that window, so the shelf keeps
+    /// its visual center without changing the frame or the hit area.
     private var collapsedView: some View {
-        HStack(spacing: 4) {
-            collapsedRail
-            collapsedCountBadge
-        }
+        ScreenshotShelfHandleContent(
+            showsCountBadge: layout.showsCountBadge,
+            isPointerInside: model.isPointerInside,
+            count: layout.cards.count,
+            reduceMotion: reduceMotion
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { model.perform(.expand) }
@@ -113,42 +119,6 @@ struct ScreenshotShelfView: View {
         .accessibilityLabel(Text("Screenshot Shelf"))
         .accessibilityValue(Text("\(layout.cards.count)"))
         .accessibilityAction { model.perform(.expand) }
-        .animation(.easeOut(duration: 0.14), value: model.isPointerInside)
-    }
-
-    /// A miniature of the expanded rail so the collapsed shelf still reads as the same object.
-    private var collapsedRail: some View {
-        let opacity = model.isPointerInside ? 0.46 : 0.26
-        let thickness: CGFloat = model.isPointerInside ? 2.5 : 2
-        return ZStack {
-            Capsule()
-                .fill(Color.primary.opacity(opacity))
-                .frame(width: 32, height: thickness)
-            HStack(spacing: 0) {
-                Capsule()
-                    .fill(Color.primary.opacity(opacity))
-                    .frame(width: 1.5, height: 5)
-                Spacer(minLength: 0)
-                Capsule()
-                    .fill(Color.primary.opacity(opacity))
-                    .frame(width: 1.5, height: 5)
-            }
-            .frame(width: 33)
-        }
-        .frame(width: 34, height: 8)
-    }
-
-    private var collapsedCountBadge: some View {
-        Text("\(layout.cards.count)")
-            .font(.system(size: 8, weight: .bold, design: .rounded))
-            .foregroundStyle(.white)
-            .frame(width: 12, height: 12)
-            .background(Circle().fill(Color.accentColor))
-            .overlay {
-                Circle()
-                    .strokeBorder(Color.white.opacity(model.isPointerInside ? 0.35 : 0), lineWidth: 0.5)
-            }
-            .scaleEffect(model.isPointerInside ? 1.06 : 1)
     }
 
     private var railColor: Color {

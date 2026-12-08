@@ -50,6 +50,9 @@ struct CapturePreferencesView: View {
     private var screenshotShelfAnchorRaw = PreferenceDefaults.screenshotShelfAnchor
     @AppStorage(PreferenceKeys.screenshotShelfCollapseToRail)
     private var screenshotShelfCollapseToRail = PreferenceDefaults.screenshotShelfCollapseToRail
+    @AppStorage(PreferenceKeys.screenshotShelfShowsCountBadge)
+    private var screenshotShelfShowsCountBadge = PreferenceDefaults.screenshotShelfShowsCountBadge
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var screenshotShelfAnchor: Binding<ScreenshotShelfAnchor> {
         Binding(
@@ -109,8 +112,21 @@ struct CapturePreferencesView: View {
             }
             .disabled(!screenshotShelfEnabled)
 
-            Toggle("Collapse to rail when idle", isOn: $screenshotShelfCollapseToRail)
-                .disabled(!screenshotShelfEnabled)
+            VStack(alignment: .leading, spacing: DS.Space.s8) {
+                Toggle("Collapse to rail when idle", isOn: $screenshotShelfCollapseToRail)
+                    .disabled(!screenshotShelfEnabled)
+
+                if screenshotShelfCollapseToRail {
+                    Toggle("Show count when collapsed", isOn: $screenshotShelfShowsCountBadge)
+                        .disabled(!screenshotShelfEnabled)
+                        .padding(.leading, DS.Space.s16)
+                        .transition(.opacity)
+                }
+            }
+            .animation(
+                reduceMotion ? nil : .easeInOut(duration: DS.Motion.fast),
+                value: screenshotShelfCollapseToRail
+            )
 
             PreferencesCardCaption(
                 text: "The rail stays visible; rest the pointer on it for a moment to expand the shelf."

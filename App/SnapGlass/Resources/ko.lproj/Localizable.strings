@@ -167,6 +167,8 @@
 "Top Right" = "오른쪽 위";
 "Screenshot shelf position" = "보관함 위치";
 "Collapse to rail when idle" = "유휴 시 레일로 접기";
+"Show count when collapsed" = "접었을 때 개수 표시";
+"The count sits on the rail while the shelf is idle." = "선반이 접혀 있는 동안 레일 위에 개수가 표시됩니다.";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "레일은 계속 표시됩니다. 포인터를 레일에 잠시 두면 다시 펼쳐집니다.";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "보관함은 메뉴 막대 아래에 표시됩니다. 썸네일을 드래그하여 순서를 바꿀 수 있습니다.";
 "Screenshot Shelf Actions" = "보관함 동작";

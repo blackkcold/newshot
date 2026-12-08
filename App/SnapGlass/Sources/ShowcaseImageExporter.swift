@@ -212,7 +212,8 @@
                 imageOpacity: PreferenceDefaults.screenshotShelfImageOpacity,
                 locale: Locale(identifier: "zh-Hans"),
                 metrics: metrics,
-                anchor: .top
+                anchor: .top,
+                showsCountBadge: PreferenceDefaults.screenshotShelfShowsCountBadge
             )
         }
 

@@ -167,6 +167,8 @@
 "Top Right" = "右上";
 "Screenshot shelf position" = "シェルフの位置";
 "Collapse to rail when idle" = "アイドル時にレールへ折りたたむ";
+"Show count when collapsed" = "折りたたみ時に件数を表示";
+"The count sits on the rail while the shelf is idle." = "シェルフが折りたたまれている間、件数がレールに表示されます。";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "レールは表示されたままです。ポインタをレール上で少し止めると再び展開します。";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "シェルフはメニューバーの下に表示されます。サムネイルをドラッグして並べ替えられます。";
 "Screenshot Shelf Actions" = "シェルフの操作";

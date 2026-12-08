@@ -67,6 +67,8 @@ public enum PreferenceKeys {
     public static let screenshotShelfAnchor = "screenshotShelf_anchor"
     /// Whether the shelf folds down to a rail tab when idle.
     public static let screenshotShelfCollapseToRail = "screenshotShelf_collapseToRail"
+    /// Whether the collapsed shelf shows the waiting-capture count beside its rail.
+    public static let screenshotShelfShowsCountBadge = "screenshotShelf_showsCountBadge"
     /// Video codec used for new screen recordings.
     public static let recordingVideoCodec = "recording_videoCodec"
     /// Resolution ceiling used for new screen recordings.
@@ -244,6 +246,8 @@ public enum PreferenceDefaults {
     public static let screenshotShelfAnchor = ScreenshotShelfAnchor.top.rawValue
     /// Collapse the shelf to its rail tab after the pointer leaves.
     public static let screenshotShelfCollapseToRail = true
+    /// Show the waiting-capture count beside the collapsed rail by default.
+    public static let screenshotShelfShowsCountBadge = true
     /// Use H.264 for new recordings by default.
     public static let recordingVideoCodec = "h264"
     /// Limit new recordings to 1080p by default.
@@ -416,6 +420,19 @@ public enum ScreenshotShelfPreferences {
             return PreferenceDefaults.screenshotShelfCollapseToRail
         }
         return defaults.bool(forKey: PreferenceKeys.screenshotShelfCollapseToRail)
+    }
+
+    /// Returns whether the collapsed rail shows the waiting-capture count, defaulting to `true`.
+    public static func showsCountBadge(in defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: PreferenceKeys.screenshotShelfShowsCountBadge) != nil else {
+            return PreferenceDefaults.screenshotShelfShowsCountBadge
+        }
+        return defaults.bool(forKey: PreferenceKeys.screenshotShelfShowsCountBadge)
+    }
+
+    /// Persists the collapsed-rail count preference.
+    public static func setShowsCountBadge(_ showsBadge: Bool, in defaults: UserDefaults = .standard) {
+        defaults.set(showsBadge, forKey: PreferenceKeys.screenshotShelfShowsCountBadge)
     }
 
     private static func normalizedDouble(
