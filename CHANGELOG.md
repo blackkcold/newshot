@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-08
+
+> 本版新增截图架角标开关。
+
 ### Added
 - 截图架空闲把手的数量角标改为可选项：默认显示，可在偏好设置中关闭；关闭后挂杆仍在原 56×14 把手中居中，展开态布局不变。新手引导第 3 页提供同一选项，并用 2× 实时把手预览展示开关效果。
 
