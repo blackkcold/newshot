@@ -105,22 +105,22 @@ private struct RenderedHandle {
     let bitmap: NSBitmapImageRep
     let pngData: Data
 
-    func color(atX x: Int, y: Int) -> NSColor? {
-        bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)
+    func color(atX pixelX: Int, y pixelY: Int) -> NSColor? {
+        bitmap.colorAt(x: pixelX, y: pixelY)?.usingColorSpace(.deviceRGB)
     }
 
     func nonWhitePixels(inX xRange: Range<Int>) -> Int {
         var count = 0
-        for x in xRange {
-            for y in 0..<bitmap.pixelsHigh where isInk(atX: x, y: y) {
+        for pixelX in xRange {
+            for pixelY in 0..<bitmap.pixelsHigh where isInk(atX: pixelX, y: pixelY) {
                 count += 1
             }
         }
         return count
     }
 
-    func inkHeight(atX x: Int) -> Int {
-        (0..<bitmap.pixelsHigh).count { y in isInk(atX: x, y: y) }
+    func inkHeight(atX pixelX: Int) -> Int {
+        (0..<bitmap.pixelsHigh).count { pixelY in isInk(atX: pixelX, y: pixelY) }
     }
 
     func nonWhiteBounds() -> CGRect? {
@@ -128,20 +128,20 @@ private struct RenderedHandle {
         var maxX = -1
         var minY = bitmap.pixelsHigh
         var maxY = -1
-        for x in 0..<bitmap.pixelsWide {
-            for y in 0..<bitmap.pixelsHigh where isInk(atX: x, y: y) {
-                minX = min(minX, x)
-                maxX = max(maxX, x)
-                minY = min(minY, y)
-                maxY = max(maxY, y)
+        for pixelX in 0..<bitmap.pixelsWide {
+            for pixelY in 0..<bitmap.pixelsHigh where isInk(atX: pixelX, y: pixelY) {
+                minX = min(minX, pixelX)
+                maxX = max(maxX, pixelX)
+                minY = min(minY, pixelY)
+                maxY = max(maxY, pixelY)
             }
         }
         guard maxX >= minX, maxY >= minY else { return nil }
         return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
     }
 
-    private func isInk(atX x: Int, y: Int) -> Bool {
-        guard let color = color(atX: x, y: y) else { return false }
+    private func isInk(atX pixelX: Int, y pixelY: Int) -> Bool {
+        guard let color = color(atX: pixelX, y: pixelY) else { return false }
         return color.redComponent < 0.9 || color.greenComponent < 0.9 || color.blueComponent < 0.9
     }
 }
