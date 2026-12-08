@@ -1,6 +1,7 @@
 import CaptureCore
 import Foundation
 import OSLog
+import SharedKit
 
 /// Finds, adopts, and discards interrupted recordings that still have media on disk.
 ///
@@ -131,7 +132,7 @@ actor RecordingRecoveryService {
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()
-            if sessionsDirectory.lastPathComponent == ".SnapGlassSessions" {
+            if sessionsDirectory.lastPathComponent == ProductPaths.sessionsDirectoryName {
                 let kind: RecordingKind = recording.kind == .audio ? .audio : .screen
                 let root = RecordingExportRoot(
                     kind: kind,
@@ -150,7 +151,7 @@ actor RecordingRecoveryService {
         root: RecordingExportRoot
     ) -> URL {
         root.root
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent(recording.id.uuidString.lowercased(), isDirectory: true)
     }
 

@@ -3,6 +3,7 @@ import AudioToolbox
 import CaptureCore
 import Combine
 import Foundation
+import SharedKit
 
 enum RecordingExportOutputMode: String, CaseIterable, Sendable, Equatable {
     case mp4Video
@@ -102,7 +103,7 @@ final class RecordingExportViewModel: ObservableObject {
         self.roots = roots
         let fallback = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Movies", isDirectory: true)
-            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
             .appendingPathComponent("Recordings", isDirectory: true)
         let primary = roots.first
         primaryRoot = primary?.root ?? fallback

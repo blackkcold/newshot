@@ -2,7 +2,7 @@ import AppKit
 import CaptureCore
 import SwiftUI
 
-/// A single screenshot hanging from the shelf rail by a thread and ring.
+/// A single screenshot on the shelf.
 struct ScreenshotShelfCardView: View {
     let card: ScreenshotShelfCard
     let cardWidth: CGFloat
@@ -19,7 +19,9 @@ struct ScreenshotShelfCardView: View {
     let onRemove: () -> Void
     let onMoveLeft: () -> Void
     let onMoveRight: () -> Void
+    /// The hanging rail and ring belong to the rail appearance only.
     var showsHanger: Bool = true
+    /// Brightens the ring and thread while the pointer is on the shelf.
     var railEmphasis: Bool = false
     /// Source-ghost cards keep the outer drag gesture but must not expose tap,
     /// context menu, or accessibility actions.
@@ -59,10 +61,6 @@ struct ScreenshotShelfCardView: View {
     private var cardSurface: some View {
         ZStack(alignment: .top) {
             cardContent
-                .rotationEffect(
-                    .degrees(isLifted ? ScreenshotShelfMetrics.hoverContentTiltDegrees : 0),
-                    anchor: .top
-                )
 
             if showsHanger {
                 ThreadHangerView(railEmphasis: railEmphasis)
@@ -70,27 +68,33 @@ struct ScreenshotShelfCardView: View {
             }
         }
         .frame(width: cardWidth, height: cardHeight)
-        // The ring is the pendulum pivot: the card and its thread swing around the point where
-        // the ring hangs on the rail, so the ring cannot drift away from the rail on hover.
-        .rotationEffect(
-            .degrees(isLifted ? ScreenshotShelfMetrics.hoverTiltDegrees : 0),
-            anchor: UnitPoint(x: 0.5, y: -ScreenshotShelfMetrics.ringCenterAboveCard / max(cardHeight, 1))
-        )
+        // Hover lifts the card straight up: no rotation, so the image never skews and the ring
+        // stays seated on the rail.
+        .offset(y: isLifted ? -ScreenshotShelfMetrics.hoverLiftOffset : 0)
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(isLifted ? 0.10 : 0.06))
+                .allowsHitTesting(false)
+        }
+        // A card is a thin pane resting on the glass, not a sticker dropped on it: one soft shadow
+        // for both expanded and hover. Hover only lifts the card and brightens its veil.
         .shadow(
-            color: .black.opacity(isDragging ? 0.25 : (isLifted ? 0.18 : 0.12)),
-            radius: isDragging
-                ? 16
-                : (isLifted ? ScreenshotShelfMetrics.hoverShadowRadius : 8),
+            color: .black.opacity(isDragging ? 0.22 : 0.10),
+            radius: isDragging ? 14 : 6,
             x: 0,
-            y: isDragging ? 8 : (isLifted ? ScreenshotShelfMetrics.hoverShadowYOffset : 2)
+            y: isDragging ? 7 : 2
         )
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .animation(
+            .spring(response: 0.26, dampingFraction: 0.82),
+            value: isLifted
+        )
     }
 
     private var cardContent: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(.quaternary)
+                .fill(.ultraThinMaterial)
 
             thumbnail
 
@@ -102,7 +106,7 @@ struct ScreenshotShelfCardView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5)
         }
         .overlay(alignment: .topTrailing) {
             if isLifted {
@@ -181,6 +185,7 @@ struct ScreenshotShelfCardView: View {
         }
         .buttonStyle(.plain)
         .padding(5)
+        .transition(.opacity.combined(with: .scale(scale: 0.9)))
         .accessibilityLabel(Text("Remove from Shelf"))
     }
 

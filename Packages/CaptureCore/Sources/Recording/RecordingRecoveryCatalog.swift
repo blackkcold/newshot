@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SharedKit
 
 /// One interrupted recording whose media still exists on disk.
 ///
@@ -98,7 +99,7 @@ public enum RecordingRecoveryCatalog {
         guard let root = try? RecordingLedgerFileSystem.canonicalDirectory(recordingRoot, create: false) else {
             return []
         }
-        let sessionsDirectory = root.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessionsDirectory = root.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         guard RecordingLedgerFileSystem.isDirectory(sessionsDirectory),
             (try? RecordingLedgerFileSystem.validateNoSymlink(sessionsDirectory)) != nil,
             let children = try? fileManager.contentsOfDirectory(

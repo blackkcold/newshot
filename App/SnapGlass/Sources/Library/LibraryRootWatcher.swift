@@ -1,11 +1,12 @@
 import Darwin
 import Foundation
+import SharedKit
 
 extension Notification.Name {
     /// Posted (debounced) when a recording root, its session index, or its
     /// index file changes. The library window refreshes without polling.
     static let recordingLibraryDidChange = Notification.Name(
-        "SnapGlass.recordingLibraryDidChange"
+        ProductPaths.libraryDidChangeNotification
     )
 }
 
@@ -26,7 +27,7 @@ final class LibraryRootWatcher: ObservableObject {
         for root in roots {
             watch(root)
             let sessions = root.appendingPathComponent(
-                ".SnapGlassSessions",
+                ProductPaths.sessionsDirectoryName,
                 isDirectory: true
             )
             watch(sessions)

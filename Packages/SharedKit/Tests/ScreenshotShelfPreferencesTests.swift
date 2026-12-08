@@ -11,9 +11,88 @@ struct ScreenshotShelfPreferencesTests {
         #expect(ScreenshotShelfPreferences.isEnabled(in: defaults))
         #expect(ScreenshotShelfPreferences.count(in: defaults) == 3)
         #expect(ScreenshotShelfPreferences.cardHeight(in: defaults) == 96)
-        #expect(ScreenshotShelfPreferences.imageOpacity(in: defaults) == 0.9)
+        #expect(ScreenshotShelfPreferences.imageOpacity(in: defaults) == 0.92)
         #expect(ScreenshotShelfPreferences.anchor(in: defaults) == .top)
         #expect(ScreenshotShelfPreferences.collapseToRail(in: defaults))
+        #expect(ScreenshotShelfPreferences.idleAppearance(in: defaults) == .rail)
+        #expect(ScreenshotShelfPreferences.blurRadius(in: defaults) == 16)
+        #expect(ScreenshotShelfPreferences.shadowStrength(in: defaults) == 1)
+    }
+
+    /// The two new appearance knobs keep the shipped look until the user moves them.
+    @Test func blurAndShadowStrengthKeepTheShippedDefaults() {
+        #expect(PreferenceKeys.screenshotShelfBlurRadius == "screenshotShelf_blurRadius")
+        #expect(PreferenceKeys.screenshotShelfShadowStrength == "screenshotShelf_shadowStrength")
+        #expect(PreferenceDefaults.screenshotShelfBlurRadius == 16.0)
+        #expect(PreferenceDefaults.screenshotShelfShadowStrength == 1.0)
+    }
+
+    @Test(
+        arguments: [
+            (0.0, 0.0), (16.0, 16.0), (32.0, 32.0), (-4.0, 0.0), (99.0, 32.0),
+        ]
+    )
+    func blurRadiusIsClampedToTheSupportedRange(raw: Double, expected: Double) throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(raw, forKey: PreferenceKeys.screenshotShelfBlurRadius)
+
+        #expect(ScreenshotShelfPreferences.blurRadius(in: defaults) == expected)
+        #expect(defaults.double(forKey: PreferenceKeys.screenshotShelfBlurRadius) == expected)
+    }
+
+    @Test(
+        arguments: [
+            (0.0, 0.0), (0.5, 0.5), (1.0, 1.0), (-0.4, 0.0), (3.0, 1.0),
+        ]
+    )
+    func shadowStrengthIsClampedToZeroThroughOne(raw: Double, expected: Double) throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(raw, forKey: PreferenceKeys.screenshotShelfShadowStrength)
+
+        #expect(ScreenshotShelfPreferences.shadowStrength(in: defaults) == expected)
+        #expect(defaults.double(forKey: PreferenceKeys.screenshotShelfShadowStrength) == expected)
+    }
+
+    @Test func nonNumericBlurAndStrengthFallBackToTheDefaults() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set("very frosty", forKey: PreferenceKeys.screenshotShelfBlurRadius)
+        defaults.set("strong", forKey: PreferenceKeys.screenshotShelfShadowStrength)
+
+        #expect(ScreenshotShelfPreferences.blurRadius(in: defaults) == 16)
+        #expect(ScreenshotShelfPreferences.shadowStrength(in: defaults) == 1)
+    }
+
+    @Test func persistedIdleAppearanceRoundTrips() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set(
+            ScreenshotShelfIdleAppearance.tongue.rawValue,
+            forKey: PreferenceKeys.screenshotShelfIdleAppearance
+        )
+        #expect(ScreenshotShelfPreferences.idleAppearance(in: defaults) == .tongue)
+
+        defaults.set(
+            ScreenshotShelfIdleAppearance.rail.rawValue,
+            forKey: PreferenceKeys.screenshotShelfIdleAppearance
+        )
+        #expect(ScreenshotShelfPreferences.idleAppearance(in: defaults) == .rail)
+    }
+
+    @Test func invalidIdleAppearanceFallsBackToRail() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        defaults.set("hammock", forKey: PreferenceKeys.screenshotShelfIdleAppearance)
+        #expect(ScreenshotShelfPreferences.idleAppearance(in: defaults) == .rail)
+        #expect(
+            defaults.string(forKey: PreferenceKeys.screenshotShelfIdleAppearance)
+                == ScreenshotShelfIdleAppearance.rail.rawValue
+        )
+        #expect(ScreenshotShelfIdleAppearance.allCases == [.rail, .tongue])
     }
 
     @Test func persistedCollapseToRailRoundTrips() throws {
@@ -39,11 +118,11 @@ struct ScreenshotShelfPreferencesTests {
         #expect(defaults.string(forKey: PreferenceKeys.screenshotShelfAnchor) == ScreenshotShelfAnchor.top.rawValue)
     }
 
-    @Test func topOnlyAnchorsRemainAvailable() {
-        #expect(ScreenshotShelfAnchor.allCases.count == 3)
+    @Test func topAnchorsRemainAvailableAlongsideTheTwoEdges() {
+        #expect(ScreenshotShelfAnchor.allCases.count == 5)
         #expect(
             Set(ScreenshotShelfAnchor.allCases.map(\.rawValue))
-                == ["topLeading", "top", "topTrailing"]
+                == ["topLeading", "top", "topTrailing", "leading", "trailing"]
         )
     }
 

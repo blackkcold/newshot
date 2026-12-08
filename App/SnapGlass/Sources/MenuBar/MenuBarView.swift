@@ -136,7 +136,7 @@ struct MenuBarView: View {
         Menu("Help") {
             // "Where is it?" is a question about location, not a request to re-read the
             // guide: the coach answers it without claiming onboarding is unfinished.
-            Button("Where is SnapGlass?") {
+            Button("Where is NewShot?") {
                 onboarding.showCoach()
             }
 
@@ -164,7 +164,7 @@ struct MenuBarView: View {
 
         Divider()
 
-        Button("Quit SnapGlass") {
+        Button("Quit NewShot") {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q", modifiers: .command)

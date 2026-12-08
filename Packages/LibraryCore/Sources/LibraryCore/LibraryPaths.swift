@@ -21,7 +21,7 @@ public enum LibraryPaths {
     public static var defaultExportDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Movies", isDirectory: true)
-            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
             .appendingPathComponent("Exports", isDirectory: true)
     }
 

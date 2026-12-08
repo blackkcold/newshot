@@ -167,6 +167,81 @@ struct AgentReport: Codable, Equatable, Sendable {
         var audioFailureReason: String?
     }
 
+    /// Geometry and hit-test facts for a shelf-layout scenario (no window, no pixels).
+    struct ShelfReport: Codable, Equatable, Sendable {
+        /// A rectangle in AppKit screen coordinates (origin bottom-left).
+        struct Frame: Codable, Equatable, Sendable {
+            var x: Double
+            var y: Double
+            var width: Double
+            var height: Double
+        }
+
+        /// A point in the shelf panel's top-left-origin space.
+        struct Point: Codable, Equatable, Sendable {
+            var x: Double
+            var y: Double
+        }
+
+        /// One geometric invariant evaluated against the constructed layout.
+        struct Check: Codable, Equatable, Sendable {
+            var name: String
+            /// The value the invariant requires, rendered for humans.
+            var expected: String
+            /// The value the layout actually produced.
+            var actual: String
+            var passed: Bool
+        }
+
+        /// One panel-local point tested against the drawn shelf outline.
+        struct HitSample: Codable, Equatable, Sendable {
+            var name: String
+            var point: Point
+            var expected: Bool
+            var actual: Bool
+            var passed: Bool
+        }
+
+        /// The expanded panel's screen frame.
+        var panelFrame: Frame
+        /// The idle rail tongue's screen frame inside that panel.
+        var tongueFrame: Frame
+        /// The panel's size in points.
+        var panelSize: AgentSize
+        /// Slack the outline test allowed; zero means the drawn edge itself.
+        var hitTolerance: Double
+        /// Geometry invariants: seam attachment, size, containment, centering.
+        var checks: [Check]
+        /// Point samples: the tongue centre and the four transparent corners.
+        var hitSamples: [HitSample]
+        /// Card-row facts, one entry per evaluated card set (see `shelf.cardRows`).
+        var cardRows: [CardRow]? = nil  // swiftlint:disable:this implicit_optional_initialization
+        /// Every expanded/collapsed transition of the reopen scenario, in order.
+        var modeHistory: [ModeEvent]? = nil  // swiftlint:disable:this implicit_optional_initialization
+
+        /// One card row measured inside the glass: the frames and their margins.
+        struct CardRow: Codable, Equatable, Sendable {
+            /// Name of the card set this row was built from.
+            var name: String
+            /// The panel-local glass rectangle the row must stay inside.
+            var glassFrame: Frame
+            /// Panel-local frame of every card, in display order.
+            var cards: [Frame]
+            /// Distance from the glass's leading edge to the first card.
+            var leadingInset: Double
+            /// Distance from the last card to the glass's trailing edge.
+            var trailingInset: Double
+        }
+
+        /// One mode change on the reopen probe's virtual clock.
+        struct ModeEvent: Codable, Equatable, Sendable {
+            /// Seconds since the probe started.
+            var atSeconds: Double
+            /// `expanded` or `collapsed`.
+            var mode: String
+        }
+    }
+
     /// Durable checkpoints found in the session journal.
     struct JournalFacts: Codable, Equatable, Sendable {
         var path: String?
@@ -184,6 +259,7 @@ struct AgentReport: Codable, Equatable, Sendable {
     var supervisor: SupervisorFacts
     var readiness: ReadinessFacts
     var screen: ScreenFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
+    var shelf: ShelfReport? = nil  // swiftlint:disable:this implicit_optional_initialization
     var recovery: RecoveryFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
     var journal: JournalFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
     var timeline: [TimelineEntry]
@@ -200,6 +276,7 @@ struct AgentReport: Codable, Equatable, Sendable {
         case supervisor
         case readiness
         case screen
+        case shelf
         case recovery
         case journal
         case timeline

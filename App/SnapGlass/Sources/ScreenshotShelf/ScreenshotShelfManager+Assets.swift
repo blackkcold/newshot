@@ -219,6 +219,7 @@ extension ScreenshotShelfManager {
         case .endInteraction:
             modeState.endInteraction(now: Date(), delay: Self.interactionResumeDelay)
             scheduleCollapseIfNeeded()
+            refreshSystemStateAfterDragIfNeeded()
         case .move(let captureID, let destination):
             state.move(captureID: captureID, to: destination)
             synchronizeCards()

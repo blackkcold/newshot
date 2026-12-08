@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SharedKit
 
 /// Task 9 facade over Task 8's asynchronous portable-metadata carrier.
 public enum RecordingPortableMetadata {
@@ -11,7 +12,7 @@ public enum RecordingPortableMetadata {
         do { try RecordingLedgerFileSystem.validateNoSymlink(url) } catch { throw RecordingSealError.metadataInvalid }
 
         let directory = url.deletingLastPathComponent()
-        let temporary = directory.appendingPathComponent(".SnapGlass-\(UUID().uuidString)-portable.m4a")
+        let temporary = directory.appendingPathComponent("\(ProductPaths.recordingTemporaryFilePrefix)\(UUID().uuidString)-portable.m4a")
         defer { try? FileManager.default.removeItem(at: temporary) }
 
         // T8 owns the native passthrough remux and remains fully asynchronous here.

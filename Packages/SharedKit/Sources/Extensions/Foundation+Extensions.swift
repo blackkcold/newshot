@@ -64,7 +64,7 @@ extension URL {
             for: .applicationSupportDirectory,
             in: .userDomainMask
         )
-        return paths[0].appendingPathComponent("SnapGlass")
+        return paths[0].appendingPathComponent(ProductPaths.applicationSupportDirectoryName)
     }
 
     /// 确保目录存在

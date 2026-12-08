@@ -14,6 +14,7 @@ extension AgentRunner {
         sessionResult: AudioRecordingResult?,
         artifacts: [AgentReport.Artifact],
         screen: AgentReport.ScreenFacts? = nil,
+        shelf: AgentReport.ShelfReport? = nil,
         recovery: AgentReport.RecoveryFacts? = nil,
         journal: AgentReport.JournalFacts? = nil
     ) async {
@@ -44,6 +45,7 @@ extension AgentRunner {
             supervisor: supervisor,
             readiness: readiness,
             screen: screen,
+            shelf: shelf,
             recovery: recovery,
             journal: journal
                 ?? sessionResult.flatMap {
@@ -145,11 +147,17 @@ extension AgentRunner {
         AgentReport.SessionFacts(
             id: sessionResult?.sessionID.uuidString.lowercased(),
             kind: sessionResult.map { $0.kind == .audio ? "audio" : "screen" }
-                ?? (scenario?.mode == AgentScenarioMode.screen.rawValue ? "screen" : "audio"),
+                ?? fallbackSessionKind(),
             published: sessionResult.map { $0.segmentCount > 0 && $0.failure == nil }
                 ?? (screen?.published ?? false),
             audioMode: effectiveAudioMode
         )
+    }
+
+    /// The session kind reported when the run produced no recording session.
+    private func fallbackSessionKind() -> String {
+        if scenario?.shelf != nil { return "none" }
+        return scenario?.mode == AgentScenarioMode.screen.rawValue ? "screen" : "audio"
     }
 
     /// Applies scenario expectations and returns the final report.
@@ -157,10 +165,15 @@ extension AgentRunner {
         var report = report
         let expect = scenario?.expect ?? AgentScenario.Expect()
         var failures = report.errors
-        failures.append(contentsOf: Self.artifactExpectationFailures(expect, report: report))
-        failures.append(contentsOf: Self.runtimeExpectationFailures(expect, report: report))
-        failures.append(contentsOf: Self.journalExpectationFailures(expect, report: report))
-        failures.append(contentsOf: modeExpectationFailures(report: report))
+        if scenario?.shelf != nil {
+            // A shelf run is pure geometry: only its own invariants decide `ok`.
+            failures.append(contentsOf: Self.shelfExpectationFailures(report: report))
+        } else {
+            failures.append(contentsOf: Self.artifactExpectationFailures(expect, report: report))
+            failures.append(contentsOf: Self.runtimeExpectationFailures(expect, report: report))
+            failures.append(contentsOf: Self.journalExpectationFailures(expect, report: report))
+            failures.append(contentsOf: modeExpectationFailures(report: report))
+        }
         report.errors = failures
         report.ok = failures.isEmpty
         return report

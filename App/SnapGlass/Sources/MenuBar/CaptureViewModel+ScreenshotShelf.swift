@@ -219,7 +219,7 @@ extension CaptureViewModel {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        return "SnapGlass_\(formatter.string(from: Date())).png"
+        return "\(ProductPaths.screenshotFilePrefix)\(formatter.string(from: Date())).png"
     }
 
     private func loadScreenshotShelfPresentedImage(captureID: UUID) async -> CGImage? {

@@ -21,13 +21,23 @@ final class ScreenshotShelfPanel: NSPanel {
             defer: false
         )
         isFloatingPanel = true
+        // Just above the menu bar: the shelf may hang over it while the pointer must still reach
+        // the status items. `.screenSaver` would additionally swallow drag-and-drop targets.
+        // The shelf hangs *below* the menu bar; its two-point transparent seam cap is hidden by
+        // the bar, and raising the level would paint a darker band across it instead. `.floating`
+        // is the level the rail shipped on.
         level = .floating
         hidesOnDeactivate = false
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false
-        collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        collectionBehavior = [
+            .canJoinAllSpaces,
+            .ignoresCycle,
+            .stationary,
+            .fullScreenAuxiliary,
+        ]
+        sharingType = OverlayCapturePolicy.sharingType
         acceptsMouseMovedEvents = true
         contentView = hostingView
         hostingView.wantsLayer = true
@@ -68,7 +78,7 @@ final class ScreenshotShelfPanel: NSPanel {
 
     /// Re-assert capture exclusion after every ordering operation.
     func assertSharingType() {
-        let resolved: NSWindow.SharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        let resolved = OverlayCapturePolicy.sharingType
         if sharingType != resolved {
             sharingType = resolved
         }
@@ -77,6 +87,11 @@ final class ScreenshotShelfPanel: NSPanel {
     func prepareForDisplay() {
         hostingView.layoutSubtreeIfNeeded()
         hostingView.displayIfNeeded()
+    }
+
+    /// Converts a screen point into the hosting view's top-left origin space.
+    func shelfPoint(fromScreen point: NSPoint) -> CGPoint {
+        hostingView.shelfPoint(fromScreen: point)
     }
 }
 
@@ -119,8 +134,13 @@ final class ShelfHostingView: NSHostingView<ScreenshotShelfView> {
 
     override func mouseEntered(with event: NSEvent) {
         // Record the location first: the manager uses it as the origin for the dwell tolerance.
-        updatePointer(with: event)
-        rootView.model.setPointerInside(true)
+        let point = updatePointer(with: event)
+        let layout = rootView.model.layout
+        // The tight window still has transparent pixels outside the rounded corners. A hover that
+        // starts there must not count, or the dwell could open the shelf from beside it.
+        rootView.model.setPointerInside(
+            layout.containsShelfPoint(point, tolerance: ScreenshotShelfLayout.hitTolerance)
+        )
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -131,7 +151,13 @@ final class ShelfHostingView: NSHostingView<ScreenshotShelfView> {
 
     override func mouseMoved(with event: NSEvent) {
         let point = updatePointer(with: event)
-        rootView.model.pointerMoved(to: point)
+        let layout = rootView.model.layout
+        if layout.containsShelfPoint(point, tolerance: ScreenshotShelfLayout.hitTolerance) {
+            rootView.model.setPointerInside(true)
+            rootView.model.pointerMoved(to: point)
+        } else {
+            rootView.model.setPointerInside(false)
+        }
     }
 
     override func cursorUpdate(with event: NSEvent) {
@@ -141,12 +167,17 @@ final class ShelfHostingView: NSHostingView<ScreenshotShelfView> {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let localPoint = swiftUIPoint(from: point)
         let layout = rootView.model.layout
-        if layout.mode == .collapsed {
-            guard bounds.contains(localPoint) else { return nil }
-            return super.hitTest(point)
-        }
-        guard interactiveRect.contains(localPoint) else { return nil }
+        // Only the drawn outline is a mouse target. The transparent corners the tongue leaves
+        // inside its bounding box — and, when open, the shadow margins — stay out of the way.
+        guard layout.containsShelfPoint(localPoint, tolerance: ScreenshotShelfLayout.hitTolerance) else { return nil }
         return super.hitTest(point)
+    }
+
+    /// Converts a screen point into the hosting view's top-left origin space.
+    func shelfPoint(fromScreen point: NSPoint) -> CGPoint {
+        var local = convert(point, from: nil)
+        if !isFlipped { local.y = bounds.height - local.y }
+        return local
     }
 
     @discardableResult
@@ -186,29 +217,7 @@ final class ShelfHostingView: NSHostingView<ScreenshotShelfView> {
         guard layout.panelSize.width > 0, layout.panelSize.height > 0 else {
             return bounds
         }
-        let metrics = layout.metrics
-        let width = layout.panelSize.width - metrics.shadowInset * 2
-        return CGRect(
-            x: metrics.shadowInset,
-            y: layout.cardTopOffset,
-            width: max(0, width),
-            height: max(0, layout.cardHeight)
-        )
+        return layout.cardBand
     }
 
-    private var interactiveRect: CGRect {
-        let layout = rootView.model.layout
-        guard layout.panelSize.width > 0, layout.panelSize.height > 0 else {
-            return bounds
-        }
-        let metrics = layout.metrics
-        let width = layout.panelSize.width - metrics.shadowInset * 2
-        let height = metrics.cardTopOffset + layout.cardHeight
-        return CGRect(
-            x: metrics.shadowInset,
-            y: metrics.topInset,
-            width: max(0, width),
-            height: max(0, height)
-        )
-    }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Testing
 
 @MainActor
@@ -9,28 +10,25 @@ struct ScreenshotShelfDragPreviewTests {
         var received: [ScreenshotShelfDragPreview?] = []
         model.onDragPreviewChanged = { received.append($0) }
 
-        model.beginDrag(cardID: cardID, startIndex: 2, startX: 44, width: 120)
+        model.beginDrag(cardID: cardID, startIndex: 2, startX: 44, startY: 0, width: 120)
         var preview = try #require(model.dragPreview)
         #expect(preview.cardID == cardID)
         #expect(preview.startIndex == 2)
         #expect(preview.startX == 44)
         #expect(preview.width == 120)
         #expect(preview.translation == .zero)
-        #expect(preview.rotation == 0)
         #expect(model.ghostCardID == cardID)
 
         preview.translation = CGSize(width: 30, height: -12)
-        preview.rotation = 2.5
         model.updateDrag(preview)
         #expect(model.dragPreview?.translation == CGSize(width: 30, height: -12))
-        #expect(model.dragPreview?.rotation == 2.5)
 
         model.endDrag()
         #expect(model.dragPreview == nil)
         #expect(model.ghostCardID == nil)
         #expect(received.count == 3)
         #expect(received[0]?.cardID == cardID)
-        #expect(received[1]?.rotation == 2.5)
+        #expect(received[1]?.translation == CGSize(width: 30, height: -12))
         #expect(received[2] == nil)
     }
 
@@ -39,7 +37,7 @@ struct ScreenshotShelfDragPreviewTests {
         let delegate = InteractionRecordingDelegate()
         model.delegate = delegate
 
-        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 0, width: 80)
+        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 0, startY: 0, width: 80)
         model.endDrag()
 
         #expect(delegate.actions.count == 2)
@@ -65,8 +63,7 @@ struct ScreenshotShelfDragPreviewTests {
                 startIndex: 0,
                 startX: 0,
                 width: 80,
-                translation: .zero,
-                rotation: 0
+                translation: .zero
             ))
         model.endDrag()
 
@@ -81,7 +78,7 @@ struct ScreenshotShelfDragPreviewTests {
         model.delegate = delegate
         let cardID = UUID()
 
-        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, startY: 0, width: 80)
         #expect(delegate.actions.count == 1)
 
         #expect(model.handOffDragToNative(cardID: cardID))
@@ -113,9 +110,9 @@ struct ScreenshotShelfDragPreviewTests {
         let cardID = UUID()
         let otherID = UUID()
 
-        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, startY: 0, width: 80)
         #expect(model.handOffDragToNative(cardID: cardID))
-        model.beginDrag(cardID: otherID, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: otherID, startIndex: 1, startX: 108, startY: 0, width: 80)
 
         #expect(model.dragPreview == nil)
         #expect(model.nativeDragCardID == cardID)
@@ -129,7 +126,7 @@ struct ScreenshotShelfDragPreviewTests {
         model.delegate = delegate
         let cardID = UUID()
 
-        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, startY: 0, width: 80)
         #expect(!model.handOffDragToNative(cardID: UUID()))
         #expect(model.dragPreview?.cardID == cardID)
         #expect(model.nativeDragCardID == nil)
@@ -148,8 +145,8 @@ struct ScreenshotShelfDragPreviewTests {
         let first = UUID()
         let second = UUID()
 
-        model.beginDrag(cardID: first, startIndex: 0, startX: 16, width: 80)
-        model.beginDrag(cardID: second, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: first, startIndex: 0, startX: 16, startY: 0, width: 80)
+        model.beginDrag(cardID: second, startIndex: 1, startX: 108, startY: 0, width: 80)
 
         #expect(model.dragPreview?.cardID == first)
         #expect(delegate.actions.count == 1)
@@ -162,18 +159,18 @@ struct ScreenshotShelfDragPreviewTests {
         let first = UUID()
         let second = UUID()
 
-        model.beginDrag(cardID: first, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: first, startIndex: 0, startX: 16, startY: 0, width: 80)
         model.cancelLocalDrag()
         #expect(model.dragPreview == nil)
         #expect(model.isLocalDragCancelled)
         #expect(delegate.actions.count == 2)
 
-        model.beginDrag(cardID: second, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: second, startIndex: 1, startX: 108, startY: 0, width: 80)
         #expect(model.dragPreview == nil)
         #expect(delegate.actions.count == 2)
 
         model.resetLocalDragCancellation()
-        model.beginDrag(cardID: second, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: second, startIndex: 1, startX: 108, startY: 0, width: 80)
         #expect(model.dragPreview?.cardID == second)
         #expect(delegate.actions.count == 3)
 
@@ -191,14 +188,14 @@ struct ScreenshotShelfDragPreviewTests {
         #expect(model.isLocalDragCancelled)
         #expect(delegate.actions.isEmpty)
 
-        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 16, startY: 0, width: 80)
         #expect(model.dragPreview == nil)
         #expect(delegate.actions.isEmpty)
 
         model.endDrag()
         #expect(!model.isLocalDragCancelled)
 
-        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 16, startY: 0, width: 80)
         #expect(model.dragPreview != nil)
         #expect(delegate.actions.count == 1)
     }
@@ -210,9 +207,9 @@ struct ScreenshotShelfDragPreviewTests {
         let first = UUID()
         let second = UUID()
 
-        model.beginDrag(cardID: first, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: first, startIndex: 0, startX: 16, startY: 0, width: 80)
         model.cancelLocalDrag()
-        model.beginDrag(cardID: second, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: second, startIndex: 1, startX: 108, startY: 0, width: 80)
         #expect(model.dragPreview == nil)
         #expect(delegate.actions.count == 2)
 
@@ -220,7 +217,7 @@ struct ScreenshotShelfDragPreviewTests {
         #expect(!model.isLocalDragCancelled)
         #expect(delegate.actions.count == 2)
 
-        model.beginDrag(cardID: second, startIndex: 1, startX: 108, width: 80)
+        model.beginDrag(cardID: second, startIndex: 1, startX: 108, startY: 0, width: 80)
         #expect(model.dragPreview?.cardID == second)
         #expect(delegate.actions.count == 3)
     }
@@ -266,7 +263,7 @@ struct ScreenshotShelfDragPreviewTests {
             )
         ]
 
-        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, width: 80)
+        model.beginDrag(cardID: cardID, startIndex: 0, startX: 16, startY: 0, width: 80)
         model.handOffDragToNative(cardID: cardID)
 
         model.layout.cards = [
@@ -289,6 +286,53 @@ struct ScreenshotShelfDragPreviewTests {
 
         model.endNativeDrag()
         #expect(model.ghostCardID == nil)
+    }
+
+    @Test func dragTranslationDoesNotInvalidateTheShelfView() throws {
+        let model = ScreenshotShelfViewModel()
+        var changes = 0
+        let cancellable = model.objectWillChange.sink { _ in changes += 1 }
+
+        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 0, startY: 0, width: 80)
+        let changesAfterBegin = changes
+
+        var preview = try #require(model.dragPreview)
+        preview.translation = CGSize(width: 40, height: -8)
+        model.updateDrag(preview)
+        #expect(changes == changesAfterBegin)
+
+        model.endDrag()
+        #expect(changes == changesAfterBegin + 1)
+        _ = cancellable
+    }
+
+    @Test func pointerLocationDoesNotPublishDuringADrag() {
+        let model = ScreenshotShelfViewModel()
+        model.setPointerLocation(CGPoint(x: 10, y: 20))
+        #expect(model.pointerLocation == CGPoint(x: 10, y: 20))
+
+        model.beginDrag(cardID: UUID(), startIndex: 0, startX: 0, startY: 0, width: 80)
+        model.setPointerLocation(CGPoint(x: 40, y: 50))
+        // The pre-drag point is frozen; the drag hides the source card and suppresses hover.
+        #expect(model.pointerLocation == CGPoint(x: 10, y: 20))
+        #expect(model.ghostCardID != nil)
+
+        model.endDrag()
+        #expect(model.pointerLocation == nil)
+        model.setPointerLocation(CGPoint(x: 60, y: 70))
+        #expect(model.pointerLocation == CGPoint(x: 60, y: 70))
+    }
+
+    @Test func identicalPointerLocationsDoNotPublishAgain() {
+        let model = ScreenshotShelfViewModel()
+        var changes = 0
+        let cancellable = model.objectWillChange.sink { _ in changes += 1 }
+
+        model.setPointerLocation(CGPoint(x: 10, y: 20))
+        let first = changes
+        model.setPointerLocation(CGPoint(x: 10, y: 20))
+        #expect(changes == first)
+        _ = cancellable
     }
 }
 

@@ -547,7 +547,7 @@ extension RecordingSessionController {
 
     func pipelineRoots(for directory: URL) -> RecordingPipelineRoots {
         let outputDirectory = directory.standardizedFileURL
-        let sessionsDirectory = outputDirectory.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessionsDirectory = outputDirectory.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         return RecordingPipelineRoots(
             sessionRoot: outputDirectory,
             indexURL: sessionsDirectory.appendingPathComponent("recording-index.json"),

@@ -44,7 +44,7 @@ public actor LanguagePackDownloader {
     private let tessdataRepo = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main"
 
     /// 语言数据目录的子路径（相对于 Application Support 目录）。
-    private static let tessdataSubpath = "SnapGlass/tessdata"
+    private static let tessdataSubpath = "\(ProductPaths.applicationSupportDirectoryName)/tessdata"
 
     /// 支持的 Tesseract 语言代码及其显示名称。
     ///

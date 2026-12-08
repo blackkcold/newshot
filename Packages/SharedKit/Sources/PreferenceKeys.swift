@@ -67,6 +67,18 @@ public enum PreferenceKeys {
     public static let screenshotShelfAnchor = "screenshotShelf_anchor"
     /// Whether the shelf folds down to a rail tab when idle.
     public static let screenshotShelfCollapseToRail = "screenshotShelf_collapseToRail"
+    /// Idle appearance of the shelf: the hanging rail or the edge tongue.
+    public static let screenshotShelfIdleAppearance = "screenshotShelf_idleAppearance"
+    /// Whether the shelf's glass casts a dropshadow.
+    public static let screenshotShelfShadow = "screenshotShelf_shadow"
+    /// Blur radius of the shelf's glass, in points.
+    public static let screenshotShelfBlurRadius = "screenshotShelf_blurRadius"
+    /// Multiplier applied to the shelf's drop shadow opacity, from 0 to 1.
+    public static let screenshotShelfShadowStrength = "screenshotShelf_shadowStrength"
+    /// Glass material of the shelf: automatic, clear, or solid.
+    public static let screenshotShelfMaterial = "screenshotShelf_material"
+    /// Surface treatment of the shelf's tongue: clear glass, Liquid Glass, or wallpaper-only Menu Bar.
+    public static let screenshotShelfSurfaceStyle = "screenshotShelf_surfaceStyle"
     /// Video codec used for new screen recordings.
     public static let recordingVideoCodec = "recording_videoCodec"
     /// Resolution ceiling used for new screen recordings.
@@ -177,8 +189,10 @@ public enum PreferenceKeys {
 
     /// Whether developer-only settings and diagnostics are visible.
     public static let developerMode = "dev_devMode"
-    /// Whether the developer engine-comparison panel is enabled.
-    public static let engineComparison = "dev_engineComparison"
+    /// Whether NewShot's own overlay windows appear in still screenshots.
+    ///
+    /// Gated behind ``developerMode``; screen recordings stay unaffected.
+    public static let devCaptureShowsOwnOverlays = "dev_captureShowsOwnOverlays"
 }
 
 /// Defaults used when a preference has not been written yet.
@@ -236,12 +250,24 @@ public enum PreferenceDefaults {
     public static let screenshotShelfCount = 3
     /// Use a 96-point shelf card height by default.
     public static let screenshotShelfCardHeight = 96.0
-    /// Render shelf images at 90% opacity by default.
-    public static let screenshotShelfImageOpacity = 0.9
+    /// Render shelf images at 92% opacity by default.
+    public static let screenshotShelfImageOpacity = 0.92
     /// Keep the shelf centered below the menu bar by default.
     public static let screenshotShelfAnchor = ScreenshotShelfAnchor.top.rawValue
     /// Collapse the shelf to its rail tab after the pointer leaves.
     public static let screenshotShelfCollapseToRail = true
+    /// Keep the shipping hanging-rail appearance while idle.
+    public static let screenshotShelfIdleAppearance = ScreenshotShelfIdleAppearance.rail.rawValue
+    /// Let the shelf's glass cast a dropshadow.
+    public static let screenshotShelfShadow = true
+    /// Blur the shelf's glass by 16 points, the radius the shelf shipped with.
+    public static let screenshotShelfBlurRadius = 16.0
+    /// Cast the shelf's drop shadow at full strength.
+    public static let screenshotShelfShadowStrength = 1.0
+    /// Pick the glass material from the system appearance.
+    public static let screenshotShelfMaterial = ScreenshotShelfMaterial.auto.rawValue
+    /// Draw the tongue with the clear glass treatment instead of Liquid Glass.
+    public static let screenshotShelfSurfaceStyle = ScreenshotShelfSurfaceStyle.glass.rawValue
     /// Use H.264 for new recordings by default.
     public static let recordingVideoCodec = "h264"
     /// Limit new recordings to 1080p by default.
@@ -341,8 +367,8 @@ public enum PreferenceDefaults {
 
     /// Hide developer settings by default.
     public static let developerMode = false
-    /// Disable the engine-comparison panel by default.
-    public static let engineComparison = false
+    /// Keep NewShot's own overlays out of still screenshots by default.
+    public static let devCaptureShowsOwnOverlays = false
 }
 
 /// Reads and normalizes the persisted screenshot-shelf preferences.
@@ -412,6 +438,99 @@ public enum ScreenshotShelfPreferences {
             return PreferenceDefaults.screenshotShelfCollapseToRail
         }
         return defaults.bool(forKey: PreferenceKeys.screenshotShelfCollapseToRail)
+    }
+
+    /// Returns how the shelf looks while idle, falling back to the hanging rail.
+    ///
+    /// An unknown stored value is written back as `rail` so the Settings picker always has a
+    /// visible selection and a downgrade cannot leave the shelf in a half-applied appearance.
+    public static func idleAppearance(
+        in defaults: UserDefaults = .standard
+    ) -> ScreenshotShelfIdleAppearance {
+        let key = PreferenceKeys.screenshotShelfIdleAppearance
+        guard let rawValue = defaults.string(forKey: key) else {
+            return ScreenshotShelfIdleAppearance.rail
+        }
+        guard let appearance = ScreenshotShelfIdleAppearance(rawValue: rawValue) else {
+            defaults.set(ScreenshotShelfIdleAppearance.rail.rawValue, forKey: key)
+            return .rail
+        }
+        return appearance
+    }
+
+    /// Returns whether the shelf's glass casts a dropshadow, defaulting to `true`.
+    public static func castsShadow(in defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.object(forKey: PreferenceKeys.screenshotShelfShadow) != nil else {
+            return PreferenceDefaults.screenshotShelfShadow
+        }
+        return defaults.bool(forKey: PreferenceKeys.screenshotShelfShadow)
+    }
+
+    /// Returns the glass blur radius, clamped to `0...32` points and persisted when corrected.
+    public static func blurRadius(in defaults: UserDefaults = .standard) -> Double {
+        normalizedDouble(
+            forKey: PreferenceKeys.screenshotShelfBlurRadius,
+            defaultValue: PreferenceDefaults.screenshotShelfBlurRadius,
+            range: 0...32,
+            in: defaults
+        )
+    }
+
+    /// Returns the drop shadow strength, clamped to `0...1` and persisted when corrected.
+    ///
+    /// A multiplier rather than the opacity itself, so the shadow keeps its designed
+    /// opacity as the 1.0 anchor no matter how the presets change.
+    public static func shadowStrength(in defaults: UserDefaults = .standard) -> Double {
+        normalizedDouble(
+            forKey: PreferenceKeys.screenshotShelfShadowStrength,
+            defaultValue: PreferenceDefaults.screenshotShelfShadowStrength,
+            range: 0...1,
+            in: defaults
+        )
+    }
+
+    /// Returns the shelf's glass material, falling back to `auto`.
+    ///
+    /// An unknown stored value is written back as `auto`, for the same reason the idle appearance
+    /// is: the Settings picker must always show a selected option.
+    public static func material(
+        in defaults: UserDefaults = .standard
+    ) -> ScreenshotShelfMaterial {
+        let key = PreferenceKeys.screenshotShelfMaterial
+        guard let rawValue = defaults.string(forKey: key) else {
+            return ScreenshotShelfMaterial.auto
+        }
+        guard let material = ScreenshotShelfMaterial(rawValue: rawValue) else {
+            defaults.set(ScreenshotShelfMaterial.auto.rawValue, forKey: key)
+            return .auto
+        }
+        return material
+    }
+
+    /// Returns how the tongue's surface is drawn, falling back to the clear glass treatment.
+    ///
+    /// An unknown stored value is written back as `glass` for the same reason the idle appearance
+    /// and material are: the Settings picker must always show a selected option.
+    public static func surfaceStyle(
+        in defaults: UserDefaults = .standard
+    ) -> ScreenshotShelfSurfaceStyle {
+        let key = PreferenceKeys.screenshotShelfSurfaceStyle
+        guard let rawValue = defaults.string(forKey: key) else {
+            return ScreenshotShelfSurfaceStyle.glass
+        }
+        guard let style = ScreenshotShelfSurfaceStyle(rawValue: rawValue) else {
+            defaults.set(ScreenshotShelfSurfaceStyle.glass.rawValue, forKey: key)
+            return .glass
+        }
+        // A preference written on macOS 26 must not leave an older system with a
+        // picker that has no selected tag. Render the glass fallback there; the raw
+        // value stays untouched so moving back to 26 restores Liquid Glass.
+        if style == .liquidGlass,
+            ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26
+        {
+            return .glass
+        }
+        return style
     }
 
     private static func normalizedDouble(
@@ -485,7 +604,7 @@ public enum RecordingDestinationPreferences {
         }
         return
             moviesDirectory
-            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
             .appendingPathComponent("Recordings", isDirectory: true)
     }
 
@@ -683,6 +802,10 @@ public enum ScreenshotShelfAnchor: String, CaseIterable, Sendable {
     case topLeading
     case top
     case topTrailing
+    /// Left screen edge, vertically centred. The panel stacks its cards downward.
+    case leading
+    /// Right screen edge, vertically centred. The panel stacks its cards downward.
+    case trailing
 
     /// Horizontal placement within the usable screen.
     public enum HorizontalPlacement: Sendable {
@@ -697,8 +820,21 @@ public enum ScreenshotShelfAnchor: String, CaseIterable, Sendable {
         case .topLeading: .leading
         case .top: .center
         case .topTrailing: .trailing
+        case .leading, .trailing: .center
         }
     }
+
+    /// Which screen edge the shelf is attached to.
+    public var edge: ScreenshotShelfEdge {
+        switch self {
+        case .leading: .leading
+        case .trailing: .trailing
+        case .topLeading, .top, .topTrailing: .top
+        }
+    }
+
+    /// True when the panel grows sideways and stacks its cards in a column.
+    public var isVertical: Bool { edge != .top }
 
     /// Localization key used by the Settings position picker.
     public var localizationKey: String {
@@ -706,6 +842,90 @@ public enum ScreenshotShelfAnchor: String, CaseIterable, Sendable {
         case .topLeading: "Top Left"
         case .top: "Top Center"
         case .topTrailing: "Top Right"
+        case .leading: "Left Edge"
+        case .trailing: "Right Edge"
+        }
+    }
+}
+
+/// The screen edge a shelf is attached to.
+public enum ScreenshotShelfEdge: String, CaseIterable, Sendable {
+    case top
+    case leading
+    case trailing
+}
+
+/// How the screenshot shelf looks while it is idle.
+///
+/// Both appearances share the same expand/collapse lifecycle, card row, and drag behaviour; only
+/// the always-visible idle surface and the surface the panel grows out of differ.
+public enum ScreenshotShelfIdleAppearance: String, CaseIterable, Sendable {
+    /// The shipping hanging rail: a short horizontal line under the menu bar.
+    case rail
+    /// An edge tongue whose top corners flare into the surface it hangs from.
+    ///
+    /// The tongue needs a horizontal edge to grow out of; the side anchors always use it.
+    case tongue
+
+    /// Localization key used by the Settings appearance picker.
+    public var localizationKey: String {
+        switch self {
+        case .rail: "Rail"
+        case .tongue: "Tongue"
+        }
+    }
+}
+
+/// The material the shelf's glass is made of.
+///
+/// The shelf used to be a light board (`.menu` with an emphasized, lightened fill). Over a dark
+/// desktop that reads as a grey sticker rather than as something the desktop is seen through, so
+/// the default is now clear glass that takes its colour from what is behind it.
+public enum ScreenshotShelfMaterial: String, CaseIterable, Sendable {
+    /// Thin glass that follows the system appearance and the real backdrop behind the window.
+    case auto
+    /// The clear treatment; after the wallpaper-tone chain was removed it resolves like `auto`.
+    /// Kept as its own case so saved preferences and the Light option stay stable.
+    case clear
+    /// Dense glass that keeps a forced dark tint, whatever the backdrop is.
+    case solid
+
+    /// Localization key used by the Settings material picker.
+    ///
+    /// The keys predate the tone split and stay stable so existing translations and saved raw
+    /// values keep working; only the displayed names changed to Auto / Light / Dark.
+    public var localizationKey: String {
+        switch self {
+        case .auto: "Glass: automatic"
+        case .clear: "Glass: clear"
+        case .solid: "Glass: solid"
+        }
+    }
+}
+
+/// How the shelf's tongue surface is drawn.
+///
+/// All styles share the same outline and geometry; only the surface treatment differs. The clear
+/// glass keeps its own material and a light drop shadow so the thin slab reads as lifted, while
+/// Liquid Glass on macOS 26 relies on the system's rim and specular highlights and casts no shadow.
+///
+/// `menuBar` is the wallpaper-only treatment: a snapshot of the desktop's Wallpaper window is
+/// drawn inside the shelf window and blurred with `.withinWindow`, so app windows behind the shelf
+/// never enter the material. It deliberately does not use the window-server backdrop.
+public enum ScreenshotShelfSurfaceStyle: String, CaseIterable, Sendable {
+    /// Real vibrancy plus a 1 pt contact shadow; available on every supported macOS.
+    case glass
+    /// The system's Liquid Glass on macOS 26 and later; falls back to `glass` below that.
+    case liquidGlass
+    /// Wallpaper-only blur, matching the menu bar's backdrop; available on every supported macOS.
+    case menuBar
+
+    /// Localization key used by the Settings surface picker.
+    public var localizationKey: String {
+        switch self {
+        case .glass: "Shelf surface: glass"
+        case .liquidGlass: "Shelf surface: liquid glass"
+        case .menuBar: "Shelf surface: menu bar"
         }
     }
 }

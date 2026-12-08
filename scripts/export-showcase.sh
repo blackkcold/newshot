@@ -11,7 +11,7 @@ set -euo pipefail
 #   ./scripts/export-showcase.sh [--build] [output-directory]
 #
 # Defaults:
-#   app:    .build/DerivedData-debug/Build/Products/Debug/SnapGlass.app
+#   app:    .build/DerivedData-debug/Build/Products/Debug/NewShot.app
 #   output: Docs/images/readme/exported
 #
 # The app target compiles the exporter only in DEBUG; a Release build has no
@@ -19,7 +19,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-APP="${SNAPGLASS_SHOWCASE_APP:-$PROJECT_ROOT/.build/DerivedData-debug/Build/Products/Debug/SnapGlass.app}"
+APP="${SNAPGLASS_SHOWCASE_APP:-$PROJECT_ROOT/.build/DerivedData-debug/Build/Products/Debug/NewShot.app}"
 OUTPUT="${SNAPGLASS_SHOWCASE_OUT:-$PROJECT_ROOT/Docs/images/readme/exported}"
 
 BUILD=0
@@ -55,7 +55,7 @@ if [ "$BUILD" -eq 1 ]; then
         CODE_SIGNING_REQUIRED=NO
 fi
 
-EXECUTABLE="$APP/Contents/MacOS/SnapGlass"
+EXECUTABLE="$APP/Contents/MacOS/NewShot"
 if [ ! -x "$EXECUTABLE" ]; then
     echo "Debug app not found at: $APP" >&2
     echo "Run with --build, or set SNAPGLASS_SHOWCASE_APP to a Debug build." >&2

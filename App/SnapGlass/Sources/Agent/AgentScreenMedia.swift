@@ -1,5 +1,6 @@
 import CaptureCore
 import Foundation
+import SharedKit
 
 /// On-disk video facts for one screen session, used only by the agent report.
 ///
@@ -26,7 +27,7 @@ enum AgentScreenMedia {
     /// - Parameter root: The agent recording root (`--agent-root`).
     /// - Returns: The chunk facts; empty when the session wrote nothing.
     static func chunkFacts(root: URL) -> AgentScreenChunkFacts {
-        let sessions = root.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessions = root.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         guard
             let enumerator = FileManager.default.enumerator(
                 at: sessions,

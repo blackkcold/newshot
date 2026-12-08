@@ -2,6 +2,7 @@ import CaptureCore
 import Foundation
 import LibraryCore
 import OSLog
+import SharedKit
 
 /// Outcome of moving a recording to the Trash.
 public struct RecordingDeletionReport: Sendable {
@@ -54,7 +55,7 @@ public actor RecordingDeletionService {
         for root in group.roots {
             let sessionFolder =
                 root
-                .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent(group.sessionID.uuidString.lowercased(), isDirectory: true)
             if fileManager.fileExists(atPath: sessionFolder.path) {
                 candidates.insert(sessionFolder.standardizedFileURL)
@@ -121,7 +122,7 @@ public actor RecordingDeletionService {
         for root in roots {
             let indexURL =
                 root
-                .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent("recording-index.json")
             try? fileManager.removeItem(at: indexURL)
         }

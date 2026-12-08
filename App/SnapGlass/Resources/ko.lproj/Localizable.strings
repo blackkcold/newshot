@@ -25,7 +25,7 @@
 "System Default" = "시스템 기본값";
 "English" = "영어";
 "Simplified Chinese" = "중국어(간체)";
-"Language changes apply immediately to open SnapGlass windows." = "언어 변경은 열려 있는 NewShot 창에 즉시 적용됩니다.";
+"Language changes apply immediately to open NewShot windows." = "언어 변경은 열려 있는 NewShot 창에 즉시 적용됩니다.";
 "Startup" = "시작";
 "Launch at login" = "로그인 시 실행";
 "After Capture" = "캡처 후";
@@ -90,7 +90,12 @@
 "History Policy Error" = "기록 정책 오류";
 "OK" = "확인";
 "Enable Developer Mode" = "개발자 모드 활성화";
+"Adds a Developer page for capture overlays and diagnostics." = "캡처 오버레이와 진단을 위한 개발자 페이지를 사이드바에 추가합니다.";
 "Enable Engine Comparison" = "엔진 비교 활성화";
+"Capture Overlays" = "캡처 오버레이";
+"Show NewShot windows in screenshots" = "스크린샷에 NewShot 창 표시";
+"Affects still screenshots only. Screen recordings still exclude the shelf, HUD and pinned windows." = "정지 스크린샷에만 적용됩니다. 화면 녹화에서는 여전히 선반, HUD, 고정 창을 제외합니다.";
+"While enabled, these windows are also visible to other screen-capture apps." = "활성화된 동안 이 창은 다른 화면 캡처 앱에도 표시됩니다.";
 "Area Capture" = "영역 캡처";
 "Window Capture" = "창 캡처";
 "Fullscreen Capture" = "전체 화면 캡처";
@@ -130,7 +135,7 @@
 "%d more" = "%d개 더";
 "Close" = "닫기";
 "Preferences..." = "설정…";
-"Quit SnapGlass" = "NewShot 종료";
+"Quit NewShot" = "NewShot 종료";
 "Preferences" = "설정";
 "Annotation Editor" = "주석 편집기";
 "Drag a handle to scale proportionally. Hold Shift for free width and height scaling." = "핸들을 드래그하면 비율을 유지하며 크기를 조절합니다. Shift를 누르면 너비와 높이를 자유롭게 조절합니다.";
@@ -138,15 +143,15 @@
 "Permission Required" = "권한 필요";
 "Check for Updates..." = "업데이트 확인…";
 "Checking for Updates..." = "업데이트 확인 중…";
-"SnapGlass is Up to Date" = "NewShot가 최신입니다";
+"NewShot is Up to Date" = "NewShot가 최신입니다";
 "You are running the latest version (%@)." = "최신 버전(%@)을 실행 중입니다.";
 "Unable to Check for Updates" = "업데이트를 확인할 수 없습니다";
-"SnapGlass %@ is Available" = "NewShot %@을(를) 사용할 수 있습니다";
+"NewShot %@ is Available" = "NewShot %@을(를) 사용할 수 있습니다";
 "A new version is ready to download." = "새 버전을 다운로드할 수 있습니다.";
 "View on GitHub" = "GitHub에서 보기";
 "Check Again" = "다시 확인";
 "Update Ready to Install" = "업데이트 설치 준비 완료";
-"SnapGlass %@ has been downloaded and verified." = "NewShot %@이(가) 다운로드되고 검증되었습니다.";
+"NewShot %@ has been downloaded and verified." = "NewShot %@이(가) 다운로드되고 검증되었습니다.";
 "Show in Finder" = "Finder에서 보기";
 "Try Again" = "다시 시도";
 "Return / double-click to choose an action" = "Enter 또는 더블 클릭으로 동작 선택";
@@ -165,8 +170,38 @@
 "Top Left" = "왼쪽 위";
 "Top Center" = "위쪽 가운데";
 "Top Right" = "오른쪽 위";
+"Left Edge" = "화면 왼쪽 가장자리";
+"Right Edge" = "화면 오른쪽 가장자리";
 "Screenshot shelf position" = "보관함 위치";
 "Collapse to rail when idle" = "유휴 시 레일로 접기";
+"Idle appearance" = "유휴 상태 모양";
+"Rail" = "레일";
+"Tongue" = "텅";
+"Shelf material" = "보관함 재질";
+"Surface" = "표면";
+"Shelf surface: glass" = "유리";
+"Shelf surface: liquid glass" = "리퀴드 글라스";
+"Shelf surface: menu bar" = "메뉴 막대";
+"Surface applies to the tongue appearance." = "표면은 텅 모양에만 적용됩니다.";
+"Surface, material, frost, and shadow apply to the tongue appearance." = "표면, 재질, Frost 및 그림자는 텅 모양에만 적용됩니다.";
+"Menu Bar uses a fixed blur and no shadow." = "메뉴 막대는 고정된 흐림을 사용하며 그림자가 없습니다.";
+"Liquid Glass uses the system's material; frost and shadow do not apply." = "Liquid Glass는 시스템 재질을 사용하므로 Frost와 그림자가 적용되지 않습니다.";
+"Liquid Glass requires macOS 26." = "Liquid Glass는 macOS 26이 필요합니다.";
+"Liquid Glass uses its rim and edge highlight instead of a drop shadow." = "Liquid Glass는 그림자 대신 테두리 하이라이트로 배경과 구분합니다.";
+"Shelf shadow" = "보관함 그림자";
+"Frost" = "프로스트";
+"Shadow strength" = "그림자 강도";
+"Frost controls how much the glass blurs the desktop." = "프로스트는 유리가 데스크탑을 흐리게 하는 정도를 조절합니다.";
+"Menu Bar blurs only the wallpaper; windows behind the shelf are ignored." = "메뉴 막대는 데스크탑 배경화면만 흐리게 하며, 보관함 뒤의 윈도우는 사용하지 않습니다.";
+"Menu Bar requires Screen Recording." = "메뉴 막대에는 화면 기록 권한이 필요합니다.";
+"Frost controls how much the wallpaper is blurred." = "프로스트는 배경화면의 흐림 정도를 조절합니다.";
+"Solid uses the system HUD material." = "솔리드는 시스템 HUD 소재를 사용합니다.";
+"Glass: automatic" = "자동";
+"Glass: clear" = "라이트";
+"Glass: solid" = "다크";
+"Clear glass takes the colour behind it; solid keeps the light board." = "투명 유리는 뒤의 색을 받아들입니다. 불투명은 기존의 밝은 판을 유지합니다.";
+"When off, the shelf stays open and hides when you click outside it." = "끄면 보관함이 계속 열려 있고, 바깥을 클릭하면 숨겨집니다.";
+"The side positions always use the tongue shape." = "좌우 가장자리 위치는 항상 텅 모양을 사용합니다.";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "레일은 계속 표시됩니다. 포인터를 레일에 잠시 두면 다시 펼쳐집니다.";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "보관함은 메뉴 막대 아래에 표시됩니다. 썸네일을 드래그하여 순서를 바꿀 수 있습니다.";
 "Screenshot Shelf Actions" = "보관함 동작";
@@ -201,7 +236,7 @@
 "When enabled, recognized text is copied automatically after capture." = "활성화하면 캡처 후 인식된 텍스트가 자동으로 복사됩니다.";
 "Appearance" = "외관";
 "Language, startup, and everyday behaviour." = "언어, 시작 및 일상적인 동작.";
-"Choose how SnapGlass looks across every window." = "모든 창에서 NewShot의 모양을 선택합니다.";
+"Choose how NewShot looks across every window." = "모든 창에서 NewShot의 모양을 선택합니다.";
 "Control capture behaviour and image output." = "캡처 동작과 이미지 출력을 제어합니다.";
 "Tune recognition accuracy and language priority." = "텍스트 인식 정확도와 언어 우선순위를 조정합니다.";
 "Customize global keyboard shortcuts." = "전역 키보드 단축키를 사용자 지정합니다.";
@@ -210,22 +245,22 @@
 "About" = "정보";
 "Check for new releases and download updates." = "새 릴리스를 확인하고 업데이트를 다운로드합니다.";
 "Version, credits, and project links." = "버전, 크레딧 및 프로젝트 링크.";
-"About SnapGlass" = "NewShot 정보";
+"About NewShot" = "NewShot 정보";
 "Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. No telemetry; Apple Vision runs on-device." = "오프라인 우선 macOS 스크린샷, 스크롤 캡처, OCR, 화면 녹화. 텔레메트리 없음. Apple Vision은 기기에서 실행됩니다.";
 "Website" = "웹사이트";
 "App version" = "앱 버전";
 "Build" = "빌드 번호";
 "macOS version" = "macOS 버전";
 "Licenses" = "라이선스";
-"SnapGlass is open source under this license." = "NewShot는 이 라이선스로 오픈 소스입니다.";
+"NewShot is open source under this license." = "NewShot는 이 라이선스로 오픈 소스입니다.";
 "Attribution and third-party components." = "저작자 표시 및 타사 구성 요소.";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "타사 구성 요소: KeyboardShortcuts(MIT), Sparkle(MIT).";
 "This build is missing the license file." = "이 빌드에는 라이선스 파일이 없습니다.";
-"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "Copyright © SnapGlass Contributors. Apache License 2.0에 따라 배포됩니다.";
+"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors. Apache License 2.0에 따라 배포됩니다.";
 "Update" = "업데이트";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "업데이트는 GitHub Releases 페이지에서 다운로드되며 저장 전에 SHA-256으로 검증됩니다.";
 "Theme" = "테마";
-"Changes apply immediately to every SnapGlass window." = "변경은 모든 NewShot 창에 즉시 적용됩니다.";
+"Changes apply immediately to every NewShot window." = "변경은 모든 NewShot 창에 즉시 적용됩니다.";
 "Follow System" = "시스템 팔로우";
 "Light" = "라이트";
 "Dark" = "다크";
@@ -333,7 +368,7 @@
 "Screen Recording" = "화면 기록";
 "Screen Recording permission allows screenshots, OCR, and screen recording." = "화면 기록 권한으로 스크린샷, OCR, 화면 녹화를 사용할 수 있습니다.";
 "Screen Capture Access Unavailable" = "화면 캡처에 접근할 수 없습니다";
-"Screen capture access is unavailable. Allow SnapGlass to record the screen in System Settings, then quit and reopen SnapGlass." = "화면 캡처에 접근할 수 없습니다. 시스템 설정에서 NewShot의 화면 기록을 허용한 다음 NewShot를 종료했다가 다시 열어 주세요.";
+"Screen capture access is unavailable. Allow NewShot to record the screen in System Settings, then quit and reopen NewShot." = "화면 캡처에 접근할 수 없습니다. 시스템 설정에서 NewShot의 화면 기록을 허용한 다음 NewShot를 종료했다가 다시 열어 주세요.";
 "Open System Settings" = "시스템 설정 열기";
 "Remind Later" = "나중에 알림";
 "Requesting permission..." = "권한 요청 중…";
@@ -478,7 +513,7 @@
 // MARK: - Routing
 
 "URL Scheme & App Intents" = "URL 스킴 및 App Intent";
-"Automate SnapGlass via URL Scheme and Shortcuts" = "URL 스킴과 단축어로 NewShot 자동화";
+"Automate NewShot via URL Scheme and Shortcuts" = "URL 스킴과 단축어로 NewShot 자동화";
 "Registered URL Schemes" = "등록된 URL 스킴";
 "Available Shortcuts Actions" = "사용 가능한 단축어 동작";
 "Routing Status" = "라우팅 상태";
@@ -891,8 +926,8 @@
 "Download and Install..." = "다운로드 및 설치…";
 "Install and Relaunch..." = "설치 후 재시작…";
 "Release Notes" = "릴리스 노트";
-"Update ready. Save your edits; SnapGlass installs it automatically." = "업데이트가 준비되었습니다. 편집 내용을 저장하면 자동으로 설치됩니다.";
-"Update ready. Stop the recording; SnapGlass installs it automatically." = "업데이트가 준비되었습니다. 화면 녹화를 중지하면 자동으로 설치됩니다.";
+"Update ready. Save your edits; NewShot installs it automatically." = "업데이트가 준비되었습니다. 편집 내용을 저장하면 자동으로 설치됩니다.";
+"Update ready. Stop the recording; NewShot installs it automatically." = "업데이트가 준비되었습니다. 화면 녹화를 중지하면 자동으로 설치됩니다.";
 "Configure diagnostics." = "진단 설정.";
 
 /* 녹화 내보내기 */
@@ -1002,15 +1037,15 @@
 "The video writer failed before the recording started: %@" = "녹화가 시작되기 전에 비디오 기록기에서 오류가 발생했습니다: %@";
 "The media writer was not ready to accept a video sample." = "미디어 기록기가 비디오 샘플을 받을 준비가 되지 않았습니다.";
 "The video writer was not ready to accept video frames: %@" = "비디오 기록기가 비디오 프레임을 받을 준비가 되지 않았습니다: %@";
-"Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again." = "화면 기록 권한이 꺼져 있습니다. '시스템 설정 → 개인정보 보호 및 보안 → 화면 기록'에서 NewShot를 켠 후 다시 시도하세요.";
+"Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again." = "화면 기록 권한이 꺼져 있습니다. '시스템 설정 → 개인정보 보호 및 보안 → 화면 기록'에서 NewShot를 켠 후 다시 시도하세요.";
 "The capture stream did not confirm it stopped. Your recording was kept; wait for it to stop before starting another one." = "캡처 스트림이 중지되었음을 확인하지 못했습니다. 기록된 파일은 보관되었습니다. 중지된 후 새 녹화를 시작하세요.";
 "The previous capture stream has not stopped yet. Wait for it to stop, then record again." = "이전 캡처 스트림이 아직 중지되지 않았습니다. 중지된 후 다시 녹화하세요.";
 "The system audio could not be recorded. The video was saved: %@" = "시스템 오디오를 녹음하지 못했습니다. 비디오는 저장되었습니다: %@";
 "The screen recording could not be finalized. The written files were kept." = "화면 녹화를 마무리하지 못했습니다. 기록된 파일은 보관되었습니다.";
 "Screen-recording audio could not be finalized." = "화면 녹화 오디오를 마무리하지 못했습니다.";
 "Could not load recording sources." = "녹화 소스를 불러오지 못했습니다.";
-"SnapGlass has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit SnapGlass and open it again. Anything already written stays in your recordings folder." = "NewShot가 시작하려던 캡처 스트림의 상태를 아직 확인하지 못해 새 녹화를 시작할 수 없습니다. 계속 해소되지 않으면 NewShot를 종료했다가 다시 여세요. 이미 기록된 파일은 녹화 폴더에 남아 있습니다.";
-"SnapGlass has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit SnapGlass and open it again. Written files are kept." = "NewShot가 캡처 스트림 중지를 요청했지만 아직 확인하지 못했습니다. 확인될 때까지 새 녹화를 시작할 수 없습니다. 계속 해소되지 않으면 NewShot를 종료했다가 다시 여세요. 기록된 파일은 보관됩니다.";
+"NewShot has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit NewShot and open it again. Anything already written stays in your recordings folder." = "NewShot가 시작하려던 캡처 스트림의 상태를 아직 확인하지 못해 새 녹화를 시작할 수 없습니다. 계속 해소되지 않으면 NewShot를 종료했다가 다시 여세요. 이미 기록된 파일은 녹화 폴더에 남아 있습니다.";
+"NewShot has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit NewShot and open it again. Written files are kept." = "NewShot가 캡처 스트림 중지를 요청했지만 아직 확인하지 못했습니다. 확인될 때까지 새 녹화를 시작할 수 없습니다. 계속 해소되지 않으면 NewShot를 종료했다가 다시 여세요. 기록된 파일은 보관됩니다.";
 
 "Starting audio recording…" = "오디오 녹음을 시작하는 중…";
 "Starting screen recording…" = "화면 녹화를 시작하는 중…";
@@ -1259,23 +1294,23 @@
 "Ungrouped recordings" = "녹화 그룹을 해제했습니다";
 "Quick Look" = "훑어보기";
 "Select All" = "전체 선택";
-"Welcome to SnapGlass" = "NewShot에 오신 것을 환영합니다";
-"Where is SnapGlass?" = "NewShot는 어디에 있나요?";
+"Welcome to NewShot" = "NewShot에 오신 것을 환영합니다";
+"Where is NewShot?" = "NewShot는 어디에 있나요?";
 "Skip guide" = "가이드 건너뛰기";
 "Next" = "다음";
-"SnapGlass lives in the menu bar." = "NewShot는 메뉴 막대에 상주합니다.";
-"Look for the SnapGlass icon on the right, near the clock." = "화면 오른쪽 위, 시계 근처의 NewShot 아이콘을 찾아보세요.";
+"NewShot lives in the menu bar." = "NewShot는 메뉴 막대에 상주합니다.";
+"Look for the NewShot icon on the right, near the clock." = "화면 오른쪽 위, 시계 근처의 NewShot 아이콘을 찾아보세요.";
 "I don't see it" = "보이지 않아요";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "메뉴 막대가 복잡하면 macOS가 아이콘을 넘침 영역에 숨길 수 있습니다.";
 "Open Control Center Settings" = "제어 센터 설정 열기";
-"Keep SnapGlass in the Dock" = "NewShot를 Dock에 유지";
+"Keep NewShot in the Dock" = "NewShot를 Dock에 유지";
 "The Dock icon shows whether the app is running." = "Dock 아이콘으로 앱이 실행 중인지 알 수 있습니다.";
 "Pick your shortcuts." = "단축키를 선택하세요.";
 "These work from any app. You can change them later in Preferences." = "어떤 앱에서나 사용할 수 있으며, 나중에 설정에서 변경할 수 있습니다.";
-"If another app already uses a combination, the shortcut may not reach SnapGlass." = "다른 앱이 같은 조합을 사용 중이면 단축키가 NewShot에 전달되지 않을 수 있습니다.";
+"If another app already uses a combination, the shortcut may not reach NewShot." = "다른 앱이 같은 조합을 사용 중이면 단축키가 NewShot에 전달되지 않을 수 있습니다.";
 "Every capture waits in the shelf." = "모든 캡처는 선반에 보관됩니다.";
 "Nothing is lost, and nothing opens on top of your work." = "잃어버리는 것도, 작업 중인 화면 위에 창이 뜨는 일도 없습니다.";
-"SnapGlass does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot는 캡처할 때마다 창을 열지 않습니다. 선반이 최근 캡처를 보관하고, 사용하지 않으면 사라집니다.";
+"NewShot does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot는 캡처할 때마다 창을 열지 않습니다. 선반이 최근 캡처를 보관하고, 사용하지 않으면 사라집니다.";
 "Select an area" = "영역 선택";
 "It lands in the shelf" = "선반에 보관";
 "Drag it anywhere" = "어디로든 드래그";
@@ -1283,10 +1318,10 @@
 "Screen and audio recording." = "화면 및 오디오 녹화.";
 "Start a recording from the menu bar. The controls follow you across displays." = "메뉴 막대에서 녹화를 시작하세요. 컨트롤은 디스플레이를 넘나들며 따라옵니다.";
 "Screen Recording permission is needed the first time you record a screen." = "화면을 처음 녹화할 때 화면 기록 권한이 필요합니다.";
-"macOS asks once. SnapGlass never records before you press record." = "macOS는 한 번만 묻습니다. 녹화 버튼을 누르기 전에는 NewShot가 녹화하지 않습니다.";
+"macOS asks once. NewShot never records before you press record." = "macOS는 한 번만 묻습니다. 녹화 버튼을 누르기 전에는 NewShot가 녹화하지 않습니다.";
 "Screen and audio" = "화면 및 오디오";
 "Screen Recording Permission…" = "화면 기록 권한…";
-"Page 1: where SnapGlass lives" = "1페이지: NewShot 위치";
+"Page 1: where NewShot lives" = "1페이지: NewShot 위치";
 "Page 2: shortcuts" = "2페이지: 단축키";
 "Page 3: after a capture" = "3페이지: 캡처 후";
 "Page 4: recording" = "4페이지: 녹화";
@@ -1296,11 +1331,11 @@
 "Duplicate shortcut" = "단축키 중복";
 "Reserved by macOS" = "macOS 예약됨";
 "Used by another app" = "다른 앱이 사용 중";
-"SnapGlass is up here" = "NewShot는 위쪽에 있습니다";
-"The SnapGlass icon in the menu bar opens everything." = "메뉴 막대의 NewShot 아이콘에서 모든 기능을 열 수 있습니다.";
+"NewShot is up here" = "NewShot는 위쪽에 있습니다";
+"The NewShot icon in the menu bar opens everything." = "메뉴 막대의 NewShot 아이콘에서 모든 기능을 열 수 있습니다.";
 "You're set — try a capture" = "준비 완료 — 캡처해 보세요";
 "Press %@ anywhere to grab part of the screen." = "어디서나 %@ 키를 눌러 화면 일부를 캡처하세요.";
-"SnapGlass is in the menu bar, top right." = "NewShot는 메뉴 막대 오른쪽 위에 있습니다.";
+"NewShot is in the menu bar, top right." = "NewShot는 메뉴 막대 오른쪽 위에 있습니다.";
 "Your menu bar is crowded, so its icon may be hidden." = "메뉴 막대가 복잡해 아이콘이 숨겨졌을 수 있습니다.";
 "Try it" = "해보기";
 "Show the welcome guide again" = "환영 가이드 다시 보기";
@@ -1314,11 +1349,10 @@
 "While windows are open" = "창이 열려 있는 동안";
 "Always" = "항상";
 "Never" = "표시 안 함";
-"SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running." = "NewShot는 메뉴 막대 앱입니다. Dock 아이콘이 실행 중임을 가장 잘 보여줍니다.";
-"The Dock icon can follow windows, stay, or never appear." = "Dock 아이콘은 창에 맞춰 표시하거나, 항상 표시하거나, 표시하지 않을 수 있습니다.";
+"NewShot lives in the menu bar. The Dock icon can follow the windows, stay, or never appear." = "NewShot는 메뉴 막대 앱입니다. Dock 아이콘은 창에 맞춰 표시하거나, 항상 표시하거나, 표시하지 않을 수 있습니다.";
 "your shortcut" = "설정한 단축키";
 "Text recognition timed out. Try again with a smaller area." = "텍스트 인식 시간이 초과되었습니다. 영역을 줄여 다시 시도하세요.";
-"Text recognition stopped responding. Restart SnapGlass and try again." = "텍스트 인식 엔진이 응답하지 않습니다. NewShot를 재시작한 후 다시 시도하세요.";
+"Text recognition stopped responding. Restart NewShot and try again." = "텍스트 인식 엔진이 응답하지 않습니다. NewShot를 재시작한 후 다시 시도하세요.";
 "The selected text recognition engine is unavailable." = "선택한 텍스트 인식 엔진을 사용할 수 없습니다.";
 "The language pack for text recognition is not installed. Download it in Settings." = "텍스트 인식 언어 팩이 설치되어 있지 않습니다. 설정에서 다운로드하세요.";
 "The image is too large to recognize. Try a smaller area." = "이미지가 너무 커서 인식할 수 없습니다. 영역을 줄여 다시 시도하세요.";
@@ -1336,3 +1370,49 @@
 "Screenshot shelf is off in Preferences." = "스크린샷 선반이 설정에서 꺼져 있습니다.";
 "No screenshots in the shelf yet." = "아직 선반에 스크린샷이 없습니다.";
 "Hidden while recording." = "녹음/녹화 중에는 숨겨집니다.";
+"Search settings" = "설정 검색";
+"No settings found" = "설정을 찾을 수 없음";
+"Showing: %@" = "표시 중: %@";
+
+// MARK: - Getting Started Checklist
+
+"Get started" = "시작하기";
+"Choose a theme" = "테마 선택";
+"Place the screenshot shelf" = "스크린샷 보관함 배치";
+"Set your shortcuts" = "단축키 설정";
+"Dismiss" = "닫기";
+
+// MARK: - Shelf Preview
+
+"Idle" = "대기";
+"Expanded" = "펼침";
+
+// MARK: - Library Health
+
+"Library health" = "라이브러리 상태";
+"Check now" = "지금 확인";
+"Metadata" = "메타데이터";
+"present" = "있음";
+"missing" = "없음";
+"Loose media" = "미등록 미디어";
+"Old data" = "이전 데이터";
+"%lld entries · %lld readable · %lld images" = "%lld개 · %lld개 읽기 가능 · %lld개 이미지";
+"%lld published · %lld pending" = "%lld개 게시됨 · %lld개 대기 중";
+"%lld file(s)" = "%lld개 파일";
+"%lld folder(s)" = "%lld개 폴더";
+"Reveal data folder" = "데이터 폴더 보기";
+"Rebuild metadata" = "메타데이터 재구성";
+"Show loose media" = "미등록 미디어 보기";
+"Rebuild library metadata?" = "라이브러리 메타데이터를 재구성할까요?";
+"Rebuild" = "재구성";
+"This creates an empty recording-library.json. Titles, favourites, tags and notes are not restored. Recording files are not changed. An existing file is backed up first." = "빈 recording-library.json을 만듭니다. 제목, 즐겨찾기, 태그, 메모는 복원되지 않습니다. 녹음 파일은 변경되지 않습니다. 기존 파일은 먼저 백업됩니다.";
+"The metadata file could not be rebuilt." = "메타데이터 파일을 재구성하지 못했습니다.";
+"Metadata file created. Titles, favourites, tags and notes start empty." = "메타데이터 파일을 만들었습니다. 제목, 즐겨찾기, 태그, 메모는 빈 상태로 시작합니다.";
+"Metadata file rebuilt. The previous file was backed up next to it." = "메타데이터 파일을 재구성했습니다. 이전 파일은 옆에 백업되었습니다.";
+"Existing metadata already has content and was left unchanged." = "기존 메타데이터에 내용이 있어 변경하지 않았습니다.";
+"Checks the screenshot history and recording folders this app reads. It never changes screenshots or recordings." = "이 앱이 읽는 스크린샷 기록과 녹음 폴더를 확인합니다. 스크린샷이나 녹음은 변경하지 않습니다.";
+"Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "녹음 폴더에 있지만 라이브러리에 표시되지 않는 오디오 및 비디오 파일입니다. 이동하거나 삭제하지 않습니다.";
+"No loose media files were found." = "미등록 미디어 파일을 찾지 못했습니다.";
+"Reveal" = "보기";
+"Missing old items? Check Settings → History → Advanced → Library health." = "이전 항목이 보이지 않나요? 설정 → 기록 → 고급 → 라이브러리 상태를 확인하세요.";
+"Open Settings" = "설정 열기";

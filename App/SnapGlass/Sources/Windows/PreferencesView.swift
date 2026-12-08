@@ -7,8 +7,29 @@ import SwiftUI
 struct PreferencesView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var router: PreferencesRouter
+    @AppStorage(PreferenceKeys.developerMode)
+    private var developerMode = PreferenceDefaults.developerMode
     @State private var isSidebarCollapsed = false
     @State private var windowWidth = PreferencesSpacing.idealWindowWidth
+    @State private var searchText = ""
+    @FocusState private var isSearchFocused: Bool
+    /// Set when ⌘F expands a collapsed sidebar. The field does not exist at that
+    /// moment, so the focus request is honoured when it appears instead.
+    @State private var wantsSearchFocus = false
+    @State private var highlightedEntry: PreferencesSearchEntry?
+    /// Bumped on every jump so picking the same result twice restarts the
+    /// two-second banner instead of inheriting the first countdown.
+    @State private var highlightToken = UUID()
+
+    private var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The Developer page exists only while Developer Mode is on, so the ordinary
+    /// sidebar keeps its eight entries.
+    private var visibleSections: [PreferencesSection] {
+        PreferencesSection.allCases.filter { $0 != .developer || developerMode }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -27,6 +48,7 @@ struct PreferencesView: View {
         .padding(12)
         .background { windowBackground }
         .background { windowSizeReader }
+        .background { searchShortcut }
         .environment(\.usesFlatPreferencesSurfaces, true)
         .containerShape(
             RoundedRectangle(
@@ -59,29 +81,60 @@ struct PreferencesView: View {
         .allowsHitTesting(false)
     }
 
+    /// ⌘F focuses the settings search. The button is invisible: macOS needs a
+    /// real control to own the key equivalent, and a menu command would have to
+    /// live in the app-level menu bar for only one window.
+    private var searchShortcut: some View {
+        Button(action: focusSearch) {
+            Text(verbatim: "")
+                .frame(width: 1, height: 1)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("f", modifiers: .command)
+        .opacity(0)
+        .allowsHitTesting(false)
+        .focusable(false)
+        .accessibilityHidden(true)
+    }
+
+    private func focusSearch() {
+        guard isSidebarCollapsed else {
+            isSearchFocused = true
+            return
+        }
+        wantsSearchFocus = true
+        withAnimation(.easeInOut(duration: 0.2)) {
+            isSidebarCollapsed = false
+        }
+    }
+
     private var sidebar: some View {
         VStack(spacing: 0) {
             PreferencesSidebarHeader(collapsed: isSidebarCollapsed) {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     isSidebarCollapsed.toggle()
                 }
+                // The field disappears with the sidebar, so a leftover query
+                // would filter the list with no visible reason.
+                if isSidebarCollapsed {
+                    searchText = ""
+                    highlightedEntry = nil
+                }
             }
 
             Divider()
 
+            if !isSidebarCollapsed {
+                searchField
+                Divider()
+            }
+
             ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(PreferencesSection.allCases) { section in
-                        PreferencesSidebarRow(
-                            section: section,
-                            isSelected: section == router.selectedSection,
-                            collapsed: isSidebarCollapsed
-                        ) {
-                            router.selectedSection = section
-                        }
-                    }
+                if isSearching {
+                    searchResults
+                } else {
+                    sectionList
                 }
-                .padding(6)
             }
         }
         .frame(width: isSidebarCollapsed ? 56 : 212)
@@ -95,11 +148,93 @@ struct PreferencesView: View {
         .animation(.easeInOut(duration: 0.2), value: isSidebarCollapsed)
     }
 
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            TextField("Search settings", text: $searchText)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12))
+                .focused($isSearchFocused)
+                .onAppear {
+                    guard wantsSearchFocus else { return }
+                    wantsSearchFocus = false
+                    isSearchFocused = true
+                }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+    }
+
+    private var sectionList: some View {
+        VStack(spacing: 6) {
+            ForEach(visibleSections) { section in
+                PreferencesSidebarRow(
+                    section: section,
+                    isSelected: section == router.selectedSection,
+                    collapsed: isSidebarCollapsed
+                ) {
+                    highlightedEntry = nil
+                    router.selectedSection = section
+                }
+            }
+        }
+        .padding(6)
+    }
+
+    /// Replaces the section list while a query is present, so the results and
+    /// the pages never compete for the same narrow column.
+    private var searchResults: some View {
+        let results = PreferencesSearch.results(for: searchText)
+
+        return VStack(spacing: 4) {
+            if results.isEmpty {
+                Text("No settings found")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+            } else {
+                ForEach(results) { entry in
+                    PreferencesSearchResultRow(entry: entry) {
+                        jump(to: entry)
+                    }
+                }
+            }
+        }
+        .padding(6)
+    }
+
+    /// Selects the result's page and shows the card name that was matched, so a
+    /// result on a long page still says where to look.
+    private func jump(to entry: PreferencesSearchEntry) {
+        router.selectedSection = entry.section
+        searchText = ""
+        isSearchFocused = false
+        highlightToken = UUID()
+        withAnimation(.easeInOut(duration: 0.2)) {
+            highlightedEntry = entry
+        }
+    }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             PreferencesPageHeader(section: router.selectedSection)
 
             Divider()
+
+            PreferencesGuideChecklist { section in
+                highlightedEntry = nil
+                router.selectedSection = section
+            }
+
+            if let highlightedEntry {
+                searchMatchBanner(for: highlightedEntry)
+            }
 
             Group {
                 switch router.selectedSection {
@@ -110,12 +245,80 @@ struct PreferencesView: View {
                 case .ocr: OCRPreferencesView()
                 case .shortcuts: ShortcutsPreferencesView()
                 case .history: HistoryPreferencesView()
+                case .developer: DeveloperPreferencesPage()
                 case .aboutAndUpdates: AboutAndUpdatesPreferencesPage()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A quiet strip that names the matched card and fades out on its own. It is
+    /// a hint, not a state: nothing else in the window depends on it.
+    private func searchMatchBanner(for entry: PreferencesSearchEntry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .accessibilityHidden(true)
+
+            Text("Showing: \(entry.cardTitle)")
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.08))
+        .transition(.opacity)
+        .task(id: highlightToken) {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                highlightedEntry = nil
+            }
+        }
+    }
+}
+
+private struct PreferencesSearchResultRow: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    let entry: PreferencesSearchEntry
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(LocalizedStringKey(entry.title))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                HStack(spacing: 4) {
+                    Text(LocalizedStringKey(entry.cardTitle))
+                    Text(verbatim: "·")
+                    Text(entry.section.title)
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
+            .background(
+                reduceTransparency ? Color.clear : Color.secondary.opacity(0.06),
+                in: RoundedRectangle(cornerRadius: DS.Corner.c8, style: .continuous)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(LocalizedStringKey(entry.title)))
+        .accessibilityHint(Text(LocalizedStringKey(entry.cardTitle)))
     }
 }
 
@@ -188,7 +391,8 @@ struct GeneralPreferencesView: View {
 
                 dockCard
 
-                AdvancedPreferencesCards()
+                // Only a switch: the Developer page itself carries the controls.
+                DeveloperEntryCard()
             }
         }
         .task {
@@ -209,7 +413,7 @@ struct GeneralPreferencesView: View {
             }
             .pickerStyle(.menu)
 
-            PreferencesCardCaption(text: "Language changes apply immediately to open SnapGlass windows.")
+            PreferencesCardCaption(text: "Language changes apply immediately to open NewShot windows.")
         }
     }
 
@@ -238,15 +442,11 @@ struct GeneralPreferencesView: View {
             }
             .pickerStyle(.menu)
 
-            PreferencesCardCaption(
-                text: "SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running."
-            )
-
             // Quote-free key on purpose: a catalog key containing a double quote
             // broke the whole table's parse once, which silently sent every language
             // back to English.
             PreferencesCardCaption(
-                text: "The Dock icon can follow windows, stay, or never appear."
+                text: "NewShot lives in the menu bar. The Dock icon can follow the windows, stay, or never appear."
             )
         }
     }
@@ -425,11 +625,20 @@ struct ShortcutsPreferencesView: View {
         ScrollView {
             PreferencesCardGrid {
                 globalShortcutsCard
-                QuickMenuPreferencesCard()
-                areaSelectionCard
+
+                PreferencesAdvancedSection(count: quickMenuControlCount) {
+                    VStack(spacing: PreferencesSpacing.cardGap) {
+                        QuickMenuPreferencesCard()
+                        areaSelectionCard
+                    }
+                }
             }
         }
     }
+
+    /// Enable, shortcut, action count and order, ring size, blur toggle and
+    /// amount, material, plus the area-selection pin key.
+    private var quickMenuControlCount: Int { 9 }
 
     private var globalShortcutsCard: some View {
         PreferencesCard {

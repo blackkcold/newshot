@@ -204,8 +204,8 @@ enum AgentMode {
         guard path != homePath else { throw ParseFailure.unsafeRoot(path) }
 
         let protected = [
-            home.appendingPathComponent("Movies/SnapGlass", isDirectory: true),
-            home.appendingPathComponent("Library/Application Support/SnapGlass", isDirectory: true),
+            home.appendingPathComponent("Movies/\(ProductPaths.recordingsDirectoryName)", isDirectory: true),
+            home.appendingPathComponent("Library/Application Support/\(ProductPaths.applicationSupportDirectoryName)", isDirectory: true),
             home.appendingPathComponent("Library/Preferences", isDirectory: true),
             home.appendingPathComponent("Library/Containers/com.snapglass.app", isDirectory: true),
         ]

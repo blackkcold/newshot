@@ -56,7 +56,7 @@ final class FogMenuPanel: NSPanel, FogMenuSurface {
         isReleasedWhenClosed = false
         animationBehavior = .none
         acceptsMouseMovedEvents = true
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.showcaseSharingType
     }
 
     /// The panel is key only while it has content to drive.
@@ -122,7 +122,7 @@ final class FogMenuPanel: NSPanel, FogMenuSurface {
 
     /// Re-applies the sharing type that keeps the panel out of SnapGlass captures.
     func assertSharingType() {
-        let resolved: NSWindow.SharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        let resolved = OverlayCapturePolicy.showcaseSharingType
         if sharingType != resolved {
             sharingType = resolved
         }

@@ -50,6 +50,22 @@ struct CapturePreferencesView: View {
     private var screenshotShelfAnchorRaw = PreferenceDefaults.screenshotShelfAnchor
     @AppStorage(PreferenceKeys.screenshotShelfCollapseToRail)
     private var screenshotShelfCollapseToRail = PreferenceDefaults.screenshotShelfCollapseToRail
+    @AppStorage(PreferenceKeys.screenshotShelfIdleAppearance)
+    private var screenshotShelfIdleAppearanceRaw = PreferenceDefaults.screenshotShelfIdleAppearance
+    @AppStorage(PreferenceKeys.screenshotShelfShadow)
+    private var screenshotShelfShadow = PreferenceDefaults.screenshotShelfShadow
+    @AppStorage(PreferenceKeys.screenshotShelfBlurRadius)
+    private var screenshotShelfBlurRadius = PreferenceDefaults.screenshotShelfBlurRadius
+    @AppStorage(PreferenceKeys.screenshotShelfShadowStrength)
+    private var screenshotShelfShadowStrength = PreferenceDefaults.screenshotShelfShadowStrength
+    @AppStorage(PreferenceKeys.screenshotShelfMaterial)
+    private var screenshotShelfMaterialRaw = PreferenceDefaults.screenshotShelfMaterial
+    @AppStorage(PreferenceKeys.screenshotShelfSurfaceStyle)
+    private var screenshotShelfSurfaceStyleRaw = PreferenceDefaults.screenshotShelfSurfaceStyle
+
+    /// Preview-only state: the settings page opens on the idle tongue, and the user can inspect
+    /// the expanded silhouette without changing any shelf preference.
+    @State private var shelfPreviewExpanded = false
 
     private var screenshotShelfAnchor: Binding<ScreenshotShelfAnchor> {
         Binding(
@@ -58,20 +74,73 @@ struct CapturePreferencesView: View {
         )
     }
 
+    private var screenshotShelfIdleAppearance: Binding<ScreenshotShelfIdleAppearance> {
+        Binding(
+            get: { ScreenshotShelfIdleAppearance(rawValue: screenshotShelfIdleAppearanceRaw) ?? .rail },
+            set: { screenshotShelfIdleAppearanceRaw = $0.rawValue }
+        )
+    }
+
+    private var screenshotShelfMaterial: Binding<ScreenshotShelfMaterial> {
+        Binding(
+            get: { ScreenshotShelfMaterial(rawValue: screenshotShelfMaterialRaw) ?? .auto },
+            set: { screenshotShelfMaterialRaw = $0.rawValue }
+        )
+    }
+
+    private var screenshotShelfSurfaceStyle: Binding<ScreenshotShelfSurfaceStyle> {
+        Binding(
+            // Resolve through the preference layer so a macOS 26 raw value opened on an older
+            // system selects Glass instead of leaving the Picker with no selected tag.
+            get: { ScreenshotShelfPreferences.surfaceStyle(in: .standard) },
+            set: { screenshotShelfSurfaceStyleRaw = $0.rawValue }
+        )
+    }
+
+    /// Whether the shelf draws the tongue/glass surface. A side-attached shelf always does.
+    private var usesTongueSurface: Bool {
+        ScreenshotShelfSettingsPolicy.usesTongueSurface(
+            anchor: screenshotShelfAnchor.wrappedValue,
+            idleAppearance: screenshotShelfIdleAppearance.wrappedValue
+        )
+    }
+
+    /// The rail idle appearance has no glass, so the appearance controls have nothing to apply
+    /// to until the tongue is selected.
+    private var usesRailIdleAppearance: Bool {
+        !usesTongueSurface
+    }
+
     var body: some View {
         ScrollView {
             PreferencesCardGrid {
                 afterCaptureCard
-                screenshotShelfCard
-                imageCard
+                shelfBehaviorCard
+                shelfPositionCard
                 savedFileCard
-                appearanceCard
-                displaysCard
+                shareReadyCard
+
+                PreferencesAdvancedSection(count: advancedControlCount) {
+                    VStack(spacing: PreferencesSpacing.cardGap) {
+                        shelfAppearanceCard
+                        imageCard
+                        textEntryCard
+                        savedFileQualityCard
+                        shareTemplateCard
+                        displaysCard
+                    }
+                }
             }
         }
     }
 
-    private var screenshotShelfCard: some View {
+    /// Shelf appearance (9), image (5), the text-entry key (1), saved-file
+    /// quality (2), the share template (1), and all displays (3).
+    private var advancedControlCount: Int { 19 }
+
+    /// The shelf's on/off switches stay on the first screen; the look of the
+    /// shelf is a second-tier choice and lives in the Advanced section.
+    private var shelfBehaviorCard: some View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "rectangle.stack", title: "Screenshot Shelf")
 
@@ -84,31 +153,6 @@ struct CapturePreferencesView: View {
             )
             .disabled(!screenshotShelfEnabled)
 
-            VStack(alignment: .leading) {
-                LabeledContent("Card height") {
-                    Text(screenshotShelfCardHeight, format: .number.precision(.fractionLength(0)))
-                        .monospacedDigit()
-                }
-                Slider(value: $screenshotShelfCardHeight, in: 64...160, step: 4)
-            }
-            .disabled(!screenshotShelfEnabled)
-
-            VStack(alignment: .leading) {
-                LabeledContent("Image opacity") {
-                    Text(screenshotShelfImageOpacity, format: .percent.precision(.fractionLength(0)))
-                        .monospacedDigit()
-                }
-                Slider(value: $screenshotShelfImageOpacity, in: 0.2...1, step: 0.05)
-            }
-            .disabled(!screenshotShelfEnabled)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Position")
-                    .font(.subheadline.weight(.medium))
-                ShelfPositionPicker(selection: screenshotShelfAnchor)
-            }
-            .disabled(!screenshotShelfEnabled)
-
             Toggle("Collapse to rail when idle", isOn: $screenshotShelfCollapseToRail)
                 .disabled(!screenshotShelfEnabled)
 
@@ -116,11 +160,202 @@ struct CapturePreferencesView: View {
                 text: "The rail stays visible; rest the pointer on it for a moment to expand the shelf."
             )
             PreferencesCardCaption(
-                text: "The shelf hangs below the menu bar. Drag thumbnails to reorder."
+                text: "When off, the shelf stays open and hides when you click outside it."
             )
-            PreferencesCardCaption(
-                text: "Shelf items are kept only for the current session unless saved to History."
+        }
+    }
+
+    private var shelfPositionCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(
+                systemImage: "arrow.up.and.down.and.arrow.left.and.right",
+                title: "Position"
             )
+
+            ShelfPositionPicker(
+                selection: screenshotShelfAnchor,
+                appearance: screenshotShelfIdleAppearance
+            )
+            .disabled(!screenshotShelfEnabled)
+
+            PreferencesCardCaption(text: "The side positions always use the tongue shape.")
+        }
+    }
+
+    private var shelfAppearanceCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "paintbrush", title: "Appearance")
+
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
+                        VStack(alignment: .leading) {
+                            LabeledContent("Card height") {
+                                Text(screenshotShelfCardHeight, format: .number.precision(.fractionLength(0)))
+                                    .monospacedDigit()
+                            }
+                            Slider(value: $screenshotShelfCardHeight, in: 64...160, step: 4)
+                        }
+                        .disabled(!screenshotShelfEnabled)
+
+                        VStack(alignment: .leading) {
+                            LabeledContent("Image opacity") {
+                                Text(screenshotShelfImageOpacity, format: .percent.precision(.fractionLength(0)))
+                                    .monospacedDigit()
+                            }
+                            Slider(value: $screenshotShelfImageOpacity, in: 0.2...1, step: 0.05)
+                        }
+                        .disabled(!screenshotShelfEnabled)
+
+                        Picker("Idle appearance", selection: screenshotShelfIdleAppearance) {
+                            ForEach(ScreenshotShelfIdleAppearance.allCases, id: \.self) { appearance in
+                                Text(LocalizedStringKey(appearance.localizationKey)).tag(appearance)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(!screenshotShelfEnabled || screenshotShelfAnchor.wrappedValue.isVertical)
+
+                        Picker("Shelf material", selection: screenshotShelfMaterial) {
+                            ForEach(ScreenshotShelfMaterial.allCases, id: \.self) { material in
+                                Text(LocalizedStringKey(material.localizationKey)).tag(material)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(
+                            !ScreenshotShelfSettingsPolicy.isMaterialEnabled(
+                                shelfEnabled: screenshotShelfEnabled,
+                                style: screenshotShelfSurfaceStyle.wrappedValue,
+                                usesTongueSurface: usesTongueSurface
+                            )
+                        )
+
+                        Picker("Surface", selection: screenshotShelfSurfaceStyle) {
+                            Text(LocalizedStringKey(ScreenshotShelfSurfaceStyle.glass.localizationKey))
+                                .tag(ScreenshotShelfSurfaceStyle.glass)
+                            if #available(macOS 26.0, *) {
+                                Text(
+                                    LocalizedStringKey(
+                                        ScreenshotShelfSurfaceStyle.liquidGlass.localizationKey
+                                    )
+                                )
+                                .tag(ScreenshotShelfSurfaceStyle.liquidGlass)
+                            }
+                            Text(
+                                LocalizedStringKey(
+                                    ScreenshotShelfSurfaceStyle.menuBar.localizationKey
+                                )
+                            )
+                            .tag(ScreenshotShelfSurfaceStyle.menuBar)
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(
+                            !ScreenshotShelfSettingsPolicy.isSurfaceEnabled(
+                                shelfEnabled: screenshotShelfEnabled,
+                                usesTongueSurface: usesTongueSurface
+                            )
+                        )
+
+                        Toggle("Shelf shadow", isOn: $screenshotShelfShadow)
+                            .disabled(
+                                !ScreenshotShelfSettingsPolicy.isShadowEnabled(
+                                    shelfEnabled: screenshotShelfEnabled,
+                                    style: screenshotShelfSurfaceStyle.wrappedValue,
+                                    usesTongueSurface: usesTongueSurface
+                                )
+                            )
+
+                        VStack(alignment: .leading) {
+                            LabeledContent("Frost") {
+                                Text(
+                                    screenshotShelfBlurRadius,
+                                    format: .number.precision(.fractionLength(0))
+                                )
+                                .monospacedDigit()
+                            }
+                            Slider(value: $screenshotShelfBlurRadius, in: 0...32, step: 1)
+                        }
+                        // Liquid Glass owns its material, the solid board bypasses the live
+                        // blur, Menu Bar uses a fixed system-matching radius, and the rail has
+                        // no glass. The slider goes quiet rather than moving without effect.
+                        .disabled(
+                            !ScreenshotShelfSettingsPolicy.isFrostEnabled(
+                                shelfEnabled: screenshotShelfEnabled,
+                                style: screenshotShelfSurfaceStyle.wrappedValue,
+                                material: screenshotShelfMaterial.wrappedValue,
+                                usesTongueSurface: usesTongueSurface
+                            )
+                        )
+
+                        VStack(alignment: .leading) {
+                            LabeledContent("Shadow strength") {
+                                Text(
+                                    screenshotShelfShadowStrength,
+                                    format: .percent.precision(.fractionLength(0))
+                                )
+                                .monospacedDigit()
+                            }
+                            Slider(value: $screenshotShelfShadowStrength, in: 0...1, step: 0.05)
+                        }
+                        .disabled(
+                            !ScreenshotShelfSettingsPolicy.isShadowStrengthEnabled(
+                                shelfEnabled: screenshotShelfEnabled,
+                                style: screenshotShelfSurfaceStyle.wrappedValue,
+                                shadowEnabled: screenshotShelfShadow,
+                                usesTongueSurface: usesTongueSurface
+                            )
+                        )
+                    }
+                },
+                preview: {
+                    VStack(spacing: 6) {
+                        ShelfLivePreview(
+                            idleAppearance: screenshotShelfIdleAppearance.wrappedValue,
+                            material: screenshotShelfMaterial.wrappedValue,
+                            surfaceStyle: screenshotShelfSurfaceStyle.wrappedValue,
+                            castsShadow: screenshotShelfShadow,
+                            blurRadius: screenshotShelfBlurRadius,
+                            shadowStrength: screenshotShelfShadowStrength,
+                            cardHeight: screenshotShelfCardHeight,
+                            imageOpacity: screenshotShelfImageOpacity,
+                            isExpanded: $shelfPreviewExpanded
+                        )
+
+                        Picker("Preview", selection: $shelfPreviewExpanded) {
+                            Text("Idle").tag(false)
+                            Text("Expanded").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .controlSize(.small)
+                    }
+                }
+            )
+
+            if usesRailIdleAppearance {
+                PreferencesCardCaption(
+                    text: "Surface, material, frost, and shadow apply to the tongue appearance."
+                )
+            } else if screenshotShelfSurfaceStyle.wrappedValue == .menuBar {
+                PreferencesCardCaption(
+                    text: "Menu Bar blurs only the wallpaper; windows behind the shelf are ignored."
+                )
+                PreferencesCardCaption(text: "Menu Bar requires Screen Recording.")
+                PreferencesCardCaption(text: "Menu Bar uses a fixed blur and no shadow.")
+            } else if screenshotShelfSurfaceStyle.wrappedValue == .liquidGlass {
+                PreferencesCardCaption(
+                    text: "Liquid Glass uses the system's material; frost and shadow do not apply."
+                )
+                PreferencesCardCaption(text: "Liquid Glass requires macOS 26.")
+                PreferencesCardCaption(
+                    text: "Liquid Glass uses its rim and edge highlight instead of a drop shadow."
+                )
+            } else {
+                PreferencesCardCaption(
+                    text: screenshotShelfMaterial.wrappedValue == .solid
+                        ? "Solid uses the system HUD material."
+                        : "Frost controls how much the glass blurs the desktop."
+                )
+            }
         }
     }
 
@@ -136,7 +371,6 @@ struct CapturePreferencesView: View {
             )
 
             Toggle("Open annotation editor", isOn: $openEditor)
-            TextEntryPreferencesView()
             Toggle("Copy image to clipboard", isOn: $copyToClipboard)
             Toggle("Run OCR automatically", isOn: $autoOCR)
             Toggle("Replace clipboard with recognized text", isOn: $copyOCRText)
@@ -145,19 +379,19 @@ struct CapturePreferencesView: View {
         }
     }
 
-    private var appearanceCard: some View {
+    /// The Return-key choice is a text-editing detail, so it moved off the first
+    /// screen together with the other second-tier rows.
+    private var textEntryCard: some View {
+        PreferencesCard {
+            TextEntryPreferencesView()
+        }
+    }
+
+    private var shareReadyCard: some View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "sparkles", title: "Share-ready look")
 
             Toggle("Add a background, padding, and shadow", isOn: $mockupEnabled)
-
-            Picker("Template", selection: $mockupPreset) {
-                ForEach(MockupPreset.allCases, id: \.self) { preset in
-                    Text(LocalizedStringKey(preset.localizedKey)).tag(preset.rawValue)
-                }
-            }
-            .pickerStyle(.menu)
-            .disabled(!mockupEnabled)
 
             if mockupEnabled, let preset = MockupPreset(rawValue: mockupPreset) {
                 MockupPreview(preset: preset)
@@ -166,6 +400,21 @@ struct CapturePreferencesView: View {
             PreferencesCardCaption(
                 text: "Applies to area and fullscreen captures. Window captures keep the rounded-corner float look."
             )
+        }
+    }
+
+    private var shareTemplateCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "square.on.square", title: "Template")
+
+            Picker("Template", selection: $mockupPreset) {
+                ForEach(MockupPreset.allCases, id: \.self) { preset in
+                    Text(LocalizedStringKey(preset.localizedKey)).tag(preset.rawValue)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .disabled(!mockupEnabled)
         }
     }
 
@@ -242,6 +491,16 @@ struct CapturePreferencesView: View {
             }
             .pickerStyle(.menu)
 
+            PreferencesCardCaption(text: "Freeform captures always use PNG to preserve transparency.")
+        }
+    }
+
+    /// The color count and the JPEG slider only matter for some formats, so they
+    /// sit behind Advanced instead of stretching the first screen.
+    private var savedFileQualityCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "slider.horizontal.3", title: "Quality")
+
             Picker("Number of dominant colors", selection: $pickerDominantColorCount) {
                 ForEach(3...6, id: \.self) { count in
                     Text("\(count)").tag(count)
@@ -258,8 +517,6 @@ struct CapturePreferencesView: View {
                     Slider(value: $jpegQuality, in: 0.5...1, step: 0.05)
                 }
             }
-
-            PreferencesCardCaption(text: "Freeform captures always use PNG to preserve transparency.")
         }
     }
 }

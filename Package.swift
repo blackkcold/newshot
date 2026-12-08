@@ -16,6 +16,7 @@ let package = Package(
     products: [
         .library(name: "SharedKit", targets: ["SharedKit"]),
         .library(name: "CaptureCore", targets: ["CaptureCore"]),
+        .library(name: "SurfaceKit", targets: ["SurfaceKit"]),
         .library(name: "OCRCore", targets: ["OCRCore"]),
         .library(name: "BarcodeCore", targets: ["BarcodeCore"]),
         .library(name: "AnnotationCore", targets: ["AnnotationCore"]),
@@ -46,6 +47,17 @@ let package = Package(
             name: "CaptureCore",
             dependencies: ["SharedKit"],
             path: "Packages/CaptureCore/Sources",
+            swiftSettings: [
+                .enableUpcomingFeature("StrictConcurrency"),
+                .enableUpcomingFeature("ExistentialAny"),
+            ]
+        ),
+
+        // MARK: - SurfaceKit
+        .target(
+            name: "SurfaceKit",
+            dependencies: ["CaptureCore", "SharedKit"],
+            path: "Packages/SurfaceKit/Sources",
             swiftSettings: [
                 .enableUpcomingFeature("StrictConcurrency"),
                 .enableUpcomingFeature("ExistentialAny"),

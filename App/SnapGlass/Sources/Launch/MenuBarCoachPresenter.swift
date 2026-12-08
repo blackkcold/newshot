@@ -48,7 +48,7 @@ final class MenuBarCoachPresenter {
 
     /// Presents the coach immediately, because the user asked for it.
     ///
-    /// Re-summoning never writes the shown flag: "Where is SnapGlass?" must work any
+    /// Re-summoning never writes the shown flag: "Where is NewShot?" must work any
     /// number of times.
     func presentOnUserRequest() {
         pendingTask?.cancel()
@@ -173,7 +173,7 @@ final class MenuBarCoachPresenter {
             element: NSApplication.shared,
             notification: .announcementRequested,
             userInfo: [
-                .announcement: AppLocalization.string("SnapGlass is in the menu bar, top right."),
+                .announcement: AppLocalization.string("NewShot is in the menu bar, top right."),
                 .priority: NSAccessibilityPriorityLevel.high.rawValue,
             ]
         )

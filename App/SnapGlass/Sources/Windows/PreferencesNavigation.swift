@@ -8,6 +8,8 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case ocr
     case shortcuts
     case history
+    /// Hidden from the sidebar unless Developer Mode is on.
+    case developer
     case aboutAndUpdates
 
     var id: String { rawValue }
@@ -21,6 +23,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .ocr: "OCR"
         case .shortcuts: "Shortcuts"
         case .history: "History"
+        case .developer: "Developer"
         case .aboutAndUpdates: "About & Updates"
         }
     }
@@ -34,6 +37,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .ocr: "text.viewfinder"
         case .shortcuts: "keyboard"
         case .history: "clock.arrow.circlepath"
+        case .developer: "hammer"
         case .aboutAndUpdates: "info.circle"
         }
     }
@@ -86,37 +90,6 @@ struct PreferencesSidebarHeader: View {
     private var logoView: some View {
         AppIdentityMark(size: 30)
             .frame(width: 32, height: 32)
-    }
-}
-
-struct PreferencesSidebarLabel: View {
-    let section: PreferencesSection
-    var isSelected: Bool
-    var collapsed: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: section.systemImage)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.secondary)
-                .frame(width: 26, height: 26)
-                .background(
-                    isSelected
-                        ? DS.Semantic.orbitAccent.opacity(0.12)
-                        : DS.Semantic.orbitAccent.opacity(0.06),
-                    in: RoundedRectangle(cornerRadius: 7)
-                )
-
-            if !collapsed {
-                Text(section.title)
-                    .lineLimit(1)
-                    .font(.body)
-
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.vertical, 3)
-        .contentShape(Rectangle())
     }
 }
 

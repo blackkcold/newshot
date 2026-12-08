@@ -8,7 +8,9 @@ import SwiftUI
 
 struct LibraryView: View {
     @EnvironmentObject private var captureViewModel: CaptureViewModel
+    @EnvironmentObject private var router: PreferencesRouter
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.openWindow) private var openWindow
     @StateObject private var viewModel = LibraryViewModel()
     @StateObject private var rootWatcher = LibraryRootWatcher()
     @ObservedObject private var deepLink = LibraryDeepLink.shared
@@ -35,6 +37,16 @@ struct LibraryView: View {
                     Divider().opacity(0.55)
                     if captureViewModel.recordingStatus != .idle {
                         LibraryLiveRecordingBanner(captureViewModel: captureViewModel)
+                    }
+                    if viewModel.showsLibraryHealthHint, !viewModel.isLoading {
+                        LibraryHealthHintBanner {
+                            router.present(section: .history)
+                            if router.openWindow == nil {
+                                AppWindowPresenter.present(id: "preferences") {
+                                    openWindow(id: "preferences")
+                                }
+                            }
+                        }
                     }
                     if !viewModel.offlineRoots.isEmpty {
                         HStack(spacing: DS.Space.s8) {
@@ -191,5 +203,35 @@ struct LibraryView: View {
                 }
             }
         )
+    }
+}
+
+// MARK: - Health hint
+
+/// Compact pointer to the read-only diagnostics when a whole media source is
+/// empty. It stays a hint: it never scans on its own and never changes data.
+private struct LibraryHealthHintBanner: View {
+    let openSettings: () -> Void
+
+    var body: some View {
+        HStack(spacing: DS.Space.s8) {
+            Image(systemName: "questionmark.circle")
+                .foregroundStyle(.secondary)
+            Text("Missing old items? Check Settings → History → Advanced → Library health.")
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: DS.Space.s8)
+            Button("Open Settings", action: openSettings)
+                .controlSize(.small)
+                .frame(minHeight: 24)
+        }
+        .padding(.horizontal, DS.Space.s12)
+        .padding(.vertical, DS.Space.s6)
+        .background(
+            Color.secondary.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+        )
+        .padding(.horizontal, DS.Space.s12)
+        .padding(.bottom, DS.Space.s6)
     }
 }

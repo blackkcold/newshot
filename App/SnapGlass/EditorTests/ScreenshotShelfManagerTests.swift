@@ -209,6 +209,33 @@ struct ScreenshotShelfManagerTests {
         #expect(manager.shouldPresentPanel)
     }
 
+    @Test func fullScreenSuppressionDefersWhileACardDragIsActive() throws {
+        let manager = try makeManager()
+        _ = try #require(manager.captureCompleted(try makeImage()))
+
+        var calls = 0
+        manager.frontmostAppCoversDisplay = { _ in
+            calls += 1
+            return false
+        }
+
+        let cardID = UUID()
+        manager.viewModel.beginDrag(
+            cardID: cardID,
+            startIndex: 0,
+            startX: 0,
+            startY: 0,
+            width: 80
+        )
+        #expect(manager.viewModel.isCardDragActive)
+        #expect(manager.viewModel.dragPreview?.cardID == cardID)
+        manager.refreshFullScreenSuppression()
+        #expect(calls == 0)
+
+        manager.viewModel.endDrag()
+        #expect(calls == 1)
+    }
+
     private func makeManager() throws -> ScreenshotShelfManager {
         let suiteName = "ScreenshotShelfManagerTests-\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {

@@ -1,0 +1,14 @@
+{
+  "name": "shelf-autohide",
+  "shelf": {
+    "screen": { "x": 0, "y": 0, "width": 1440, "height": 900 },
+    "cards": [
+      { "width": 1440, "height": 900 },
+      { "width": 1440, "height": 900 }
+    ],
+    "anchor": "top",
+    "cardHeight": 96,
+    "mode": "collapsed",
+    "appearance": "tongue"
+  }
+}

@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import SharedKit
 
 /// Why an interrupted recording could not be adopted into the index.
 public enum RecordingRecoveryAdoptionError: Error, Equatable, Sendable {
@@ -51,7 +52,7 @@ public enum RecordingRecoveryAdoption {
 
         let sessionRoot =
             root
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent(recording.id.uuidString.lowercased(), isDirectory: true)
         guard RecordingLedgerFileSystem.isDirectory(sessionRoot) else {
             throw RecordingRecoveryAdoptionError.sessionUnavailable
