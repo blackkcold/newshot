@@ -160,6 +160,8 @@ extension RecordingSessionController {
         audioStopRequested = false
         lastAudioResult = nil
         audioProgress = nil
+        systemMeter.reset()
+        micMeter.reset()
         audioCurrentMode = configuration.mode
         latestAudioOutputURL = nil
         audioHUDExpanded = false

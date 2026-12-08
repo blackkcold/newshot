@@ -54,10 +54,30 @@ public struct AudioPumpTick: Sendable {
     public let gapFramesByRole: [RecordingTrackRole: Int]
     /// Whether every block in the tick is digital silence.
     public let isSilence: Bool
-    /// RMS level from the actual system-audio input PCM, clamped to `0...1`.
+    /// RMS of the gain- and limiter-processed, channel-mapped system-audio block.
+    ///
+    /// This is the signal that is written, not the raw input; clamped to `0...1`.
     public let systemLevel: Float
-    /// RMS level from the actual microphone input PCM, clamped to `0...1`.
+    /// RMS of the gain- and limiter-processed, channel-mapped microphone block.
+    ///
+    /// This is the signal that is written, not the raw input; clamped to `0...1`.
     public let micLevel: Float
+    /// Post-per-role-limiter peak of the system-audio block before the `.mixed` master sum.
+    ///
+    /// Zero when the system role is inactive, clamped to `0...1`. In the `.mixed`
+    /// layout ``AudioMixPolicy`` may still limit the summed block; that master
+    /// peak is not represented here.
+    public let systemPeak: Float
+    /// Post-per-role-limiter peak of the microphone block before the `.mixed` master sum.
+    ///
+    /// Zero when the microphone role is inactive, clamped to `0...1`. In the
+    /// `.mixed` layout ``AudioMixPolicy`` may still limit the summed block; that
+    /// master peak is not represented here.
+    public let micPeak: Float
+    /// Whether the system-audio limiter engaged during this tick.
+    public let systemLimiting: Bool
+    /// Whether the microphone limiter engaged during this tick.
+    public let micLimiting: Bool
 
     /// Creates a pump tick.
     ///
@@ -67,8 +87,12 @@ public struct AudioPumpTick: Sendable {
     ///   - blocks: Output blocks keyed by output role.
     ///   - gapFramesByRole: Session frames filled with silence per source role.
     ///   - isSilence: Whether every block is silence.
-    ///   - systemLevel: RMS level of the system-audio input, clamped to `0...1`.
-    ///   - micLevel: RMS level of the microphone input, clamped to `0...1`.
+    ///   - systemLevel: Processed system-audio RMS, clamped to `0...1`.
+    ///   - micLevel: Processed microphone RMS, clamped to `0...1`.
+    ///   - systemPeak: Post-limiter system-audio peak before the master sum, clamped to `0...1`.
+    ///   - micPeak: Post-limiter microphone peak before the master sum, clamped to `0...1`.
+    ///   - systemLimiting: Whether the system-audio limiter engaged.
+    ///   - micLimiting: Whether the microphone limiter engaged.
     public init(
         range: SampleRange,
         hostTime: UInt64,
@@ -76,7 +100,11 @@ public struct AudioPumpTick: Sendable {
         gapFramesByRole: [RecordingTrackRole: Int],
         isSilence: Bool,
         systemLevel: Float = 0,
-        micLevel: Float = 0
+        micLevel: Float = 0,
+        systemPeak: Float = 0,
+        micPeak: Float = 0,
+        systemLimiting: Bool = false,
+        micLimiting: Bool = false
     ) {
         self.range = range
         self.hostTime = hostTime
@@ -85,6 +113,10 @@ public struct AudioPumpTick: Sendable {
         self.isSilence = isSilence
         self.systemLevel = Self.clampedLevel(systemLevel)
         self.micLevel = Self.clampedLevel(micLevel)
+        self.systemPeak = Self.clampedLevel(systemPeak)
+        self.micPeak = Self.clampedLevel(micPeak)
+        self.systemLimiting = systemLimiting
+        self.micLimiting = micLimiting
     }
 
     private static func clampedLevel(_ value: Float) -> Float {
@@ -180,6 +212,10 @@ public final class AudioMixPump: @unchecked Sendable {
         let format: AudioSourceFormat
         let activationSample: Int64
         var resampler: AudioDriftResampler
+        var gainCurrent: Float = 1
+        let gainTarget: Float
+        let gainStep: Float
+        var limiter: AudioPeakLimiter
         var queue: [QueuedAudio] = []
         var queuedFrames = 0
         var pendingGapFrames = 0
@@ -198,7 +234,10 @@ public final class AudioMixPump: @unchecked Sendable {
     private let targetWatermarkSeconds: Double
     private let maxCorrectionPPM: Int
     private let initialPolicy: AudioMixPolicy
+    private let microphoneGainDB: Float
     private let lock = NSLock()
+    /// Frames in the 8 ms per-role gain ramp at the 48 kHz session rate.
+    private static let gainRampFrames = 384
 
     private var policy: AudioMixPolicy
     private var inputs: AudioPumpInputs?
@@ -223,6 +262,8 @@ public final class AudioMixPump: @unchecked Sendable {
     ///   - channelCountByRole: Optional session channel count per output role.
     ///   - targetWatermarkSeconds: Resampler watermark target; defaults to one 480-frame tick (10ms).
     ///   - maxCorrectionPPM: Resampler correction bound.
+    ///   - microphoneGainDB: Microphone-role input gain in decibels, clamped to
+    ///     `-24...24`; non-finite values use 0 dB. The system role always stays at 0 dB.
     public init(
         clock: AudioSampleClock,
         policy: AudioMixPolicy,
@@ -230,7 +271,8 @@ public final class AudioMixPump: @unchecked Sendable {
         blockFrames: Int = 480,
         channelCountByRole: [RecordingTrackRole: Int] = [:],
         targetWatermarkSeconds: Double = 0.01,
-        maxCorrectionPPM: Int = 300
+        maxCorrectionPPM: Int = 300,
+        microphoneGainDB: Float = 0
     ) {
         self.clock = clock
         self.policy = policy
@@ -240,6 +282,8 @@ public final class AudioMixPump: @unchecked Sendable {
         self.channelCountByRole = channelCountByRole
         self.targetWatermarkSeconds = targetWatermarkSeconds
         self.maxCorrectionPPM = maxCorrectionPPM
+        let gain = microphoneGainDB.isFinite ? microphoneGainDB : 0
+        self.microphoneGainDB = min(24, max(-24, gain))
     }
 
     /// Starts a fresh session grid at sample zero.
@@ -496,6 +540,8 @@ extension AudioMixPump {
             else {
                 continue
             }
+            let gainDB: Float = role == .microphone ? microphoneGainDB : 0
+            let gainTarget = Self.linearGain(decibels: gainDB)
             pipelines[role] = Pipeline(
                 role: role,
                 generationID: generationID,
@@ -506,7 +552,10 @@ extension AudioMixPump {
                     inputSampleRate: format.sampleRate,
                     targetWatermarkSeconds: targetWatermarkSeconds,
                     maxCorrectionPPM: maxCorrectionPPM
-                )
+                ),
+                gainTarget: gainTarget,
+                gainStep: (gainTarget - 1) / Float(Self.gainRampFrames),
+                limiter: AudioPeakLimiter(sampleRate: 48_000)
             )
         }
         inputs = newInputs
@@ -667,7 +716,7 @@ extension AudioMixPump {
         )
         var blocks: [RecordingTrackRole: AudioPCMBlock] = [:]
         var gaps: [RecordingTrackRole: Int] = [:]
-        var inputLevels: [RecordingTrackRole: Float] = [:]
+        var inputLevels: [RecordingTrackRole: InputLevel] = [:]
         switch layout {
         case .mixed:
             try makeMixedTickLocked(assembly, blocks: &blocks, gaps: &gaps, inputLevels: &inputLevels)
@@ -675,14 +724,20 @@ extension AudioMixPump {
             try makeSeparateTickLocked(assembly, blocks: &blocks, gaps: &gaps, inputLevels: &inputLevels)
         }
         let isSilence = blocks.values.allSatisfy(\.isSilence)
+        let system = inputLevels[.system] ?? InputLevel()
+        let microphone = inputLevels[.microphone] ?? InputLevel()
         return AudioPumpTick(
             range: range,
             hostTime: hostTime,
             blocks: blocks,
             gapFramesByRole: gaps,
             isSilence: isSilence,
-            systemLevel: inputLevels[.system] ?? 0,
-            micLevel: inputLevels[.microphone] ?? 0
+            systemLevel: system.level,
+            micLevel: microphone.level,
+            systemPeak: system.peak,
+            micPeak: microphone.peak,
+            systemLimiting: system.limiting,
+            micLimiting: microphone.limiting
         )
     }
 
@@ -690,13 +745,17 @@ extension AudioMixPump {
         _ assembly: TickAssembly,
         blocks: inout [RecordingTrackRole: AudioPCMBlock],
         gaps: inout [RecordingTrackRole: Int],
-        inputLevels: inout [RecordingTrackRole: Float]
+        inputLevels: inout [RecordingTrackRole: InputLevel]
     ) throws {
         var systemBlock: AudioPCMBlock?
         var microphoneBlock: AudioPCMBlock?
         for role in [RecordingTrackRole.system, .microphone] where isActiveLocked(role) {
             let result = try sourceBlockLocked(role: role, assembly: assembly)
-            inputLevels[role] = result.level
+            inputLevels[role] = InputLevel(
+                level: result.level,
+                peak: result.peak,
+                limiting: result.limiting
+            )
             if result.gap > 0 {
                 gaps[role] = result.gap
             }
@@ -738,22 +797,34 @@ extension AudioMixPump {
         _ assembly: TickAssembly,
         blocks: inout [RecordingTrackRole: AudioPCMBlock],
         gaps: inout [RecordingTrackRole: Int],
-        inputLevels: inout [RecordingTrackRole: Float]
+        inputLevels: inout [RecordingTrackRole: InputLevel]
     ) throws {
         for role in [RecordingTrackRole.system, .microphone] where everEnabledRolesLocked().contains(role) {
             let result = try sourceBlockLocked(role: role, assembly: assembly)
             blocks[role] = result.block
-            inputLevels[role] = result.level
+            inputLevels[role] = InputLevel(
+                level: result.level,
+                peak: result.peak,
+                limiting: result.limiting
+            )
             if result.gap > 0 {
                 gaps[role] = result.gap
             }
         }
     }
 
+    private struct InputLevel {
+        var level: Float = 0
+        var peak: Float = 0
+        var limiting = false
+    }
+
     private struct SourceBlockResult {
         let block: AudioPCMBlock
         let gap: Int
         let level: Float
+        let peak: Float
+        let limiting: Bool
     }
 
     private func sourceBlockLocked(
@@ -780,31 +851,97 @@ extension AudioMixPump {
                     channels: target
                 ),
                 gap: assembly.frames,
-                level: 0
+                level: 0,
+                peak: 0,
+                limiting: false
             )
         }
         try readMoreLocked(&pipeline, minimumOutputFrames: assembly.frames)
         let popped = popFramesLocked(&pipeline, count: assembly.frames)
+        var channels = popped.channels
+        let didLimit = Self.applyGainAndLimiter(
+            to: &channels,
+            frames: assembly.frames,
+            pipeline: &pipeline
+        )
         pipelines[role] = pipeline
-        let level = Self.rmsLevel(popped.channels)
-        let channels = Self.mapChannels(
-            popped.channels,
+        let mapped = Self.mapChannels(
+            channels,
             frameCount: assembly.frames,
             to: target,
             sourceChannels: pipeline.format.channelCount
         )
-        let isSilence = channels.allSatisfy { $0.allSatisfy { $0 == 0 } }
+        let level = Self.rmsLevel(mapped)
+        let peak = Self.peakLevel(mapped)
+        let isSilence = mapped.allSatisfy { $0.allSatisfy { $0 == 0 } }
         let block = AudioPCMBlock(
             role: role,
             range: assembly.range,
             sampleRate: 48_000,
-            channelCount: channels.count,
+            channelCount: mapped.count,
             frameCount: assembly.frames,
             hostTime: assembly.hostTime,
-            channels: channels,
+            channels: mapped,
             isSilence: isSilence
         )
-        return SourceBlockResult(block: block, gap: popped.gap, level: level)
+        return SourceBlockResult(
+            block: block,
+            gap: popped.gap,
+            level: level,
+            peak: peak,
+            limiting: didLimit
+        )
+    }
+
+    /// Applies the per-role gain ramp and limiter one sample frame at a time.
+    ///
+    /// - Parameters:
+    ///   - channels: Popped channels, rewritten in place with the limited samples.
+    ///   - frames: Number of sample frames to process.
+    ///   - pipeline: Pipeline owning the gain and limiter state.
+    /// - Returns: Whether the limiter engaged during the block.
+    private static func applyGainAndLimiter(
+        to channels: inout [[Float]],
+        frames: Int,
+        pipeline: inout Pipeline
+    ) -> Bool {
+        var didLimit = false
+        for frame in 0..<frames {
+            pipeline.gainCurrent = advance(
+                pipeline.gainCurrent,
+                toward: pipeline.gainTarget,
+                step: pipeline.gainStep
+            )
+            var framePeak: Float = 0
+            for channel in channels.indices {
+                let raw = channels[channel][frame]
+                let gained = raw.isFinite ? raw * pipeline.gainCurrent : 0
+                channels[channel][frame] = gained
+                framePeak = max(framePeak, abs(gained))
+            }
+            let limiterGain = pipeline.limiter.update(peak: framePeak)
+            if framePeak > 1 || pipeline.limiter.isAttenuating {
+                didLimit = true
+            }
+            for channel in channels.indices {
+                let limited = channels[channel][frame] * limiterGain
+                channels[channel][frame] = limited.isFinite ? AudioPeakLimiter.clamp(limited) : 0
+            }
+        }
+        return didLimit
+    }
+
+    private static func advance(_ current: Float, toward target: Float, step: Float) -> Float {
+        let next = current + step
+        if step == 0 || (step > 0 && next >= target) || (step < 0 && next <= target) {
+            return target
+        }
+        return next
+    }
+
+    private static func linearGain(decibels: Float) -> Float {
+        guard decibels.isFinite else { return 1 }
+        return pow(10, decibels / 20)
     }
 
     private static func rmsLevel(_ channels: [[Float]]) -> Float {
@@ -821,6 +958,16 @@ extension AudioMixPump {
         let rms = sqrt(sumSquares / Double(sampleCount))
         guard rms.isFinite else { return 0 }
         return Float(min(max(rms, 0), 1))
+    }
+
+    private static func peakLevel(_ channels: [[Float]]) -> Float {
+        var peak: Float = 0
+        for channel in channels {
+            for sample in channel where sample.isFinite {
+                peak = max(peak, abs(sample))
+            }
+        }
+        return min(max(peak, 0), 1)
     }
 
     private func isActiveLocked(_ role: RecordingTrackRole) -> Bool {

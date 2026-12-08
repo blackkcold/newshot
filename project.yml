@@ -204,6 +204,7 @@ targets:
       - path: App/SnapGlass/Sources/Recording/ScreenRecordingPipelineDecision.swift
       - path: App/SnapGlass/Sources/Recording/RecordingSettlementSupervisor.swift
       - path: App/SnapGlass/Sources/Recording/MicrophonePermission.swift
+      - path: App/SnapGlass/Sources/Windows/MicrophoneTestController.swift
       - path: App/SnapGlass/Sources/Recording/RecordingHUDPresentation.swift
       - path: App/SnapGlass/Sources/Recording/RecordingHUDMeasurement.swift
       - path: App/SnapGlass/Sources/Recording/RecordingWindowExclusionRegistry.swift

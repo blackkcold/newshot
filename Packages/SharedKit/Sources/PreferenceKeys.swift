@@ -93,6 +93,8 @@ public enum PreferenceKeys {
     public static let recordingCustomOutputDirectory = "recording_customOutputDirectory"
     /// AAC bitrate used by audio-only recordings. Also the legacy shared bitrate key.
     public static let recordingAudioBitRate = "recording_audioBitRate"
+    /// Microphone input gain in decibels applied to new audio recordings.
+    public static let recordingMicrophoneGainDB = "recording_microphoneGainDB"
     /// AAC bitrate used by screen recordings.
     public static let recordingScreenAudioBitRate = "recording_screenAudioBitRate"
     /// Optional user-selected destination for audio-only recordings.
@@ -266,6 +268,8 @@ public enum PreferenceDefaults {
     public static let recordingShortcutHintShown = false
     /// Encode audio-only tracks at 128 kbps by default.
     public static let recordingAudioBitRate = 128_000
+    /// Apply no microphone input gain by default.
+    public static let recordingMicrophoneGainDB = 0.0
     /// Encode screen-recording audio tracks at 128 kbps by default.
     public static let recordingScreenAudioBitRate = 128_000
     /// Render the recording control panel surface at 85% opacity by default.

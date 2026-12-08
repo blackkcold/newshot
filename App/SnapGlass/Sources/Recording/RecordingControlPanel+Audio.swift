@@ -29,11 +29,7 @@ extension RecordingControlPanelView {
                 .accessibilityLabel(Text("Elapsed recording time"))
                 .accessibilityValue(Text(elapsed))
 
-            VStack(alignment: .leading, spacing: 3) {
-                audioMeter(level: presentation.systemLevel, color: .accentColor)
-                audioMeter(level: presentation.micLevel, color: .green)
-            }
-            .accessibilityHidden(true)
+            audioMeterStack(presentation)
 
             VStack(alignment: .leading, spacing: 1) {
                 Button(action: actions.onToggleAudioDetails) {
@@ -76,26 +72,48 @@ extension RecordingControlPanelView {
         .accessibilityLabel(Text("Recording audio"))
         .accessibilityValue(
             Text(
-                AppLocalization.string(
-                    "Audio recording status: %@ · %d saved · Segment %d",
-                    elapsed,
-                    presentation.savedCount,
-                    segmentNumber
-                )))
+                audioRecordingAccessibilityValue(
+                    presentation,
+                    elapsed: elapsed,
+                    segmentNumber: segmentNumber
+                )
+            )
+        )
     }
 
-    private func audioMeter(level: Float, color: Color) -> some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(color.opacity(level == 0 ? 0.3 : 0.18))
-                Capsule()
-                    .fill(color.opacity(level == 0 ? 0.3 : 1))
-                    .frame(width: geometry.size.width * CGFloat(level))
-            }
+    /// The two independent source meters; only enabled sources carry full detail.
+    private func audioMeterStack(_ presentation: RecordingHUDPresentation) -> some View {
+        VStack(alignment: .leading, spacing: RecordingHUDMetrics.audioMeterSpacing) {
+            AudioLevelMeterView(
+                reading: presentation.systemMeter,
+                color: .accentColor,
+                isActive: presentation.mode == .system
+                    || presentation.mode == .systemAndMicrophone
+            )
+            AudioLevelMeterView(
+                reading: presentation.micMeter,
+                color: .green,
+                isActive: presentation.mode == .microphone
+                    || presentation.mode == .systemAndMicrophone
+            )
         }
-        .frame(width: 30, height: 3)
         .accessibilityHidden(true)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: level)
+    }
+
+    /// The row's status plus the worst active input level.
+    private func audioRecordingAccessibilityValue(
+        _ presentation: RecordingHUDPresentation,
+        elapsed: String,
+        segmentNumber: Int
+    ) -> String {
+        let status = AppLocalization.string(
+            "Audio recording status: %@ · %d saved · Segment %d",
+            elapsed,
+            presentation.savedCount,
+            segmentNumber
+        )
+        guard let key = presentation.inputLevelKey else { return status }
+        return "\(status) · \(AppLocalization.string(key))"
     }
 
     func audioFinalizing(

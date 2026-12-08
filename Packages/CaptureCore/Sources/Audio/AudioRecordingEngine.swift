@@ -186,6 +186,10 @@ public final class AudioRecordingEngine: AudioRecordingControlling, @unchecked S
         var lastCommitDate: Date?
         var systemLevel: Float = 0
         var micLevel: Float = 0
+        var systemPeak: Float = 0
+        var micPeak: Float = 0
+        var systemLimiting = false
+        var micLimiting = false
         var lastProgressPublishedAt: ContinuousClock.Instant?
         var droppedRanges: [SampleRange] = []
         var stopFinalized = false
@@ -409,6 +413,10 @@ extension AudioRecordingEngine {
                 state.lastCommitDate = nil
                 state.systemLevel = 0
                 state.micLevel = 0
+                state.systemPeak = 0
+                state.micPeak = 0
+                state.systemLimiting = false
+                state.micLimiting = false
                 state.lastProgressPublishedAt = nil
                 state.droppedRanges = []
                 state.stopFinalized = false
@@ -436,6 +444,10 @@ extension AudioRecordingEngine {
             state.lastCommitDate = nil
             state.systemLevel = 0
             state.micLevel = 0
+            state.systemPeak = 0
+            state.micPeak = 0
+            state.systemLimiting = false
+            state.micLimiting = false
             state.lastProgressPublishedAt = nil
             state.droppedRanges = []
             state.stopFinalized = false
@@ -602,6 +614,10 @@ extension AudioRecordingEngine {
         stateLock.withLock {
             state.systemLevel = tick.systemLevel
             state.micLevel = tick.micLevel
+            state.systemPeak = tick.systemPeak
+            state.micPeak = tick.micPeak
+            state.systemLimiting = tick.systemLimiting
+            state.micLimiting = tick.micLimiting
         }
         publishProgress()
     }
@@ -865,6 +881,10 @@ extension AudioRecordingEngine {
                 droppedSamples: dropped,
                 systemLevel: snapshot.systemLevel,
                 micLevel: snapshot.micLevel,
+                systemPeak: snapshot.systemPeak,
+                micPeak: snapshot.micPeak,
+                systemLimiting: snapshot.systemLimiting,
+                micLimiting: snapshot.micLimiting,
                 capturedSamples: capturedSamples
             )
         )

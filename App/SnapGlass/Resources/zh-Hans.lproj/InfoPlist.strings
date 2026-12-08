@@ -1,1 +1,1 @@
-"NSMicrophoneUsageDescription" = "仅当您选择包含麦克风的录制来源时，NewShot 才会使用麦克风。";
+"NSMicrophoneUsageDescription" = "仅在您选择包含麦克风的录制来源，或在设置中测试麦克风时，NewShot 才会使用麦克风。";

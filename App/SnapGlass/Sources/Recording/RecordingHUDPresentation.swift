@@ -13,6 +13,10 @@ public struct RecordingHUDPresentation: Sendable, Equatable {
     public let systemLevel: Float
     /// Microphone RMS level clamped to `0...1`.
     public let micLevel: Float
+    /// Drawable system-audio meter reading; `.empty` before the first tick.
+    public let systemMeter: AudioLevelMeter.Reading
+    /// Drawable microphone meter reading; `.empty` before the first tick.
+    public let micMeter: AudioLevelMeter.Reading
     /// Zero-based index of the segment currently receiving samples.
     public let segmentIndex: Int
     /// Count of segments that P3 has fully published.
@@ -30,6 +34,8 @@ public struct RecordingHUDPresentation: Sendable, Equatable {
         duration: TimeInterval,
         systemLevel: Float,
         micLevel: Float,
+        systemMeter: AudioLevelMeter.Reading = .empty,
+        micMeter: AudioLevelMeter.Reading = .empty,
         segmentIndex: Int,
         savedCount: Int,
         state: RecordingLifecycle,
@@ -40,6 +46,8 @@ public struct RecordingHUDPresentation: Sendable, Equatable {
         self.duration = duration.isFinite ? max(0, duration) : 0
         self.systemLevel = Self.clampedLevel(systemLevel)
         self.micLevel = Self.clampedLevel(micLevel)
+        self.systemMeter = systemMeter
+        self.micMeter = micMeter
         self.segmentIndex = max(0, segmentIndex)
         self.savedCount = max(0, savedCount)
         self.state = state
@@ -53,12 +61,38 @@ public struct RecordingHUDPresentation: Sendable, Equatable {
             duration: duration,
             systemLevel: systemLevel,
             micLevel: micLevel,
+            systemMeter: systemMeter,
+            micMeter: micMeter,
             segmentIndex: segmentIndex,
             savedCount: savedCount,
             state: state,
             reduceMotion: reduceMotion,
             reduceTransparency: reduceTransparency
         )
+    }
+
+    /// The localization key for the worst input level among the active sources.
+    ///
+    /// The most urgent state wins: limiter active, then high, then low, then
+    /// normal. A presentation without audio sources, or whose active sources have
+    /// not produced a sample yet, has no input-level status.
+    var inputLevelKey: String? {
+        let readings: [AudioLevelMeter.Reading]
+        switch mode {
+        case .system:
+            readings = [systemMeter]
+        case .microphone:
+            readings = [micMeter]
+        case .systemAndMicrophone:
+            readings = [systemMeter, micMeter]
+        case .none:
+            return nil
+        }
+        guard readings.contains(where: { $0 != .empty }) else { return nil }
+        if readings.contains(where: { $0.isLimiting }) { return "Input level: limiter active" }
+        if readings.contains(where: { $0.isHot }) { return "Input level: high" }
+        if readings.contains(where: { $0.isTooQuiet }) { return "Input level: low" }
+        return "Input level: normal"
     }
 
     private static func clampedLevel(_ value: Float) -> Float {

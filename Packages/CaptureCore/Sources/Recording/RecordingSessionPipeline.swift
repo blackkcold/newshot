@@ -562,6 +562,10 @@ public actor RecordingSessionPipeline: AudioRecordingControlling {
                 droppedSamples: engineProgress?.droppedSamples ?? 0,
                 systemLevel: engineProgress?.systemLevel ?? 0,
                 micLevel: engineProgress?.micLevel ?? 0,
+                systemPeak: engineProgress?.systemPeak ?? 0,
+                micPeak: engineProgress?.micPeak ?? 0,
+                systemLimiting: engineProgress?.systemLimiting ?? false,
+                micLimiting: engineProgress?.micLimiting ?? false,
                 capturedSamples: engineProgress?.capturedSamples ?? 0
             ))
     }
