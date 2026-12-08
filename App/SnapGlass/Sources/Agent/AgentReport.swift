@@ -16,6 +16,80 @@ struct AgentResizeRecord: Codable, Equatable, Sendable {
     var recordingPhase: Bool
 }
 
+/// A rectangle in AppKit screen coordinates (origin bottom-left).
+///
+/// The JSON keys stay `x` and `y`, so the report's schema and every existing
+/// consumer keep reading the same field names.
+struct AgentShelfFrame: Codable, Equatable, Sendable {
+    /// Left edge in points.
+    var originX: Double
+    /// Bottom edge in points.
+    var originY: Double
+    var width: Double
+    var height: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case originX = "x"
+        case originY = "y"
+        case width
+        case height
+    }
+}
+
+/// A point in the shelf panel's top-left-origin space.
+///
+/// The JSON keys stay `x` and `y`, matching ``AgentShelfFrame``.
+struct AgentShelfPoint: Codable, Equatable, Sendable {
+    var originX: Double
+    var originY: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case originX = "x"
+        case originY = "y"
+    }
+}
+
+/// One geometric invariant evaluated against the constructed layout.
+struct AgentShelfCheck: Codable, Equatable, Sendable {
+    var name: String
+    /// The value the invariant requires, rendered for humans.
+    var expected: String
+    /// The value the layout actually produced.
+    var actual: String
+    var passed: Bool
+}
+
+/// One panel-local point tested against the drawn shelf outline.
+struct AgentShelfHitSample: Codable, Equatable, Sendable {
+    var name: String
+    var point: AgentShelfPoint
+    var expected: Bool
+    var actual: Bool
+    var passed: Bool
+}
+
+/// One card row measured inside the glass: the frames and their margins.
+struct AgentShelfCardRow: Codable, Equatable, Sendable {
+    /// Name of the card set this row was built from.
+    var name: String
+    /// The panel-local glass rectangle the row must stay inside.
+    var glassFrame: AgentShelfFrame
+    /// Panel-local frame of every card, in display order.
+    var cards: [AgentShelfFrame]
+    /// Distance from the glass's leading edge to the first card.
+    var leadingInset: Double
+    /// Distance from the last card to the glass's trailing edge.
+    var trailingInset: Double
+}
+
+/// One mode change on the reopen probe's virtual clock.
+struct AgentShelfModeEvent: Codable, Equatable, Sendable {
+    /// Seconds since the probe started.
+    var atSeconds: Double
+    /// `expanded` or `collapsed`.
+    var mode: String
+}
+
 /// Machine-readable result of one agent scenario.
 ///
 /// Every field is produced by the real run: HUD counters come from
@@ -167,6 +241,26 @@ struct AgentReport: Codable, Equatable, Sendable {
         var audioFailureReason: String?
     }
 
+    /// Geometry and hit-test facts for a shelf-layout scenario (no window, no pixels).
+    struct ShelfReport: Codable, Equatable, Sendable {
+        /// The expanded panel's screen frame.
+        var panelFrame: AgentShelfFrame
+        /// The idle rail tongue's screen frame inside that panel.
+        var tongueFrame: AgentShelfFrame
+        /// The panel's size in points.
+        var panelSize: AgentSize
+        /// Slack the outline test allowed; zero means the drawn edge itself.
+        var hitTolerance: Double
+        /// Geometry invariants: seam attachment, size, containment, centering.
+        var checks: [AgentShelfCheck]
+        /// Point samples: the tongue centre and the four transparent corners.
+        var hitSamples: [AgentShelfHitSample]
+        /// Card-row facts, one entry per evaluated card set (see `shelf.cardRows`).
+        var cardRows: [AgentShelfCardRow]? = nil  // swiftlint:disable:this implicit_optional_initialization
+        /// Every expanded/collapsed transition of the reopen scenario, in order.
+        var modeHistory: [AgentShelfModeEvent]? = nil  // swiftlint:disable:this implicit_optional_initialization
+    }
+
     /// Durable checkpoints found in the session journal.
     struct JournalFacts: Codable, Equatable, Sendable {
         var path: String?
@@ -184,6 +278,7 @@ struct AgentReport: Codable, Equatable, Sendable {
     var supervisor: SupervisorFacts
     var readiness: ReadinessFacts
     var screen: ScreenFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
+    var shelf: ShelfReport? = nil  // swiftlint:disable:this implicit_optional_initialization
     var recovery: RecoveryFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
     var journal: JournalFacts? = nil  // swiftlint:disable:this implicit_optional_initialization
     var timeline: [TimelineEntry]
@@ -200,6 +295,7 @@ struct AgentReport: Codable, Equatable, Sendable {
         case supervisor
         case readiness
         case screen
+        case shelf
         case recovery
         case journal
         case timeline

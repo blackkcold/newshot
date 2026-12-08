@@ -40,6 +40,7 @@ identifier_name:
 excluded:
   - .build
   - Packages/SharedKit/.build
+  - Packages/SurfaceKit/.build
   - Packages/ScrollCore/.build
   - Packages/BarcodeCore/.build
   - Packages/AutomationCore/.build

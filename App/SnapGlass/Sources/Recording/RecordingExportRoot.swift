@@ -18,7 +18,7 @@ struct RecordingExportRoot: Sendable, Hashable {
         self.indexURL =
             indexURL?.standardizedFileURL
             ?? standardizedRoot
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
     }
 }
@@ -75,7 +75,7 @@ enum RecordingExportRoots {
         if roots.isEmpty {
             let fallback = fileManager.homeDirectoryForCurrentUser
                 .appendingPathComponent("Movies", isDirectory: true)
-                .appendingPathComponent("SnapGlass", isDirectory: true)
+                .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
                 .appendingPathComponent("Recordings", isDirectory: true)
             roots.append(RecordingExportRoot(kind: .screen, root: fallback))
         }

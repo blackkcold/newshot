@@ -27,6 +27,10 @@ extension LibraryViewModel {
         recordingGroups = loadedSnapshot.groups
         sessionGroups = loadedSnapshot.sessionGroups
         offlineRoots = loadedSnapshot.offlineRoots
+        // Only a full, unfiltered load can tell the user that a whole source is
+        // missing. A search that happens to match nothing must not show this.
+        let hasSearch = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        showsLibraryHealthHint = !hasSearch && (screenshots.isEmpty || recordingGroups.isEmpty)
         reconcileSelectionAfterReload()
         await loadTrash()
         if let colorHistory = ColorHistoryStore.shared {

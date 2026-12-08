@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-08
+
+> 本版重做截图架表面与空闲外观，并改善拖拽手感。
+
+### Added
+- 截图架设置新增「材质」（自动 / 清透 / 实色）与「投影」开关：清透玻璃按外观取样其后方的桌面颜色，深色桌面下不再是一块浅灰板；关闭投影后仍保留 0.5pt 接缝发丝线与顶部 1.5pt 高光。
+- 新增离屏场景 `shelf-reopen`（展开 → 收起 → 再展开，报告输出 `modeHistory`）与 `shelf-cards`（2 张与 5 张卡，含 220pt 最宽卡，逐卡断言落在玻璃内且左右留白相等）。
+- 截图架 `Surface` 新增「菜单栏」：只模糊桌面壁纸，不采样截图架背后的窗口层；`Glass` / `Liquid Glass` 路径保持不变，选中该样式时固定 Frost=16、无投影，Frost/Shadow/Material 控件置灰。
+- 新增 `Packages/SurfaceKit` 表面渲染核心（`SurfaceScene` / `SurfaceBackend` / `SurfaceCatalog` / `SurfaceRenderer`）：菜单栏表面使用 Core Image 预模糊壁纸 + 2D 边缘羽化 + 接缝桥/顶部 tint；设置预览、showcase 与 live 共用同一 renderer；Glass / Liquid Glass 预留 factory backend。
+- 新增 `Docs/SurfaceGuide.md`：记录 macOS 表面/层级 preset、离屏能力、私有 API 边界与新增表面规则。
+
+### Changed
+- 拖拽幽灵改为拖拽开始时固化的卡片快照，本地幽灵与 native 拖拽图共用同一张图；移除本地倾斜/缩放，出架与松手不再跳变。
+- 拖拽期间停止 `pointerLocation` 发布，artifact 提前在后台准备，hand-off 只创建 native session；artifact 文件只在 hand-off 前校验一次，避免每个指针事件 stat 磁盘。
+
+### Fixed
+- 本地拖拽丢失 mouse-up 时由 100ms watchdog 结束，不再留下无法交互的幽灵窗。
+- 舌形拖拽幽灵不再显示 rail 挂架，也不预留 23pt；rail 拖拽仍保留挂架。
+- 截图架收起后有时无法再次展开：点击穿透、hover 监视器与「可展开」重臂现在由 `reconcileShelfInput()` 在每次呈现状态变化之后统一重建，不再依赖散落在各条路径上的单独同步。
+- 截图架卡片行改为从唯一的 `glassRect` 取起点与宽度（rail 的 `glassRect` 仍是整个窗口），窗口的透明留白与卡片定位不再各自推导。
+
 ## [1.15.3] - 2026-12-08
 
 > 本版新增截图架角标开关。

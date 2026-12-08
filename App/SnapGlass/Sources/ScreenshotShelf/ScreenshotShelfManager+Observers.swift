@@ -26,6 +26,9 @@ extension ScreenshotShelfManager {
                     // pending dwell pop the shelf open on the new Space.
                     self?.cancelDwellTask()
                     self?.refreshFullScreenSuppression()
+                    // macOS wallpapers are per-Space. The shelf joins every Space, so a switch
+                    // without activating another app must refresh the wallpaper snapshot.
+                    self?.refreshWallpaperIfNeeded(force: true)
                 }
             })
         notificationObservers.append(
@@ -37,11 +40,32 @@ extension ScreenshotShelfManager {
                 Task { @MainActor [weak self] in
                     self?.cancelDwellTask()
                     self?.refreshFullScreenSuppression()
+                    // A Space can switch to a different wallpaper even when the display did not
+                    // change. The wallpaper-only surface follows it; the other styles ignore it.
+                    self?.refreshWallpaperIfNeeded(force: true)
+                }
+            })
+        notificationObservers.append(
+            workspaceCenter.addObserver(
+                forName: NSWorkspace.didWakeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.refreshWallpaperIfNeeded(force: true)
                 }
             })
     }
 
     private func installAppObservers() {
+        installScreenParametersObserver()
+        installActivationObserver()
+        installDefaultsObserver()
+        installHistoryObserver()
+        installMenuTrackingObservers()
+    }
+
+    private func installScreenParametersObserver() {
         notificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: NSApplication.didChangeScreenParametersNotification,
@@ -50,6 +74,7 @@ extension ScreenshotShelfManager {
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
+                    MenuBarGeometry.invalidate()
                     if let activeDisplayID = self.activeDisplayID,
                         ScreenshotShelfScreenResolver.screen(for: activeDisplayID) == nil
                     {
@@ -59,8 +84,27 @@ extension ScreenshotShelfManager {
                     }
                     self.finishHideImmediately()
                     self.refreshPresentation(immediate: true)
+                    self.refreshWallpaperIfNeeded(force: true)
                 }
             })
+    }
+
+    private func installActivationObserver() {
+        notificationObservers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    // The user may have changed the wallpaper in System Settings and then
+                    // returned to NewShot. Refresh once on activation.
+                    self?.refreshWallpaperIfNeeded(force: true)
+                }
+            })
+    }
+
+    private func installDefaultsObserver() {
         notificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: UserDefaults.didChangeNotification,
@@ -69,6 +113,9 @@ extension ScreenshotShelfManager {
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in self?.refreshPreferences() }
             })
+    }
+
+    private func installHistoryObserver() {
         notificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: HistoryActor.imagesDidChange,
@@ -77,6 +124,9 @@ extension ScreenshotShelfManager {
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in await self?.reconcileHistory() }
             })
+    }
+
+    private func installMenuTrackingObservers() {
         notificationObservers.append(
             NotificationCenter.default.addObserver(
                 forName: NSMenu.didBeginTrackingNotification,
@@ -166,7 +216,27 @@ extension ScreenshotShelfManager {
         let newCollapseToRail = ScreenshotShelfPreferences.collapseToRail(in: defaults)
         let collapseChanged = newCollapseToRail != collapseToRail
         collapseToRail = newCollapseToRail
-        showsCountBadge = ScreenshotShelfPreferences.showsCountBadge(in: defaults)
+        let newShowsCountBadge = ScreenshotShelfPreferences.showsCountBadge(in: defaults)
+        let badgeChanged = newShowsCountBadge != showsCountBadge
+        showsCountBadge = newShowsCountBadge
+        let newIdleAppearance = ScreenshotShelfPreferences.idleAppearance(in: defaults)
+        let appearanceChanged = newIdleAppearance != idleAppearance
+        idleAppearance = newIdleAppearance
+        let newMaterial = ScreenshotShelfPreferences.material(in: defaults)
+        let materialChanged = newMaterial != shelfMaterial
+        shelfMaterial = newMaterial
+        let newSurfaceStyle = ScreenshotShelfPreferences.surfaceStyle(in: defaults)
+        let surfaceStyleChanged = newSurfaceStyle != shelfSurfaceStyle
+        shelfSurfaceStyle = newSurfaceStyle
+        let newShadow = ScreenshotShelfPreferences.castsShadow(in: defaults)
+        let shadowChanged = newShadow != shelfShadow
+        shelfShadow = newShadow
+        let newBlurRadius = CGFloat(ScreenshotShelfPreferences.blurRadius(in: defaults))
+        let blurChanged = newBlurRadius != shelfBlurRadius
+        shelfBlurRadius = newBlurRadius
+        let newShadowStrength = ScreenshotShelfPreferences.shadowStrength(in: defaults)
+        let shadowStrengthChanged = newShadowStrength != shelfShadowStrength
+        shelfShadowStrength = newShadowStrength
         if collapseToRail {
             removeGlobalMonitor()
         } else if collapseChanged, modeState.mode == .collapsed {
@@ -177,7 +247,10 @@ extension ScreenshotShelfManager {
         removeCards(for: evictedIDs)
         scheduleAssetRemoval(for: evictedIDs)
         synchronizeCards()
-        if phase == .visible, anchorChanged || collapseChanged {
+        if phase == .visible,
+            anchorChanged || collapseChanged || badgeChanged || appearanceChanged || materialChanged
+                || surfaceStyleChanged || shadowChanged || blurChanged || shadowStrengthChanged
+        {
             if let screen = displayScreen ?? NSScreen.screens.first {
                 let layout = makeLayout(for: screen)
                 if layout.panelFrame.width > 0 {
@@ -189,8 +262,14 @@ extension ScreenshotShelfManager {
                 }
             }
             installClickDismissMonitorIfNeeded()
+            reconcileShelfInput()
         } else {
             schedulePresentationUpdate()
+        }
+        if shelfSurfaceStyle == .menuBar {
+            refreshWallpaperIfNeeded(force: surfaceStyleChanged)
+        } else {
+            clearWallpaper()
         }
         if collapseToRail {
             scheduleCollapseIfNeeded()
@@ -204,6 +283,14 @@ extension ScreenshotShelfManager {
         // the window re-align first: `refreshPreferences` (disabled → enabled)
         // and `captureCompleted` (0 → 1 card).
         guard isEnabled, hasItems else { return }
+
+        // `frontmostAppCoversDisplay` synchronously enumerates the WindowServer window list.
+        // Doing that while a drag session owns the pointer can stall the main thread for
+        // seconds. The drag-end path replays this refresh.
+        if viewModel.isCardDragActive {
+            pendingFullScreenSuppressionRefresh = true
+            return
+        }
 
         let targetDisplayID = (displayScreen ?? NSScreen.main)
             .flatMap(ScreenshotShelfScreenResolver.displayID(for:))
@@ -221,6 +308,19 @@ extension ScreenshotShelfManager {
         refreshPresentation(immediate: isCovered)
         if !isCovered {
             scheduleCollapseIfNeeded()
+        }
+    }
+
+    /// Replays system work that was deliberately deferred while a card drag owned the pointer.
+    func refreshSystemStateAfterDragIfNeeded() {
+        guard !viewModel.isCardDragActive else { return }
+        if pendingFullScreenSuppressionRefresh {
+            pendingFullScreenSuppressionRefresh = false
+            refreshFullScreenSuppression()
+        }
+        if pendingWallpaperRefresh {
+            pendingWallpaperRefresh = false
+            refreshWallpaperIfNeeded(force: true)
         }
     }
 

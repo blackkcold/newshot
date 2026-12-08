@@ -114,7 +114,7 @@ private struct SnapGlassMainScene: Scene {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button(AppLocalization.string("About SnapGlass")) {
+                Button(AppLocalization.string("About NewShot")) {
                     router.presentAbout()
                 }
             }
@@ -151,6 +151,7 @@ private struct SnapGlassMainScene: Scene {
             }
             .navigationTitle(Text("History"))
             .environmentObject(viewModel)
+            .environmentObject(router)
             // 历史窗口自己的 toast 在底部；截图级提示放顶部，两者不重叠。
             .toast(message: $viewModel.toastMessage, edge: .top)
             .environment(\.locale, locale)
@@ -200,7 +201,7 @@ private struct SnapGlassMainScene: Scene {
         // `hasVisibleUserFacingWindow` ignores every `NSPanel`, so a panel-backed guide
         // would demote the app to `.accessory` and never show the Dock icon it exists
         // to advertise.
-        Window("Welcome to SnapGlass", id: WelcomeWindowPresenter.windowID) {
+        Window("Welcome to NewShot", id: WelcomeWindowPresenter.windowID) {
             WelcomeView(
                 page: onboarding.savedGuidePage,
                 onFinish: { page in
@@ -222,7 +223,7 @@ private struct SnapGlassMainScene: Scene {
                     viewModel.captureArea()
                 }
             )
-            .navigationTitle(Text("Welcome to SnapGlass"))
+            .navigationTitle(Text("Welcome to NewShot"))
             .environment(\.locale, locale)
             .preferredColorScheme(preferredColorScheme)
             .background(AppWindowRegistrationView(id: WelcomeWindowPresenter.windowID, appearanceMode: appearanceMode))

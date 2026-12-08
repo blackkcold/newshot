@@ -43,9 +43,9 @@ enum UpdateBlocker: Equatable {
     var message: String {
         switch self {
         case .unsavedEdits:
-            "Update ready. Save your edits; SnapGlass installs it automatically."
+            "Update ready. Save your edits; NewShot installs it automatically."
         case .recording:
-            "Update ready. Stop the recording; SnapGlass installs it automatically."
+            "Update ready. Stop the recording; NewShot installs it automatically."
         }
     }
 }

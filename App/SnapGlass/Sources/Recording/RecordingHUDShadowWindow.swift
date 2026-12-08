@@ -43,7 +43,7 @@ final class RecordingHUDShadowWindow: NSPanel {
         isReleasedWhenClosed = false
         animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         contentView = shadowView
     }
 
@@ -68,7 +68,7 @@ final class RecordingHUDShadowWindow: NSPanel {
     /// Shows the shadow without raising the app or the panel.
     func reveal() {
         // `sharingType` is per-window and can be reset by ordering.
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         if !isVisible { orderFrontRegardless() }
     }
 

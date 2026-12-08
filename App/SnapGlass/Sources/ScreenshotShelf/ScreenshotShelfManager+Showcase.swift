@@ -29,11 +29,11 @@
                 cardID: layout.cards[index].captureID,
                 startIndex: index,
                 startX: startX,
+                startY: metrics.cardTopOffset,
                 width: layout.cardWidths[index]
             )
             guard var preview = viewModel.dragPreview else { return }
             preview.translation = CGSize(width: 22, height: 34)
-            preview.rotation = -3
             viewModel.updateDrag(preview)
         }
     }

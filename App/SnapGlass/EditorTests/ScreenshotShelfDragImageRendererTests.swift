@@ -1,4 +1,5 @@
 import AppKit
+import CaptureCore
 import Testing
 
 @MainActor
@@ -51,6 +52,54 @@ struct ScreenshotShelfDragImageRendererTests {
         )
 
         #expect(withThumbnail.size == withoutThumbnail.size)
+    }
+
+    @Test func hangerAddsHeightWithoutChangingWidth() throws {
+        let cardSize = CGSize(width: 60, height: 45)
+        let base = try #require(
+            ScreenshotShelfDragImageRenderer.image(
+                thumbnail: nil,
+                cardSize: cardSize,
+                scale: 1
+            )
+        )
+        let rail = try #require(
+            ScreenshotShelfDragImageRenderer.image(
+                thumbnail: nil,
+                cardSize: cardSize,
+                scale: 1,
+                showsHanger: true,
+                hangerHeight: ScreenshotShelfMetrics.hangerHeight
+            )
+        )
+
+        #expect(rail.size.width == base.size.width)
+        #expect(rail.size.height == base.size.height + ScreenshotShelfMetrics.hangerHeight)
+    }
+
+    @Test func hangerPixelsStayOutOfTheTongueImage() throws {
+        let cardSize = CGSize(width: 60, height: 45)
+        let tongue = try #require(
+            ScreenshotShelfDragImageRenderer.image(
+                thumbnail: nil,
+                cardSize: cardSize,
+                scale: 2,
+                showsHanger: false,
+                hangerHeight: ScreenshotShelfMetrics.hangerHeight
+            )
+        )
+        let representation = try #require(tongue.representations.first as? NSBitmapImageRep)
+        let padding = Int(ScreenshotShelfDragImageRenderer.padding * 2)
+        let topEdge = 4
+
+        // Far above the card there is only transparent padding. Aggregate the row so a failure
+        // reports one value rather than one issue per sample.
+        var maximumAlpha: CGFloat = 0
+        for column in stride(from: padding, to: representation.pixelsWide - padding, by: 2) {
+            let color = representation.colorAt(x: column, y: topEdge)?.usingColorSpace(.sRGB)
+            maximumAlpha = max(maximumAlpha, color?.alphaComponent ?? 0)
+        }
+        #expect(maximumAlpha < 0.02)
     }
 
     @Test func zeroCardSizeReturnsNil() {

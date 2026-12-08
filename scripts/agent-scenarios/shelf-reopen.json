@@ -1,0 +1,19 @@
+{
+  "name": "shelf-reopen",
+  "shelf": {
+    "screen": { "x": 0, "y": 0, "width": 1440, "height": 860 },
+    "cards": [
+      { "width": 1440, "height": 900 },
+      { "width": 1440, "height": 900 }
+    ],
+    "anchor": "top",
+    "cardHeight": 96,
+    "mode": "expanded",
+    "appearance": "tongue",
+    "reopen": {
+      "collapseDelaySeconds": 0.7,
+      "cooldownSeconds": 0.6,
+      "dwellSeconds": 0.25
+    }
+  }
+}

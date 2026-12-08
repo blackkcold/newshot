@@ -9,5 +9,15 @@ import Foundation
 /// release behavior is unchanged.
 public enum ShowcaseMode {
     /// Whether the process was launched for UI capture.
-    public static let isEnabled = ProcessInfo.processInfo.environment["SNAPGLASS_SHOWCASE"] == "1"
+    ///
+    /// The variable is only honoured in a Debug build. In Release the switch is
+    /// always off, so an environment variable cannot relax `sharingType` and
+    /// expose the app's overlays to other capture tools.
+    public static let isEnabled: Bool = {
+        #if DEBUG
+            ProcessInfo.processInfo.environment["SNAPGLASS_SHOWCASE"] == "1"
+        #else
+            false
+        #endif
+    }()
 }

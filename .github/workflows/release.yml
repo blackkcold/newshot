@@ -90,7 +90,12 @@ jobs:
           #
           # Renaming after signing is safe: the signature seals the bundle
           # contents, not the enclosing directory name.
-          mv .build/release-output/SnapGlass.app .build/release-output/NewShot.app
+          # The build now ships NewShot.app directly (PRODUCT_NAME). Older
+          # branches in this workflow produced SnapGlass.app, so the rename is
+          # kept only as a fallback for that case.
+          if [[ -d .build/release-output/SnapGlass.app ]]; then
+            mv .build/release-output/SnapGlass.app .build/release-output/NewShot.app
+          fi
           bash scripts/verify-build.sh \
             --app .build/release-output/NewShot.app \
             --version "${{ steps.version.outputs.version }}" \

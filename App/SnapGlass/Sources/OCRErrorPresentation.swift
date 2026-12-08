@@ -81,7 +81,7 @@ enum OCRErrorPresentation {
         case .timedOut:
             return localize("Text recognition timed out. Try again with a smaller area.")
         case .engineUnresponsive:
-            return localize("Text recognition stopped responding. Restart SnapGlass and try again.")
+            return localize("Text recognition stopped responding. Restart NewShot and try again.")
         case .engineUnavailable:
             return localize("The selected text recognition engine is unavailable.")
         case .languageNotInstalled:

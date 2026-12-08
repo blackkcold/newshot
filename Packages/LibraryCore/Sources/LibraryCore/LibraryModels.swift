@@ -2,6 +2,7 @@ import CaptureCore
 import Foundation
 import HistoryCore
 import LibraryCore
+import SharedKit
 
 /// One recording destination root scanned by the library and CLI.
 ///
@@ -28,7 +29,7 @@ public struct LibraryRoot: Sendable, Hashable {
         self.indexURL =
             indexURL?.standardizedFileURL
             ?? standardizedRoot
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
     }
 }

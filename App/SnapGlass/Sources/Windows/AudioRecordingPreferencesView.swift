@@ -249,7 +249,7 @@ struct AudioRecordingPreferencesView: View {
         if let customDirectory = RecordingDestinationPreferences.customDirectory(for: .audio) {
             return customDirectory.path
         }
-        return "Movies/SnapGlass/Recordings"
+        return "Movies/\(ProductPaths.recordingsDirectoryName)/Recordings"
     }
 
     private var directoryIsAvailable: Bool {

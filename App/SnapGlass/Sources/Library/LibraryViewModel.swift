@@ -38,6 +38,13 @@ final class LibraryViewModel: ObservableObject {
     @Published var isRefreshing = false
     @Published var isLoadingMoreScreenshots = false
     @Published var errorMessage: String?
+    /// Set after a full load when one of the two media sources is empty.
+    ///
+    /// The History window cannot tell whether an empty source means "nothing
+    /// was ever recorded" or "the app is reading a different folder". The
+    /// banner points at Settings → History → Advanced → Library health, which
+    /// compares the disk with what the library actually reads.
+    @Published var showsLibraryHealthHint = false
 
     // MARK: - Sheets and feedback
 

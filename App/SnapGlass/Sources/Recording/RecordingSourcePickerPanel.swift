@@ -240,6 +240,9 @@ final class RecordingSourcePickerPanel: NSPanel {
         title = AppLocalization.string("Record Screen")
         isFloatingPanel = true
         level = .floating
+        // Deliberately outside the developer overlay whitelist: this picker
+        // must never appear in a screenshot or recording.
+        sharingType = .none
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         contentView = NSHostingView(

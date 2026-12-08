@@ -1,96 +1,65 @@
 import AppKit
 import CaptureCore
-import SharedKit
 import SwiftUI
 
-/// Everything the standalone drag preview needs to render one card without clipping it to the
-/// shelf panel's content-sized window.
-struct ScreenshotShelfDragOverlayContent: Equatable {
-    var card: ScreenshotShelfCard
-    var cardWidth: CGFloat
-    var cardHeight: CGFloat
-    var imageOpacity: Double
-    var rotation: Double
-    var locale: Locale
-}
-
-@MainActor
-final class ScreenshotShelfDragOverlayModel: ObservableObject {
-    @Published var content: ScreenshotShelfDragOverlayContent?
-}
-
-/// The drag preview is rendered in its own borderless window. Padding leaves room for the hanger,
-/// the lift scale, the tilt, and the card shadow, so no part of the preview is clipped by the
-/// window's own bounds either.
-struct ScreenshotShelfDragOverlayView: View {
-    @ObservedObject var model: ScreenshotShelfDragOverlayModel
-
-    static let padding: CGFloat = 44
-
-    private var content: ScreenshotShelfDragOverlayContent? { model.content }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if let content {
-                ScreenshotShelfCardView(
-                    card: content.card,
-                    cardWidth: content.cardWidth,
-                    cardHeight: content.cardHeight,
-                    imageOpacity: content.imageOpacity,
-                    isHovered: false,
-                    isDragging: true,
-                    canMoveLeft: false,
-                    canMoveRight: false,
-                    onOpen: {},
-                    onCopy: {},
-                    onPin: {},
-                    onShareAppearance: {},
-                    onRemove: {},
-                    onMoveLeft: {},
-                    onMoveRight: {},
-                    showsHanger: true,
-                    railEmphasis: true
-                )
-                .scaleEffect(1.04, anchor: .top)
-                .rotationEffect(
-                    .degrees(content.rotation),
-                    anchor: UnitPoint(
-                        x: 0.5,
-                        y: -ScreenshotShelfMetrics.ringCenterAboveCard / max(content.cardHeight, 1)
-                    )
-                )
-                .offset(
-                    x: Self.padding,
-                    y: Self.padding + ScreenshotShelfMetrics.hangerHeight
-                )
-            }
-        }
-        .frame(
-            width: (content?.cardWidth ?? 1) + Self.padding * 2,
-            height: (content?.cardHeight ?? 1) + ScreenshotShelfMetrics.hangerHeight + Self.padding * 2,
-            alignment: .topLeading
-        )
-        .environment(\.locale, content?.locale ?? .current)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+/// The recovery policy for a local drag whose mouse-up never reached the gesture.
+enum ScreenshotShelfDragWatchdog {
+    static func shouldEndLocalDrag(
+        previewExists: Bool,
+        nativeDragExists: Bool,
+        pressedMouseButtons: Int
+    ) -> Bool {
+        previewExists && !nativeDragExists && pressedMouseButtons == 0
     }
 }
 
-/// Floating, non-activating companion window used only while a shelf card is being dragged.
-///
-/// It is a child of the shelf panel, so it always sits above it, follows it, and disappears with
-/// it. A card-sized window avoids a full-screen transparent surface on every display and keeps
-/// multi-display backing scales correct.
 /// Owns the drag-preview window and keeps its frame in sync with the shelf's local drag state.
+///
+/// The window is a plain panel with one `NSImageView`. The card is baked once into a snapshot
+/// (`ScreenshotShelfDragGhostRenderer`) and then only the window origin changes per pointer
+/// event. There is no SwiftUI body evaluation, material compositing, or rotation update on the
+/// move path.
 @MainActor
 final class ScreenshotShelfDragOverlayController {
+    /// Identifies the bitmap currently in the panel.
+    ///
+    /// It deliberately lists the visual fields instead of comparing the whole
+    /// `ScreenshotShelfDragOverlayContent`: the card's equality includes `thumbnailData`, which
+    /// can be up to 16 MB, and this key is compared on every pointer event. The decoded
+    /// thumbnail identity is included because the card's equality intentionally ignores the
+    /// decoded image; without it, a thumbnail that decodes mid-drag would leave the ghost on its
+    /// placeholder.
+    private struct GhostKey: Equatable {
+        let cardID: UUID
+        let thumbnailIdentity: ObjectIdentifier?
+        let imagePixelSize: CGSize
+        let displayScale: CGFloat
+        let scaleSourcePixelWidth: CGFloat?
+        let mockupStyle: MockupStyle?
+        let errorMessage: ScreenshotShelfMessage?
+        let feedbackMessage: ScreenshotShelfMessage?
+        let cardWidth: CGFloat
+        let cardHeight: CGFloat
+        let imageOpacity: Double
+        let locale: Locale
+        let showsHanger: Bool
+        let hangerHeight: CGFloat
+        let scale: CGFloat
+        let colorScheme: ColorScheme
+    }
+
     private let viewModel: ScreenshotShelfViewModel
     private let panelProvider: @MainActor () -> ScreenshotShelfPanel?
     private let isShelfVisible: @MainActor () -> Bool
     private var panel: ScreenshotShelfDragOverlayPanel?
-    private let model = ScreenshotShelfDragOverlayModel()
+    private var ghost: ScreenshotShelfDragGhost?
+    private var ghostKey: GhostKey?
+    private var ghostCardID: UUID?
     private nonisolated(unsafe) var resignObserver: NSObjectProtocol?
     private nonisolated(unsafe) var spaceObserver: NSObjectProtocol?
+    private nonisolated(unsafe) var shelfOrderOutObserver: NSObjectProtocol?
+    private weak var observedShelfPanel: ScreenshotShelfPanel?
+    private var mouseUpWatchdog: Task<Void, Never>?
 
     init(
         viewModel: ScreenshotShelfViewModel,
@@ -120,17 +89,26 @@ final class ScreenshotShelfDragOverlayController {
     }
 
     deinit {
+        mouseUpWatchdog?.cancel()
         if let resignObserver {
             NotificationCenter.default.removeObserver(resignObserver)
         }
         if let spaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(spaceObserver)
         }
+        if let shelfOrderOutObserver {
+            NotificationCenter.default.removeObserver(shelfOrderOutObserver)
+        }
     }
 
     func prewarm() {
         guard let shelfPanel = panelProvider() else { return }
         _ = ensurePanel(on: shelfPanel)
+        // A prewarmed panel is hidden unless a drag is actually alive. This also repairs a
+        // preview left visible by a terminated hand-off before the new shelf appears.
+        if !viewModel.isCardDragActive {
+            hide()
+        }
     }
 
     func cancel() {
@@ -141,7 +119,17 @@ final class ScreenshotShelfDragOverlayController {
         hide()
     }
 
+    /// The bitmap the native hand-off must reuse. Returning the exact image visible under the
+    /// pointer makes the local-to-native transition free of size, chrome, and appearance jumps.
+    func ghost(for cardID: UUID) -> ScreenshotShelfDragGhost? {
+        guard ghostCardID == cardID else { return nil }
+        return ghost
+    }
+
     private func update(_ preview: ScreenshotShelfDragPreview?) {
+        let signpost = ScreenshotShelfDragSignpost.begin("GhostUpdate")
+        defer { ScreenshotShelfDragSignpost.end("GhostUpdate", signpost) }
+
         guard let preview else {
             hide()
             return
@@ -155,50 +143,210 @@ final class ScreenshotShelfDragOverlayController {
             return
         }
 
+        observeShelfPanel(shelfPanel)
         let layout = viewModel.layout
-        let localX = preview.startX + preview.translation.width
-        let localY = layout.cardTopOffset + preview.translation.height
-        let cardTopLeft = ScreenshotShelfGeometry.shelfScreenTopLeft(
-            panelFrame: shelfPanel.frame,
-            localX: localX,
-            localY: localY
-        )
-        let padding = ScreenshotShelfDragOverlayView.padding
-        let hanger = ScreenshotShelfMetrics.hangerHeight
-        let frame = ScreenshotShelfGeometry.dragPreviewFrame(
-            cardTopLeft: cardTopLeft,
-            cardWidth: preview.width,
-            cardHeight: layout.cardHeight,
-            padding: padding,
-            hangerHeight: hanger
-        )
+        let content = makeContent(card: card, preview: preview, layout: layout)
+        let scale = shelfPanel.backingScaleFactor
+        let colorScheme = Self.colorScheme(for: shelfPanel)
+        guard
+            let ghost = resolveGhost(
+                preview: preview,
+                content: content,
+                scale: scale,
+                colorScheme: colorScheme
+            )
+        else {
+            hide()
+            viewModel.cancelLocalDrag()
+            return
+        }
+        guard let frame = previewFrame(preview: preview, ghost: ghost, panel: shelfPanel) else {
+            hide()
+            viewModel.cancelLocalDrag()
+            return
+        }
 
         let overlay = ensurePanel(on: shelfPanel)
-        model.content = ScreenshotShelfDragOverlayContent(
+        apply(ghost: ghost, frame: frame, scale: scale, to: overlay)
+        if !overlay.isVisible {
+            overlay.orderFrontRegardless()
+            overlay.assertSharingType()
+        }
+        startMouseUpWatchdog()
+    }
+
+    private func makeContent(
+        card: ScreenshotShelfCard,
+        preview: ScreenshotShelfDragPreview,
+        layout: ScreenshotShelfLayout
+    ) -> ScreenshotShelfDragOverlayContent {
+        ScreenshotShelfDragOverlayContent(
             card: card,
             cardWidth: preview.width,
             cardHeight: layout.cardHeight,
             imageOpacity: layout.imageOpacity,
-            rotation: preview.rotation,
-            locale: layout.locale
+            locale: layout.locale,
+            showsHanger: ScreenshotShelfDragOverlayChrome.showsHanger(
+                usesTongueSurface: layout.usesTongueSurface
+            ),
+            hangerHeight: ScreenshotShelfDragOverlayChrome.hangerHeight(
+                usesTongueSurface: layout.usesTongueSurface
+            )
         )
-        if overlay.frame != frame {
-            overlay.setFrame(frame, display: false)
+    }
+
+    private func resolveGhost(
+        preview: ScreenshotShelfDragPreview,
+        content: ScreenshotShelfDragOverlayContent,
+        scale: CGFloat,
+        colorScheme: ColorScheme
+    ) -> ScreenshotShelfDragGhost? {
+        let card = content.card
+        let key = GhostKey(
+            cardID: card.captureID,
+            thumbnailIdentity: card.decodedThumbnail.map(ObjectIdentifier.init),
+            imagePixelSize: card.imagePixelSize,
+            displayScale: card.displayScale,
+            scaleSourcePixelWidth: card.scaleSourcePixelWidth,
+            mockupStyle: card.mockupStyle,
+            errorMessage: card.errorMessage,
+            feedbackMessage: card.feedbackMessage,
+            cardWidth: content.cardWidth,
+            cardHeight: content.cardHeight,
+            imageOpacity: content.imageOpacity,
+            locale: content.locale,
+            showsHanger: content.showsHanger,
+            hangerHeight: content.hangerHeight,
+            scale: scale,
+            colorScheme: colorScheme
+        )
+        if key == ghostKey, ghostCardID == preview.cardID, let cached = ghost {
+            return cached
         }
-        if !overlay.isVisible {
-            overlay.orderFrontRegardless()
-            overlay.assertSharingType()
-            overlay.prepareForDisplay()
+
+        let renderSignpost = ScreenshotShelfDragSignpost.begin("GhostRender")
+        let rendered = ScreenshotShelfDragGhostRenderer.makeGhost(
+            content: content,
+            scale: scale,
+            colorScheme: colorScheme
+        )
+        ScreenshotShelfDragSignpost.end("GhostRender", renderSignpost)
+        guard let rendered else { return nil }
+        ghost = rendered
+        ghostKey = key
+        ghostCardID = preview.cardID
+        return rendered
+    }
+
+    private func previewFrame(
+        preview: ScreenshotShelfDragPreview,
+        ghost: ScreenshotShelfDragGhost,
+        panel: ScreenshotShelfPanel
+    ) -> CGRect? {
+        let cardTopLeft = ScreenshotShelfGeometry.shelfScreenTopLeft(
+            panelFrame: panel.frame,
+            localX: preview.startX + preview.translation.width,
+            localY: preview.startY + preview.translation.height
+        )
+        let frame = ScreenshotShelfGeometry.dragPreviewFrame(
+            cardTopLeft: cardTopLeft,
+            cardWidth: ghost.cardSize.width,
+            cardHeight: ghost.cardSize.height,
+            padding: ghost.padding,
+            hangerHeight: ghost.hangerHeight
+        )
+        guard frame.width > 0, frame.height > 0 else { return nil }
+        return frame
+    }
+
+    private func apply(
+        ghost: ScreenshotShelfDragGhost,
+        frame: CGRect,
+        scale: CGFloat,
+        to overlay: ScreenshotShelfDragOverlayPanel
+    ) {
+        let signpost = ScreenshotShelfDragSignpost.begin("FrameSet")
+        defer { ScreenshotShelfDragSignpost.end("FrameSet", signpost) }
+
+        if overlay.imageView.image !== ghost.image {
+            overlay.imageView.image = ghost.image
+        }
+
+        // Snap the window origin to a device pixel so the baked 2× image stays crisp while the
+        // pointer moves at fractional point coordinates.
+        let resolvedScale = scale.isFinite && scale > 0 ? scale : 1
+        let origin = CGPoint(
+            x: (frame.origin.x * resolvedScale).rounded() / resolvedScale,
+            y: (frame.origin.y * resolvedScale).rounded() / resolvedScale
+        )
+        if overlay.frame.size != frame.size {
+            overlay.setFrame(CGRect(origin: origin, size: frame.size), display: false)
+        } else if overlay.frame.origin != origin {
+            overlay.setFrameOrigin(origin)
         }
     }
 
     private func hide() {
+        stopMouseUpWatchdog()
         panel?.orderOut(nil)
-        model.content = nil
+        panel?.imageView.image = nil
+        ghost = nil
+        ghostKey = nil
+        ghostCardID = nil
+    }
+
+    /// Ends a local drag whose mouse-up was delivered to another window. The shelf keeps the
+    /// interaction lock until this runs, so a lost up would otherwise leave the ghost on screen
+    /// and block every later drag.
+    private func startMouseUpWatchdog() {
+        guard mouseUpWatchdog == nil else { return }
+        mouseUpWatchdog = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let self, !Task.isCancelled else { return }
+                guard self.viewModel.dragPreview != nil else {
+                    self.stopMouseUpWatchdog()
+                    return
+                }
+                if ScreenshotShelfDragWatchdog.shouldEndLocalDrag(
+                    previewExists: true,
+                    nativeDragExists: self.viewModel.nativeDragCardID != nil,
+                    pressedMouseButtons: NSEvent.pressedMouseButtons
+                ) {
+                    self.viewModel.endDrag()
+                    self.hide()
+                    return
+                }
+            }
+        }
+    }
+
+    private func stopMouseUpWatchdog() {
+        mouseUpWatchdog?.cancel()
+        mouseUpWatchdog = nil
+    }
+
+    private func observeShelfPanel(_ shelfPanel: ScreenshotShelfPanel) {
+        guard observedShelfPanel !== shelfPanel else { return }
+        if let shelfOrderOutObserver {
+            NotificationCenter.default.removeObserver(shelfOrderOutObserver)
+        }
+        observedShelfPanel = shelfPanel
+        // AppKit does not expose an order-out notification for this panel type. The manager's
+        // hide paths call `cancel()` explicitly; this observer is the lifetime backstop for a
+        // shelf that is closed while a preview is still alive.
+        shelfOrderOutObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: shelfPanel,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.cancel() }
+        }
     }
 
     private func ensurePanel(on shelfPanel: ScreenshotShelfPanel) -> ScreenshotShelfDragOverlayPanel {
         if let panel {
+            observeShelfPanel(shelfPanel)
             if panel.parent !== shelfPanel {
                 panel.parent?.removeChildWindow(panel)
                 shelfPanel.addChildWindow(panel, ordered: .above)
@@ -206,22 +354,32 @@ final class ScreenshotShelfDragOverlayController {
             }
             return panel
         }
-        let overlay = ScreenshotShelfDragOverlayPanel(model: model)
+        let overlay = ScreenshotShelfDragOverlayPanel()
         shelfPanel.addChildWindow(overlay, ordered: .above)
         overlay.orderOut(nil)
         panel = overlay
+        observeShelfPanel(shelfPanel)
         return overlay
+    }
+
+    private static func colorScheme(for panel: NSWindow) -> ColorScheme {
+        let match = panel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua])
+        return match == .darkAqua ? .dark : .light
     }
 }
 
+/// The drag preview window. A card-sized, non-activating child of the shelf panel.
+///
+/// One `NSImageView` holds the baked card snapshot. The window has no shadow of its own (the
+/// snapshot carries the card's shadow) and never becomes key or main.
 @MainActor
 final class ScreenshotShelfDragOverlayPanel: NSPanel {
-    let hostingView: NSHostingView<ScreenshotShelfDragOverlayView>
+    let imageView: NSImageView
 
-    init(model: ScreenshotShelfDragOverlayModel) {
-        hostingView = NSHostingView(rootView: ScreenshotShelfDragOverlayView(model: model))
+    init() {
+        imageView = NSImageView(frame: .zero)
         super.init(
-            contentRect: CGRect(x: 0, y: 0, width: 1, height: 1),
+            contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -233,14 +391,18 @@ final class ScreenshotShelfDragOverlayPanel: NSPanel {
         isOpaque = false
         hasShadow = false
         collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         ignoresMouseEvents = true
         animationBehavior = .none
         isReleasedWhenClosed = false
         acceptsMouseMovedEvents = false
-        contentView = hostingView
-        hostingView.wantsLayer = true
-        hostingView.layer?.backgroundColor = NSColor.clear.cgColor
+
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.imageAlignment = .alignCenter
+        imageView.autoresizingMask = [.width, .height]
+        imageView.wantsLayer = true
+        imageView.layer?.backgroundColor = NSColor.clear.cgColor
+        contentView = imageView
     }
 
     override var canBecomeKey: Bool { false }
@@ -257,14 +419,9 @@ final class ScreenshotShelfDragOverlayPanel: NSPanel {
     }
 
     func assertSharingType() {
-        let resolved: NSWindow.SharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        let resolved = OverlayCapturePolicy.sharingType
         if sharingType != resolved {
             sharingType = resolved
         }
-    }
-
-    func prepareForDisplay() {
-        hostingView.layoutSubtreeIfNeeded()
-        hostingView.displayIfNeeded()
     }
 }

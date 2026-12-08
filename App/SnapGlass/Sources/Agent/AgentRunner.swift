@@ -170,6 +170,11 @@ final class AgentRunner {
         }
         self.scenario = scenario
         record("scenarioLoaded")
+        if scenario.shelf != nil {
+            // Pure layout exercise: return before any recording, HUD, or window path runs.
+            await runShelfLayout(scenario: scenario)
+            return
+        }
         if let prewarmDelay = scenario.hudPrewarmAfterSeconds {
             // Simulates the production launch prewarm: the user waited this long
             // before the first recording, so the first-visible gate measures a

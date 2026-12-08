@@ -25,7 +25,7 @@
 "System Default" = "System Default";
 "English" = "English";
 "Simplified Chinese" = "Simplified Chinese";
-"Language changes apply immediately to open SnapGlass windows." = "Language changes apply immediately to open NewShot windows.";
+"Language changes apply immediately to open NewShot windows." = "Language changes apply immediately to open NewShot windows.";
 "Startup" = "Startup";
 "Launch at login" = "Launch at login";
 "After Capture" = "After Capture";
@@ -90,7 +90,12 @@
 "History Policy Error" = "History Policy Error";
 "OK" = "OK";
 "Enable Developer Mode" = "Enable Developer Mode";
+"Adds a Developer page for capture overlays and diagnostics." = "Adds a Developer page for capture overlays and diagnostics.";
 "Enable Engine Comparison" = "Enable Engine Comparison";
+"Capture Overlays" = "Capture Overlays";
+"Show NewShot windows in screenshots" = "Show NewShot windows in screenshots";
+"Affects still screenshots only. Screen recordings still exclude the shelf, HUD and pinned windows." = "Affects still screenshots only. Screen recordings still exclude the shelf, HUD and pinned windows.";
+"While enabled, these windows are also visible to other screen-capture apps." = "While enabled, these windows are also visible to other screen-capture apps.";
 "Area Capture" = "Area Capture";
 "Window Capture" = "Window Capture";
 "Fullscreen Capture" = "Fullscreen Capture";
@@ -130,7 +135,7 @@
 "%d more" = "%d more";
 "Close" = "Close";
 "Preferences..." = "Preferences...";
-"Quit SnapGlass" = "Quit NewShot";
+"Quit NewShot" = "Quit NewShot";
 "Preferences" = "Preferences";
 "Annotation Editor" = "Annotation Editor";
 "Drag a handle to scale proportionally. Hold Shift for free width and height scaling." = "Drag a handle to scale proportionally. Hold Shift for free width and height scaling.";
@@ -138,15 +143,15 @@
 "Permission Required" = "Permission Required";
 "Check for Updates..." = "Check for Updates...";
 "Checking for Updates..." = "Checking for Updates...";
-"SnapGlass is Up to Date" = "NewShot is Up to Date";
+"NewShot is Up to Date" = "NewShot is Up to Date";
 "You are running the latest version (%@)." = "You are running the latest version (%@).";
 "Unable to Check for Updates" = "Unable to Check for Updates";
-"SnapGlass %@ is Available" = "NewShot %@ is Available";
+"NewShot %@ is Available" = "NewShot %@ is Available";
 "A new version is ready to download." = "A new version is ready to download.";
 "View on GitHub" = "View on GitHub";
 "Check Again" = "Check Again";
 "Update Ready to Install" = "Update Ready to Install";
-"SnapGlass %@ has been downloaded and verified." = "NewShot %@ has been downloaded and verified.";
+"NewShot %@ has been downloaded and verified." = "NewShot %@ has been downloaded and verified.";
 "Show in Finder" = "Show in Finder";
 "Try Again" = "Try Again";
 "Return / double-click to choose an action" = "Return / double-click to choose an action";
@@ -165,10 +170,40 @@
 "Top Left" = "Top Left";
 "Top Center" = "Top Center";
 "Top Right" = "Top Right";
+"Left Edge" = "Left Edge";
+"Right Edge" = "Right Edge";
 "Screenshot shelf position" = "Screenshot shelf position";
 "Collapse to rail when idle" = "Collapse to rail when idle";
 "Show count when collapsed" = "Show count when collapsed";
 "The count sits on the rail while the shelf is idle." = "The count sits on the rail while the shelf is idle.";
+"Idle appearance" = "Idle appearance";
+"Rail" = "Rail";
+"Tongue" = "Tongue";
+"Shelf material" = "Shelf material";
+"Surface" = "Surface";
+"Shelf surface: glass" = "Glass";
+"Shelf surface: liquid glass" = "Liquid Glass";
+"Shelf surface: menu bar" = "Menu Bar";
+"Surface applies to the tongue appearance." = "Surface applies to the tongue appearance.";
+"Surface, material, frost, and shadow apply to the tongue appearance." = "Surface, material, frost, and shadow apply to the tongue appearance.";
+"Menu Bar uses a fixed blur and no shadow." = "Menu Bar uses a fixed blur and no shadow.";
+"Liquid Glass uses the system's material; frost and shadow do not apply." = "Liquid Glass uses the system's material; frost and shadow do not apply.";
+"Liquid Glass requires macOS 26." = "Liquid Glass requires macOS 26.";
+"Liquid Glass uses its rim and edge highlight instead of a drop shadow." = "Liquid Glass uses its rim and edge highlight instead of a drop shadow.";
+"Shelf shadow" = "Shelf shadow";
+"Frost" = "Frost";
+"Shadow strength" = "Shadow strength";
+"Frost controls how much the glass blurs the desktop." = "Frost controls how much the glass blurs the desktop.";
+"Menu Bar blurs only the wallpaper; windows behind the shelf are ignored." = "Menu Bar blurs only the wallpaper; windows behind the shelf are ignored.";
+"Menu Bar requires Screen Recording." = "Menu Bar requires Screen Recording.";
+"Frost controls how much the wallpaper is blurred." = "Frost controls how much the wallpaper is blurred.";
+"Solid uses the system HUD material." = "Solid uses the system HUD material.";
+"Glass: automatic" = "Auto";
+"Glass: clear" = "Light";
+"Glass: solid" = "Dark";
+"Clear glass takes the colour behind it; solid keeps the light board." = "Clear glass takes the colour behind it; solid keeps the light board.";
+"When off, the shelf stays open and hides when you click outside it." = "When off, the shelf stays open and hides when you click outside it.";
+"The side positions always use the tongue shape." = "The side positions always use the tongue shape.";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "The rail stays visible; rest the pointer on it for a moment to expand the shelf.";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "The shelf hangs below the menu bar. Drag thumbnails to reorder.";
 "Screenshot Shelf Actions" = "Screenshot Shelf Actions";
@@ -203,7 +238,7 @@
 "When enabled, recognized text is copied automatically after capture." = "When enabled, recognized text is copied automatically after capture.";
 "Appearance" = "Appearance";
 "Language, startup, and everyday behaviour." = "Language, startup, and everyday behaviour.";
-"Choose how SnapGlass looks across every window." = "Choose how NewShot looks across every window.";
+"Choose how NewShot looks across every window." = "Choose how NewShot looks across every window.";
 "Control capture behaviour and image output." = "Control capture behaviour and image output.";
 "Tune recognition accuracy and language priority." = "Tune recognition accuracy and language priority.";
 "Customize global keyboard shortcuts." = "Customize global keyboard shortcuts.";
@@ -212,22 +247,22 @@
 "About" = "About";
 "Check for new releases and download updates." = "Check for new releases and download updates.";
 "Version, credits, and project links." = "Version, credits, and project links.";
-"About SnapGlass" = "About NewShot";
+"About NewShot" = "About NewShot";
 "Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. No telemetry; Apple Vision runs on-device." = "Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. No telemetry; Apple Vision runs on-device.";
 "Website" = "Website";
 "App version" = "App version";
 "Build" = "Build";
 "macOS version" = "macOS version";
 "Licenses" = "Licenses";
-"SnapGlass is open source under this license." = "NewShot is open source under this license.";
+"NewShot is open source under this license." = "NewShot is open source under this license.";
 "Attribution and third-party components." = "Attribution and third-party components.";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT).";
 "This build is missing the license file." = "This build is missing the license file.";
-"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0.";
+"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors. Licensed under the Apache License 2.0.";
 "Update" = "Update";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving.";
 "Theme" = "Theme";
-"Changes apply immediately to every SnapGlass window." = "Changes apply immediately to every NewShot window.";
+"Changes apply immediately to every NewShot window." = "Changes apply immediately to every NewShot window.";
 "Follow System" = "Follow System";
 "Light" = "Light";
 "Dark" = "Dark";
@@ -335,7 +370,7 @@
 "Screen Recording" = "Screen Recording";
 "Screen Recording permission allows screenshots, OCR, and screen recording." = "Screen Recording permission allows screenshots, OCR, and screen recording.";
 "Screen Capture Access Unavailable" = "Screen Capture Access Unavailable";
-"Screen capture access is unavailable. Allow SnapGlass to record the screen in System Settings, then quit and reopen SnapGlass." = "Screen capture access is unavailable. Allow NewShot to record the screen in System Settings, then quit and reopen NewShot.";
+"Screen capture access is unavailable. Allow NewShot to record the screen in System Settings, then quit and reopen NewShot." = "Screen capture access is unavailable. Allow NewShot to record the screen in System Settings, then quit and reopen NewShot.";
 "Open System Settings" = "Open System Settings";
 "Remind Later" = "Remind Later";
 "Requesting permission..." = "Requesting permission...";
@@ -480,7 +515,7 @@
 // MARK: - Routing
 
 "URL Scheme & App Intents" = "URL Scheme & App Intents";
-"Automate SnapGlass via URL Scheme and Shortcuts" = "Automate NewShot via URL Scheme and Shortcuts";
+"Automate NewShot via URL Scheme and Shortcuts" = "Automate NewShot via URL Scheme and Shortcuts";
 "Registered URL Schemes" = "Registered URL Schemes";
 "Available Shortcuts Actions" = "Available Shortcuts Actions";
 "Routing Status" = "Routing Status";
@@ -893,8 +928,8 @@
 "Download and Install..." = "Download and Install...";
 "Install and Relaunch..." = "Install and Relaunch...";
 "Release Notes" = "Release Notes";
-"Update ready. Save your edits; SnapGlass installs it automatically." = "Update ready. Save your edits; NewShot installs it automatically.";
-"Update ready. Stop the recording; SnapGlass installs it automatically." = "Update ready. Stop the recording; NewShot installs it automatically.";
+"Update ready. Save your edits; NewShot installs it automatically." = "Update ready. Save your edits; NewShot installs it automatically.";
+"Update ready. Stop the recording; NewShot installs it automatically." = "Update ready. Stop the recording; NewShot installs it automatically.";
 "Configure diagnostics." = "Configure diagnostics.";
 
 /* Recordings export */
@@ -1004,15 +1039,15 @@
 "The video writer failed before the recording started: %@" = "The video writer failed before the recording started: %@";
 "The media writer was not ready to accept a video sample." = "The media writer was not ready to accept a video sample.";
 "The video writer was not ready to accept video frames: %@" = "The video writer was not ready to accept video frames: %@";
-"Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again." = "Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again.";
+"Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again." = "Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again.";
 "The capture stream did not confirm it stopped. Your recording was kept; wait for it to stop before starting another one." = "The capture stream did not confirm it stopped. Your recording was kept; wait for it to stop before starting another one.";
 "The previous capture stream has not stopped yet. Wait for it to stop, then record again." = "The previous capture stream has not stopped yet. Wait for it to stop, then record again.";
 "The system audio could not be recorded. The video was saved: %@" = "The system audio could not be recorded. The video was saved: %@";
 "The screen recording could not be finalized. The written files were kept." = "The screen recording could not be finalized. The written files were kept.";
 "Screen-recording audio could not be finalized." = "Screen-recording audio could not be finalized.";
 "Could not load recording sources." = "Could not load recording sources.";
-"SnapGlass has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit SnapGlass and open it again. Anything already written stays in your recordings folder." = "NewShot has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit NewShot and open it again. Anything already written stays in your recordings folder.";
-"SnapGlass has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit SnapGlass and open it again. Written files are kept." = "NewShot has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit NewShot and open it again. Written files are kept.";
+"NewShot has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit NewShot and open it again. Anything already written stays in your recordings folder." = "NewShot has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit NewShot and open it again. Anything already written stays in your recordings folder.";
+"NewShot has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit NewShot and open it again. Written files are kept." = "NewShot has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit NewShot and open it again. Written files are kept.";
 
 "Starting audio recording…" = "Starting audio recording…";
 "Starting screen recording…" = "Starting screen recording…";
@@ -1261,23 +1296,23 @@
 "Ungrouped recordings" = "Ungrouped recordings";
 "Quick Look" = "Quick Look";
 "Select All" = "Select All";
-"Welcome to SnapGlass" = "Welcome to NewShot";
-"Where is SnapGlass?" = "Where is NewShot?";
+"Welcome to NewShot" = "Welcome to NewShot";
+"Where is NewShot?" = "Where is NewShot?";
 "Skip guide" = "Skip guide";
 "Next" = "Next";
-"SnapGlass lives in the menu bar." = "NewShot lives in the menu bar.";
-"Look for the SnapGlass icon on the right, near the clock." = "Look for the NewShot icon on the right, near the clock.";
+"NewShot lives in the menu bar." = "NewShot lives in the menu bar.";
+"Look for the NewShot icon on the right, near the clock." = "Look for the NewShot icon on the right, near the clock.";
 "I don't see it" = "I don't see it";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "If your menu bar is crowded, macOS may hide the icon in the overflow area.";
 "Open Control Center Settings" = "Open Control Center Settings";
-"Keep SnapGlass in the Dock" = "Keep NewShot in the Dock";
+"Keep NewShot in the Dock" = "Keep NewShot in the Dock";
 "The Dock icon shows whether the app is running." = "The Dock icon shows whether the app is running.";
 "Pick your shortcuts." = "Pick your shortcuts.";
 "These work from any app. You can change them later in Preferences." = "These work from any app. You can change them later in Preferences.";
-"If another app already uses a combination, the shortcut may not reach SnapGlass." = "If another app already uses a combination, the shortcut may not reach NewShot.";
+"If another app already uses a combination, the shortcut may not reach NewShot." = "If another app already uses a combination, the shortcut may not reach NewShot.";
 "Every capture waits in the shelf." = "Every capture waits in the shelf.";
 "Nothing is lost, and nothing opens on top of your work." = "Nothing is lost, and nothing opens on top of your work.";
-"SnapGlass does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it.";
+"NewShot does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it.";
 "Select an area" = "Select an area";
 "It lands in the shelf" = "It lands in the shelf";
 "Drag it anywhere" = "Drag it anywhere";
@@ -1285,10 +1320,10 @@
 "Screen and audio recording." = "Screen and audio recording.";
 "Start a recording from the menu bar. The controls follow you across displays." = "Start a recording from the menu bar. The controls follow you across displays.";
 "Screen Recording permission is needed the first time you record a screen." = "Screen Recording permission is needed the first time you record a screen.";
-"macOS asks once. SnapGlass never records before you press record." = "macOS asks once. NewShot never records before you press record.";
+"macOS asks once. NewShot never records before you press record." = "macOS asks once. NewShot never records before you press record.";
 "Screen and audio" = "Screen and audio";
 "Screen Recording Permission…" = "Screen Recording Permission…";
-"Page 1: where SnapGlass lives" = "Page 1: where NewShot lives";
+"Page 1: where NewShot lives" = "Page 1: where NewShot lives";
 "Page 2: shortcuts" = "Page 2: shortcuts";
 "Page 3: after a capture" = "Page 3: after a capture";
 "Page 4: recording" = "Page 4: recording";
@@ -1298,11 +1333,11 @@
 "Duplicate shortcut" = "Duplicate shortcut";
 "Reserved by macOS" = "Reserved by macOS";
 "Used by another app" = "Used by another app";
-"SnapGlass is up here" = "NewShot is up here";
-"The SnapGlass icon in the menu bar opens everything." = "The NewShot icon in the menu bar opens everything.";
+"NewShot is up here" = "NewShot is up here";
+"The NewShot icon in the menu bar opens everything." = "The NewShot icon in the menu bar opens everything.";
 "You're set — try a capture" = "You're set — try a capture";
 "Press %@ anywhere to grab part of the screen." = "Press %@ anywhere to grab part of the screen.";
-"SnapGlass is in the menu bar, top right." = "NewShot is in the menu bar, top right.";
+"NewShot is in the menu bar, top right." = "NewShot is in the menu bar, top right.";
 "Your menu bar is crowded, so its icon may be hidden." = "Your menu bar is crowded, so its icon may be hidden.";
 "Try it" = "Try it";
 "Show the welcome guide again" = "Show the welcome guide again";
@@ -1316,11 +1351,10 @@
 "While windows are open" = "While windows are open";
 "Always" = "Always";
 "Never" = "Never";
-"SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running." = "NewShot is a menu bar app. The Dock icon is the clearest sign it is running.";
-"The Dock icon can follow windows, stay, or never appear." = "The Dock icon can follow windows, stay, or never appear.";
+"NewShot lives in the menu bar. The Dock icon can follow the windows, stay, or never appear." = "NewShot lives in the menu bar. The Dock icon can follow the windows, stay, or never appear.";
 "your shortcut" = "your shortcut";
 "Text recognition timed out. Try again with a smaller area." = "Text recognition timed out. Try again with a smaller area.";
-"Text recognition stopped responding. Restart SnapGlass and try again." = "Text recognition stopped responding. Restart NewShot and try again.";
+"Text recognition stopped responding. Restart NewShot and try again." = "Text recognition stopped responding. Restart NewShot and try again.";
 "The selected text recognition engine is unavailable." = "The selected text recognition engine is unavailable.";
 "The language pack for text recognition is not installed. Download it in Settings." = "The language pack for text recognition is not installed. Download it in Settings.";
 "The image is too large to recognize. Try a smaller area." = "The image is too large to recognize. Try a smaller area.";
@@ -1360,3 +1394,49 @@
 "Input level looks good." = "Input level looks good.";
 "Could not start the microphone test." = "Could not start the microphone test.";
 "Waiting for microphone access…" = "Waiting for microphone access…";
+"Search settings" = "Search settings";
+"No settings found" = "No settings found";
+"Showing: %@" = "Showing: %@";
+
+// MARK: - Getting Started Checklist
+
+"Get started" = "Get started";
+"Choose a theme" = "Choose a theme";
+"Place the screenshot shelf" = "Place the screenshot shelf";
+"Set your shortcuts" = "Set your shortcuts";
+"Dismiss" = "Dismiss";
+
+// MARK: - Shelf Preview
+
+"Idle" = "Idle";
+"Expanded" = "Expanded";
+
+// MARK: - Library Health
+
+"Library health" = "Library health";
+"Check now" = "Check now";
+"Metadata" = "Metadata";
+"present" = "present";
+"missing" = "missing";
+"Loose media" = "Loose media";
+"Old data" = "Old data";
+"%lld entries · %lld readable · %lld images" = "%lld entries · %lld readable · %lld images";
+"%lld published · %lld pending" = "%lld published · %lld pending";
+"%lld file(s)" = "%lld file(s)";
+"%lld folder(s)" = "%lld folder(s)";
+"Reveal data folder" = "Reveal data folder";
+"Rebuild metadata" = "Rebuild metadata";
+"Show loose media" = "Show loose media";
+"Rebuild library metadata?" = "Rebuild library metadata?";
+"Rebuild" = "Rebuild";
+"This creates an empty recording-library.json. Titles, favourites, tags and notes are not restored. Recording files are not changed. An existing file is backed up first." = "This creates an empty recording-library.json. Titles, favourites, tags and notes are not restored. Recording files are not changed. An existing file is backed up first.";
+"The metadata file could not be rebuilt." = "The metadata file could not be rebuilt.";
+"Metadata file created. Titles, favourites, tags and notes start empty." = "Metadata file created. Titles, favourites, tags and notes start empty.";
+"Metadata file rebuilt. The previous file was backed up next to it." = "Metadata file rebuilt. The previous file was backed up next to it.";
+"Existing metadata already has content and was left unchanged." = "Existing metadata already has content and was left unchanged.";
+"Checks the screenshot history and recording folders this app reads. It never changes screenshots or recordings." = "Checks the screenshot history and recording folders this app reads. It never changes screenshots or recordings.";
+"Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted.";
+"No loose media files were found." = "No loose media files were found.";
+"Reveal" = "Reveal";
+"Missing old items? Check Settings → History → Advanced → Library health." = "Missing old items? Check Settings → History → Advanced → Library health.";
+"Open Settings" = "Open Settings";

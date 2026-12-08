@@ -2,6 +2,7 @@ import CaptureCore
 import Foundation
 import LibraryCore
 import OSLog
+import SharedKit
 
 /// Errors reported by a recording merge.
 public enum RecordingMergeError: Error, LocalizedError {
@@ -127,7 +128,7 @@ public actor RecordingMergeService {
 
         let indexURL =
             root
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
 
         let record: RecordingSessionRecord
@@ -386,7 +387,7 @@ public actor RecordingMergeService {
         }
         let indexURL =
             root
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
 
         let record: RecordingSessionRecord

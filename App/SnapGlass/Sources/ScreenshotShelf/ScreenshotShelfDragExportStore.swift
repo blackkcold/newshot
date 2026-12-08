@@ -1,6 +1,7 @@
 import CaptureCore
 import Foundation
 import ImageIO
+import SharedKit
 import UniformTypeIdentifiers
 import os
 
@@ -78,8 +79,11 @@ final class ScreenshotShelfDragExportStore {
         sourceTypeIdentifier: String?,
         revision: String? = nil
     ) async -> Artifact? {
-        let digest = data.hashValue
-        if let existing = artifact(for: captureID), dataDigests[captureID] == digest {
+        // The digest scans the whole encoded image. Keep that work off the main actor: this is
+        // reached while the pointer is leaving the shelf, exactly when the drag must stay
+        // responsive.
+        let digest = await Task.detached(priority: .utility) { data.hashValue }.value
+        if let existing = verifiedArtifact(for: captureID), dataDigests[captureID] == digest {
             return existing
         }
         if let task = tasks[captureID], dataDigests[captureID] == digest {
@@ -144,15 +148,27 @@ final class ScreenshotShelfDragExportStore {
     /// Waits for an in-flight write so copying right after capture never falls
     /// back to the raw image while the presented artifact is still encoding.
     func awaitArtifact(for captureID: UUID) async -> Artifact? {
-        if let existing = artifact(for: captureID) {
+        if let existing = verifiedArtifact(for: captureID) {
             return existing
         }
         guard let task = tasks[captureID] else { return nil }
         return await task.value
     }
 
-    /// Returns the ready artifact, dropping the entry if the file disappeared.
+    /// In-memory lookup for the pointer path.
+    ///
+    /// This deliberately does not stat the file: it runs on every drag event once the pointer
+    /// leaves the shelf. Call `verifiedArtifact(for:)` once, immediately before starting a
+    /// native drag session or reading the file.
     func artifact(for captureID: UUID) -> Artifact? {
+        artifacts[captureID]
+    }
+
+    /// Returns the ready artifact after confirming its file still exists.
+    ///
+    /// The drag path calls this once at hand-off; copying calls it once per copy. A missing file
+    /// drops the entry so the next preparation writes a fresh copy.
+    func verifiedArtifact(for captureID: UUID) -> Artifact? {
         guard let artifact = artifacts[captureID] else { return nil }
         guard FileManager.default.fileExists(atPath: artifact.url.path) else {
             shelfDragExportLog.error(
@@ -255,7 +271,7 @@ final class ScreenshotShelfDragExportStore {
 
     private nonisolated static func defaultRootDirectory() -> URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent(ProductPaths.applicationCacheDirectoryName, isDirectory: true)
             .appendingPathComponent("ScreenshotShelf", isDirectory: true)
             .appendingPathComponent("DragExport", isDirectory: true)
     }
@@ -348,7 +364,7 @@ private actor ScreenshotShelfDragExportWriter {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = timeZone
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        return "SnapGlass_\(formatter.string(from: date))"
+        return "\(ProductPaths.screenshotFilePrefix)\(formatter.string(from: date))"
     }
 
     private func resolvedExtension(for identifier: String?) -> String {

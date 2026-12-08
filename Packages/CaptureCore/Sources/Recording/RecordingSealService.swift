@@ -2,6 +2,7 @@ import AVFoundation
 import CryptoKit
 import Darwin
 import Foundation
+import SharedKit
 
 /// Immutable settings for sealing one segment.
 public struct RecordingSealContext: Sendable, Hashable {
@@ -489,7 +490,8 @@ extension RecordingSealService {
             plan.isDirectory
             ? transaction.partialURL
             : transaction.partialURL.deletingLastPathComponent()
-        return directory.appendingPathComponent(".SnapGlass-\(UUID().uuidString)-\(strings(for: role).token).m4a")
+        return directory.appendingPathComponent(
+            "\(ProductPaths.recordingTemporaryFilePrefix)\(UUID().uuidString)-\(strings(for: role).token).m4a")
     }
     private func cleanupRawFiles(_ urls: [URL]) throws {
         for url in urls where fileManager.fileExists(atPath: url.path) {

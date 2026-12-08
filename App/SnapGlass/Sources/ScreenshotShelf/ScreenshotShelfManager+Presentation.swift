@@ -9,27 +9,14 @@ extension ScreenshotShelfManager {
 
     func refreshPresentation(immediate: Bool = false) {
         guard createsPanel else {
-            panel?.orderOut(nil)
-            phase = .hidden
-            removeGlobalMonitor()
-            cancelCollapseTasks()
-            displayFollower.stop()
-            isDisplayHandoff = false
-            publishState()
+            hideForDisabledPanelCreation()
             return
         }
 
         guard shouldPresentPanel,
             let screen = displayScreen ?? NSScreen.screens.first
         else {
-            switch phase {
-            case .visible, .appearing:
-                hidePanel(immediate: immediate)
-            case .hidden, .disappearing:
-                break
-            }
-            displayFollower.stop()
-            publishState()
+            hideForUnavailablePresentation(immediate: immediate)
             return
         }
 
@@ -42,33 +29,15 @@ extension ScreenshotShelfManager {
         }
 
         let modeChanged = layout.mode != viewModel.layout.mode
-        if phase == .visible, modeChanged {
-            crossfade(to: layout)
-            scheduleCollapseIfNeeded()
-            publishState()
+        if handleVisibleModeChange(layout, modeChanged: modeChanged) {
             return
         }
-        if phase == .appearing {
-            pendingLayout = layout
-            if !modeChanged {
-                viewModel.layout = layout
-            }
-            publishState()
+        if handleAppearingPhase(layout, modeChanged: modeChanged) {
             return
         }
 
         updateViewModel(layout)
-        switch phase {
-        case .hidden:
-            showPanel(layout: layout, immediate: immediate)
-        case .visible:
-            applyFrame(layout.panelFrame)
-        case .disappearing:
-            finishHideImmediately()
-            showPanel(layout: layout, immediate: immediate)
-        case .appearing:
-            break
-        }
+        applyPresentationPhase(layout, immediate: immediate)
         publishState()
     }
 
@@ -82,185 +51,19 @@ extension ScreenshotShelfManager {
         }
     }
 
-    // MARK: - Collapse timer and pointer
-
-    func handlePointerInside(_ inside: Bool) {
-        if inside {
-            cancelCollapseTask()
-            modeState.pointerEntered(
-                at: viewModel.pointerLocation,
-                now: Date(),
-                dwell: Self.dwellDelay
-            )
-            scheduleDwellIfNeeded()
-            if phase == .visible, viewModel.layout.mode != modeState.mode {
-                refreshPresentation()
-            }
-        } else {
-            cancelDwellTask()
-            if collapseToRail, phase == .visible {
-                modeState.pointerExited(now: Date(), delay: Self.pointerExitCollapseDelay)
-                scheduleCollapseIfNeeded()
-            }
-        }
-    }
-
-    /// Restarts the dwell from the new pointer position when it travels across the handle.
-    ///
-    /// A pointer that arrives and settles still opens the shelf; one that sweeps across leaves
-    /// the window before the dwell can elapse.
-    func handlePointerMoved(_ location: CGPoint) {
-        guard modeState.dwellDeadline != nil else { return }
-        if modeState.pointerMoved(to: location, now: Date(), dwell: Self.dwellDelay) {
-            scheduleDwellIfNeeded()
-        }
-    }
-
-    /// Expands the shelf only after the pointer has rested on the collapsed handle.
-    ///
-    /// The handle is small and sits over other apps' title bars, so expanding on mere entry
-    /// would make it easy to interrupt a click on a browser tab. The dwell makes expansion
-    /// deliberate while still allowing a quick click on the handle to open it immediately.
-    func scheduleDwellIfNeeded() {
-        guard collapseToRail,
-            phase == .visible,
-            modeState.mode == .collapsed,
-            viewModel.isPointerInside,
-            !isMenuTracking,
-            !modeState.isSuppressed,
-            !modeState.isInteractionHeld,
-            let deadline = modeState.dwellDeadline
-        else { return }
-
-        let delay = max(0.01, deadline.timeIntervalSinceNow)
-        dwellTask?.cancel()
-        dwellTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard let self, !Task.isCancelled else { return }
-            self.expandIfPointerDwelled()
-        }
-    }
-
-    func expandIfPointerDwelled() {
-        guard collapseToRail,
-            phase == .visible,
-            modeState.mode == .collapsed,
-            viewModel.isPointerInside,
-            !isMenuTracking,
-            !modeState.isSuppressed,
-            !modeState.isInteractionHeld
-        else { return }
-        guard modeState.expandIfDwellElapsed(now: Date()) else { return }
-        refreshPresentation()
-    }
-
-    func cancelDwellTask() {
-        dwellTask?.cancel()
-        dwellTask = nil
-        modeState.cancelDwell()
-    }
-
-    func scheduleCollapseIfNeeded() {
-        guard collapseToRail,
-            phase == .visible,
-            modeState.mode == .expanded,
-            !isMenuTracking,
-            !modeState.isSuppressed,
-            !viewModel.isPointerInside
-        else { return }
-        let delay: TimeInterval
-        if let deadline = modeState.idleDeadline {
-            delay = max(0.05, deadline.timeIntervalSinceNow)
-        } else {
-            modeState.pointerExited(now: Date(), delay: Self.pointerExitCollapseDelay)
-            delay = Self.pointerExitCollapseDelay
-        }
-        collapseTask?.cancel()
-        collapseTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard let self, !Task.isCancelled else { return }
-            self.collapseIfIdle()
-        }
-    }
-
-    func collapseIfIdle() {
-        guard collapseToRail,
-            phase == .visible,
-            modeState.mode == .expanded,
-            !isMenuTracking,
-            !viewModel.isPointerInside,
-            !modeState.isSuppressed
-        else { return }
-        guard modeState.collapseIfIdle(now: Date()) else { return }
-        refreshPresentation()
-        scheduleArmExpansion()
-    }
-
-    func scheduleArmExpansion() {
-        armExpansionTask?.cancel()
-        armExpansionTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Self.armExpansionDelay * 1_000_000_000))
-            guard let self, !Task.isCancelled else { return }
-            self.modeState.armExpansion()
-            // A pointer that returned during the cooldown must rest for a fresh dwell before the
-            // shelf opens; the cooldown never expands it by itself.
-            guard self.viewModel.isPointerInside,
-                self.modeState.mode == .collapsed,
-                self.phase == .visible
-            else { return }
-            self.modeState.pointerEntered(
-                at: self.viewModel.pointerLocation,
-                now: Date(),
-                dwell: Self.dwellDelay
-            )
-            self.scheduleDwellIfNeeded()
-        }
-    }
-
-    func cancelCollapseTask() {
-        collapseTask?.cancel()
-        collapseTask = nil
-    }
-
-    func cancelCollapseTasks() {
-        cancelCollapseTask()
-        cancelDwellTask()
-        armExpansionTask?.cancel()
-        armExpansionTask = nil
-    }
-
-    func setMode(_ mode: ScreenshotShelfMode) {
-        guard modeState.mode != mode else { return }
-        switch mode {
-        case .expanded:
-            modeState.expand()
-        case .collapsed:
-            modeState.collapse()
-        }
-        cancelCollapseTask()
-        cancelDwellTask()
-        if mode == .collapsed {
-            scheduleArmExpansion()
-        }
-        refreshPresentation()
-    }
-
-    func updateModeSuppression() {
-        let suppressed = captureSuppressionCount > 0 || isRecordingShelfHidden || isFullScreenSuppressed
-        modeState.setSuppressed(suppressed, now: Date(), delay: Self.interactionResumeDelay)
-        if suppressed {
-            cancelCollapseTask()
-            cancelDwellTask()
-        }
-    }
-
     /// Updates the SwiftUI model atomically. Content changes on a visible shelf animate; the
     /// first appearance stays static so the window slide is the only entry motion.
     func updateViewModel(_ layout: ScreenshotShelfLayout) {
         let oldIDs = viewModel.layout.cards.map(\.id)
         let newIDs = layout.cards.map(\.id)
-        if phase == .visible, layout.mode == .expanded, oldIDs != newIDs {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+        let modeChanged = viewModel.layout.mode != layout.mode
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // Growing into the panel must animate the cards in, not pop them: the window frame grows
+        // around them, so an instant insert would look like a cut.
+        if phase == .visible, !reduceMotion,
+            modeChanged || (layout.mode == .expanded && oldIDs != newIDs)
+        {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
                 viewModel.layout = layout
             }
         } else {
@@ -288,6 +91,7 @@ extension ScreenshotShelfManager {
     ) {
         guard phase == .visible, let panel else {
             isDisplayHandoff = false
+            showCardRowImmediately()
             updateViewModel(layout)
             applyFrame(layout.panelFrame)
             return
@@ -311,7 +115,11 @@ extension ScreenshotShelfManager {
                 panel.setFrame(layout.panelFrame, display: true)
                 panel.assertSharingType()
                 panel.prepareForDisplay()
+                // A crossfade is the rail's path (and a display handoff), never the tongue morph:
+                // its row is always visible, so a stale hidden row can never survive a rail show.
+                self.showCardRowImmediately()
                 self.viewModel.layout = layout
+                self.reconcileShelfInput()
 
                 let finalOrigin = layout.panelFrame.origin
                 if settleOffset > 0 {
@@ -330,10 +138,139 @@ extension ScreenshotShelfManager {
                     panel.animator().alphaValue = 1
                 } completionHandler: {
                     Task { @MainActor [weak self] in
-                        self?.isDisplayHandoff = false
+                        guard let self else { return }
+                        self.isDisplayHandoff = false
+                        // `applyFrame` refuses to run during a handoff, so the input state is
+                        // reconciled here once the new display's frame is fully in place.
+                        self.reconcileShelfInput()
                     }
                 }
             }
+        }
+    }
+
+    /// Grows or shrinks the tongue through the expanded/collapsed transition.
+    ///
+    /// The window frame can only be set as a whole, so the shape cannot animate inside a window
+    /// that is itself being resized by AppKit. Growing therefore snaps the window to its final
+    /// frame first and animates the SwiftUI surface inside it; shrinking animates the surface
+    /// back first and only then snaps the window tight around it. The rail keeps its original
+    /// crossfade, whose smaller handle window never had this problem.
+    ///
+    /// - Parameter layout: The layout to commit.
+    func morphTongue(to layout: ScreenshotShelfLayout) {
+        guard let panel else {
+            showCardRowImmediately()
+            updateViewModel(layout)
+            applyFrame(layout.panelFrame)
+            return
+        }
+        dragOverlayController.cancel()
+        presentationGeneration &+= 1
+        let generation = presentationGeneration
+        let expanding = layout.mode == .expanded
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        if reduceMotion {
+            // No glass spring means no window of time where the row could poke past the outline.
+            showCardRowImmediately()
+            panel.setFrame(layout.panelFrame, display: true)
+            panel.assertSharingType()
+            panel.prepareForDisplay()
+            viewModel.layout = layout
+            reconcileShelfInput()
+            return
+        }
+
+        if expanding {
+            // The window has already snapped to its final frame, so a row visible at p=0 would
+            // stand at full panel coordinates over a 209×19.2 glass — out on both sides and below
+            // it. Hide it before the spring starts and fade it in once the glass is nearly done.
+            hideCardRowThenReveal()
+            panel.setFrame(layout.panelFrame, display: false)
+            panel.assertSharingType()
+            panel.prepareForDisplay()
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.8)) {
+                viewModel.layout = layout
+            }
+            reconcileShelfInput()
+            return
+        }
+
+        // Hide at once, before the shrink begins, so the cards never ride the glass outward.
+        hideCardRowImmediately()
+        withAnimation(.spring(response: 0.45, dampingFraction: 1.0)) {
+            viewModel.layout = layout
+        }
+        let target = layout.panelFrame
+        Task { @MainActor [weak self, weak panel] in
+            try? await Task.sleep(nanoseconds: 360_000_000)
+            guard let self, let panel,
+                generation == self.presentationGeneration,
+                self.phase == .visible
+            else { return }
+            panel.setFrame(target, display: false)
+            panel.assertSharingType()
+            panel.prepareForDisplay()
+            self.reconcileShelfInput()
+        }
+    }
+
+    /// Hides the card row and schedules its reveal once the glass spring is nearly settled.
+    ///
+    /// The generation check keeps a cancelled task from revealing a row that a newer collapse
+    /// already hid: a fast hover in and out must always end consistent, never stranded hidden.
+    func hideCardRowThenReveal() {
+        cardRevealTask?.cancel()
+        cardRevealTask = nil
+        cardRevealGeneration &+= 1
+        let generation = cardRevealGeneration
+        cardReveal.scheduleReveal(now: Date())
+        applyCardRowVisibility(animated: false)
+
+        let delay = ScreenshotShelfCardReveal.revealDelay
+        cardRevealTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard let self, !Task.isCancelled, generation == self.cardRevealGeneration else {
+                return
+            }
+            if !self.cardReveal.revealIfDue(now: Date()) {
+                // The sleep is the authority: a wall clock that moved backwards must not leave
+                // the row hidden for the rest of the session.
+                self.cardReveal.show()
+            }
+            self.cardRevealTask = nil
+            self.applyCardRowVisibility(animated: true)
+        }
+    }
+
+    /// Hides the card row now and cancels any pending reveal.
+    func hideCardRowImmediately() {
+        cardRevealTask?.cancel()
+        cardRevealTask = nil
+        cardRevealGeneration &+= 1
+        cardReveal.hide()
+        applyCardRowVisibility(animated: false)
+    }
+
+    /// Shows the card row now. Used by the rail, reduce-motion, and a fresh show.
+    func showCardRowImmediately() {
+        cardRevealTask?.cancel()
+        cardRevealTask = nil
+        cardRevealGeneration &+= 1
+        cardReveal.show()
+        applyCardRowVisibility(animated: false)
+    }
+
+    private func applyCardRowVisibility(animated: Bool) {
+        let visible = cardReveal.isVisible
+        guard viewModel.isCardRowVisible != visible else { return }
+        if animated {
+            withAnimation(.easeOut(duration: ScreenshotShelfCardReveal.fadeDuration)) {
+                viewModel.setCardRowVisible(visible)
+            }
+        } else {
+            viewModel.setCardRowVisible(visible)
         }
     }
 
@@ -363,6 +300,8 @@ extension ScreenshotShelfManager {
         if panel.frame == layout.panelFrame {
             viewModel.layout = layout
             isDisplayHandoff = false
+            reconcileShelfInput()
+            refreshWallpaperIfNeeded(force: true)
             return
         }
 
@@ -374,6 +313,8 @@ extension ScreenshotShelfManager {
             panel.alphaValue = 1
             viewModel.layout = layout
             isDisplayHandoff = false
+            reconcileShelfInput()
+            refreshWallpaperIfNeeded(force: true)
             return
         }
 
@@ -385,47 +326,69 @@ extension ScreenshotShelfManager {
             fadeInDuration: isCollapsed ? 0.12 : 0.16,
             settleOffset: isCollapsed ? 0 : 4
         )
+        refreshWallpaperIfNeeded(force: true)
     }
 
-    func makeLayout(for screen: NSScreen) -> ScreenshotShelfLayout {
-        let metrics = ScreenshotShelfMetrics()
-        let naturalWidths = cards.map { card -> CGFloat in
+    func makeLayout(
+        for screen: NSScreen,
+        mode requestedMode: ScreenshotShelfMode? = nil
+    ) -> ScreenshotShelfLayout {
+        let resolvedMode = requestedMode ?? modeState.mode
+        let effectiveAppearance: ScreenshotShelfIdleAppearance =
+            anchor.isVertical ? .tongue : idleAppearance
+        let cardAspects = cards.map { card -> CGFloat in
             guard card.imagePixelSize.width > 0, card.imagePixelSize.height > 0 else {
-                return cardHeight * 4 / 3
+                return 4.0 / 3.0
             }
-            return cardHeight * card.imagePixelSize.width / card.imagePixelSize.height
+            return card.imagePixelSize.width / card.imagePixelSize.height
         }
         let visible = ScreenshotShelfGeometry.effectiveVisibleFrame(
             visibleFrame: screen.visibleFrame,
-            screenFrame: screen.frame
+            screenFrame: screen.frame,
+            reservingMenuBarReveal: false
         )
-        let fitted = ScreenshotShelfGeometry.fittedCardWidths(
-            naturalWidths: naturalWidths,
-            availableWidth: visible.width,
-            metrics: metrics
-        )
-        let expandedFrame = ScreenshotShelfGeometry.panelFrame(
-            visibleFrame: visible,
-            cardWidths: fitted,
+        // The tongue must start on the bar's real bottom, not merely on `visibleFrame.maxY`.
+        // Side shelves keep their existing screen-edge seam.
+        let seamBottom: CGFloat? =
+            anchor.edge == .top
+            ? (MenuBarGeometry.bottom(for: screen) ?? screen.visibleFrame.maxY)
+            : nil
+        // Use the manager's refreshed value rather than re-reading defaults here: a half-applied
+        // external write must not pair a new surface style with the cached material/shadow fields.
+        let style = shelfSurfaceStyle
+        let composition = ScreenshotShelfComposer.compose(
+            cardAspects: cardAspects,
             cardHeight: cardHeight,
+            visibleFrame: visible,
             anchor: anchor,
-            metrics: metrics
+            mode: resolvedMode,
+            idleAppearance: effectiveAppearance,
+            seamBottom: seamBottom,
+            surfaceStyle: style
         )
-        let frame =
-            modeState.mode == .collapsed
-            ? ScreenshotShelfGeometry.collapsedFrame(expandedFrame: expandedFrame)
-            : expandedFrame
+        let shadow = ScreenshotShelfShadow.resolve(
+            surfaceStyle: style,
+            shadowEnabled: shelfShadow,
+            mode: resolvedMode,
+            strength: shelfShadowStrength
+        )
         return ScreenshotShelfLayout(
             cards: cards,
-            cardWidths: fitted,
-            panelFrame: frame,
+            cardWidths: composition?.cardWidths ?? [],
+            panelFrame: composition?.panelFrame ?? .zero,
             cardHeight: cardHeight,
             imageOpacity: imageOpacity,
             locale: AppLocalization.locale(in: defaults),
-            metrics: metrics,
+            metrics: composition?.metrics ?? .preset(for: effectiveAppearance),
             anchor: anchor,
             showsCountBadge: showsCountBadge,
-            mode: modeState.mode
+            idleAppearance: composition?.idleAppearance ?? effectiveAppearance,
+            mode: resolvedMode,
+            material: shelfMaterial,
+            surfaceStyle: style,
+            shadow: shadow,
+            castsShadow: shelfShadow,
+            blurRadius: shelfBlurRadius
         )
     }
 
@@ -436,7 +399,11 @@ extension ScreenshotShelfManager {
         panel.assertSharingType()
         dragOverlayController.cancel()
         dragOverlayController.prewarm()
+        refreshWallpaperIfNeeded()
         isDisplayHandoff = false
+        // A fresh show draws its cards immediately; only the tongue morph hides them for the
+        // glass spring, and a hidden row left over from a previous morph must not survive here.
+        showCardRowImmediately()
 
         if immediate {
             presentationGeneration &+= 1
@@ -447,10 +414,10 @@ extension ScreenshotShelfManager {
             panel.prepareForDisplay()
             phase = .visible
             installClickDismissMonitorIfNeeded()
+            // The re-arm is owned by the reconcile below; calling it here as well would start a
+            // second cooldown that cancels the first one's deadline.
+            reconcileShelfInput()
             scheduleCollapseIfNeeded()
-            if modeState.mode == .collapsed {
-                scheduleArmExpansion()
-            }
             startDisplayFollower()
             return
         }
@@ -480,12 +447,10 @@ extension ScreenshotShelfManager {
                     generation == self.presentationGeneration
                 else { return }
                 self.phase = .visible
+                self.reconcileShelfInput()
                 panel.alphaValue = 1
                 panel.assertSharingType()
                 self.startDisplayFollower()
-                if self.modeState.mode == .collapsed {
-                    self.scheduleArmExpansion()
-                }
                 if let pending = self.pendingLayout {
                     self.pendingLayout = nil
                     if pending.mode != self.viewModel.layout.mode {
@@ -515,6 +480,7 @@ extension ScreenshotShelfManager {
             phase = .hidden
             resetPointerState()
             removeGlobalMonitor()
+            reconcileShelfInput()
             return
         }
         if !immediate, phase == .disappearing { return }
@@ -530,6 +496,7 @@ extension ScreenshotShelfManager {
             phase = .hidden
             pendingLayout = nil
             resetPointerState()
+            reconcileShelfInput()
             return
         }
 
@@ -553,6 +520,7 @@ extension ScreenshotShelfManager {
                 self.phase = .hidden
                 self.pendingLayout = nil
                 self.resetPointerState()
+                self.reconcileShelfInput()
                 self.publishState()
             }
         }
@@ -572,6 +540,7 @@ extension ScreenshotShelfManager {
         pendingLayout = nil
         resetPointerState()
         removeGlobalMonitor()
+        reconcileShelfInput()
         NSCursor.arrow.set()
     }
 
@@ -581,15 +550,57 @@ extension ScreenshotShelfManager {
     }
 
     func applyFrame(_ frame: CGRect) {
-        guard let panel, phase == .visible, !isDisplayHandoff, panel.frame != frame else { return }
-        if panel.frame.size != frame.size {
-            panel.setFrame(frame, display: true)
-        } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        guard let panel, phase == .visible, !isDisplayHandoff else { return }
+        // Runs before the early return: a frame that already matches still ends a presentation
+        // change (a mode morph, a preference edit) and the input state must follow it.
+        reconcileShelfInput()
+        guard panel.frame != frame else { return }
+        // The outline is drawn from the view's bounds, so an animated size change *is* the
+        // tongue growing into the panel. Snapping the frame would throw that away.
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.setFrame(frame, display: true)
         } else {
             panel.setFrame(frame, display: true, animate: true)
         }
         panel.assertSharingType()
+    }
+
+    /// Re-establishes the pointer state the shelf's current presentation requires.
+    ///
+    /// One function owns the only piece of input state left: whether the collapsed shelf may
+    /// expand again. The window is always interactive — hover arrives through the panel's own
+    /// tracking area for both surfaces — so there is no click-through or monitor state to apply.
+    /// Every presentation change ends here — show, hide, frame set, tongue morph, crossfade, and
+    /// display handoff — so no path can leave a collapsed shelf unable to reopen.
+    ///
+    /// The expansion re-arm is scheduled, not forced: a collapse clears `isExpansionArmed` and
+    /// this call starts the cooldown that restores it, so the pointer that caused the collapse
+    /// cannot immediately reopen the shelf.
+    func reconcileShelfInput() {
+        let intent = ScreenshotShelfInputPolicy.intent(
+            mode: modeState.mode,
+            usesTongueSurface: viewModel.layout.usesTongueSurface,
+            collapseToRail: collapseToRail,
+            isSettled: phase == .visible,
+            isMenuTracking: isMenuTracking
+        )
+        guard intent.allowsExpansion else { return }
+        clearStaleModeSuppression()
+        if armGate.needsSchedule(isArmed: modeState.isExpansionArmed, now: Date()) {
+            scheduleArmExpansion()
+        }
+    }
+
+    /// Clears a suppression flag that no longer matches the manager's live state.
+    ///
+    /// A suppressed mode state refuses both expansion and collapse, so a flag left over from a
+    /// capture, a recording, or a full-screen app would keep the idle shelf inert. Reconciling it
+    /// only on a real mismatch keeps this from re-basing the idle countdown on every frame update.
+    private func clearStaleModeSuppression() {
+        let suppressed =
+            captureSuppressionCount > 0 || isRecordingShelfHidden || isFullScreenSuppressed
+        guard modeState.isSuppressed != suppressed else { return }
+        modeState.setSuppressed(suppressed, now: Date(), delay: Self.interactionResumeDelay)
     }
 
     func offscreenFrame(for frame: CGRect) -> CGRect {
@@ -622,7 +633,12 @@ extension ScreenshotShelfManager {
             let screen = displayScreen ?? NSScreen.main
         else { return }
 
-        let metrics = ScreenshotShelfMetrics()
+        let metrics =
+            shelfSurfaceStyle == .menuBar
+            ? ScreenshotShelfMetrics.menuBar
+            : ScreenshotShelfMetrics.preset(
+                for: anchor.isVertical ? .tongue : idleAppearance
+            )
         let frame = CGRect(
             x: screen.visibleFrame.maxX + 80,
             y: screen.visibleFrame.maxY + 80,
@@ -639,7 +655,11 @@ extension ScreenshotShelfManager {
             metrics: metrics,
             anchor: anchor,
             showsCountBadge: showsCountBadge,
-            mode: .expanded
+            idleAppearance: metrics.appearance,
+            mode: .expanded,
+            material: shelfMaterial,
+            surfaceStyle: shelfSurfaceStyle,
+            blurRadius: shelfBlurRadius
         )
         let warmPanel = ScreenshotShelfPanel(contentRect: frame, model: viewModel)
         panel = warmPanel

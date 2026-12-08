@@ -34,6 +34,10 @@ public enum ScreenshotShelfSessionDirectoryPolicy {
             let pid = Int32(token),
             pid > 0
         else { return nil }
+        // A legacy `session-<uuid>` name starts with a hex group that is often all digits, so the
+        // leading token alone is not proof of an owner. Only `session-<pid>-<uuid>` is.
+        let rest = remainder[remainder.index(after: separator)...]
+        guard UUID(uuidString: String(rest)) != nil else { return nil }
         return pid
     }
 

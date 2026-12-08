@@ -5,6 +5,7 @@ import Darwin
 import Foundation
 import HistoryCore
 import LibraryCore
+import SharedKit
 
 /// Headless benchmark harness for the unified library.
 ///
@@ -187,13 +188,13 @@ enum LibraryBench {
         try fileManager.createDirectory(at: recordingsRoot, withIntermediateDirectories: true)
         let indexURL =
             recordingsRoot
-            .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
         for index in 0..<options.recordings {
             let sessionID = UUID()
             let sessionRoot =
                 recordingsRoot
-                .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent(sessionID.uuidString.lowercased(), isDirectory: true)
             try fileManager.createDirectory(at: sessionRoot, withIntermediateDirectories: true)
             let ledger = try RecordingSessionLedger(
