@@ -48,6 +48,13 @@ scripts/agent-test.sh scripts/agent-scenarios/audio-smoke.json
 
 ---
 
+## Signing (mandatory)
+
+- Every local build, install, or test instance **must** be signed with the stable identity `SnapGlass Code Signing`.
+- Build with `CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO`, then deep-sign via `scripts/lib/signing.sh` (`open_signing_keychain` → `sign_app` → `close_signing_keychain`), or use `scripts/build.sh --sign`.
+- Never hand over, install, or run an ad-hoc or unsigned build: it changes the bundle identity and makes macOS re-prompt for Screen Recording, Accessibility, and every other TCC grant.
+- The certificate lives at `~/.config/snapglass/signing/`; see `Docs/SIGNING.md` to restore it from 1Password.
+
 ## Code Style
 
 - 遵循 `.swift-format`（格式）和 `.swiftlint.yml`（质量）配置；两者是唯一事实来源，文档不复制配置内容

@@ -60,7 +60,7 @@ extension AgentRunner {
             sessionRoot: recordingRoot,
             indexURL:
                 recordingRoot
-                .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent("recording-index.json"),
             outputDirectory: recordingRoot
         )

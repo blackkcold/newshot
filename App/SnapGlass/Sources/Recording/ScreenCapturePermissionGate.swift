@@ -69,5 +69,5 @@ enum ScreenCapturePermissionCopy {
     /// The one sentence shown when screen recording is off.
     static let deniedKey =
         // swiftlint:disable:next line_length
-        "Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again."
+        "Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again."
 }

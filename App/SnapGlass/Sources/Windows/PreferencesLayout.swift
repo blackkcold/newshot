@@ -19,12 +19,12 @@ enum PreferencesSpacing {
     static let cardPadding: CGFloat = 14
     static let rowGap: CGFloat = 12
     static let cornerRadius: CGFloat = 14
-    static let minCardWidth: CGFloat = 340
+    static let minCardWidth: CGFloat = 296
 
     // MARK: - Responsive window sizing
-    static let minWindowWidth: CGFloat = 660
+    static let minWindowWidth: CGFloat = 700
     static let minWindowHeight: CGFloat = 520
-    static let idealWindowWidth: CGFloat = 900
+    static let idealWindowWidth: CGFloat = 940
     static let idealWindowHeight: CGFloat = 620
     static let minWindowCornerRadius: CGFloat = 14
     static let maxWindowCornerRadius: CGFloat = 30
@@ -110,6 +110,54 @@ struct PreferencesCardHeader<Accessory: View>: View {
 extension PreferencesCardHeader where Accessory == EmptyView {
     init(systemImage: String, title: LocalizedStringKey) {
         self.init(systemImage: systemImage, title: title) { EmptyView() }
+    }
+}
+
+/// A collapsed container for the controls most people never change.
+///
+/// Second-tier settings stay on the same page instead of moving behind a
+/// separate navigation target, but they must not push the common settings off
+/// the first screen. The section is a plain disclosure: the cards inside keep
+/// their own flat Settings surfaces, so nothing is glass inside glass.
+struct PreferencesAdvancedSection<Content: View>: View {
+    let title: LocalizedStringKey
+    let count: Int
+    @State private var isExpanded = false
+    @ViewBuilder var content: Content
+
+    init(
+        title: LocalizedStringKey = "Advanced",
+        count: Int,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.count = count
+        self.content = content()
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            content
+                .padding(.top, 4)
+        } label: {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+
+                Spacer(minLength: 0)
+
+                Text(verbatim: "\(count)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(Color.secondary.opacity(0.12), in: Capsule())
+            }
+            .padding(.horizontal, PreferencesSpacing.cardPadding)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .animation(.easeInOut(duration: 0.18), value: isExpanded)
     }
 }
 

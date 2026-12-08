@@ -339,6 +339,9 @@ final class MockupInspectorPanel: NSPanel {
         titlebarAppearsTransparent = true
         isFloatingPanel = true
         level = .floating
+        // Deliberately outside the developer overlay whitelist: the inspector
+        // must never appear in a screenshot or recording.
+        sharingType = .none
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         contentView = NSHostingView(

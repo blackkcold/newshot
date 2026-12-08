@@ -1,13 +1,16 @@
+import CaptureCore
 import SharedKit
 import SwiftUI
 
 /// A monitor-shaped picker that shows exactly where the floating shelf will appear.
 ///
-/// Three mini shelves sit along the top edge of the preview, just below the menu bar. The shelf
-/// is deliberately top-only: a bottom shelf sits behind the Dock and over window content, which
-/// made the extra options hard to predict and rarely useful.
+/// Three mini shelves sit along the top edge of the preview, just below the menu bar, and two sit
+/// on the vertical edges. The top glyphs follow the configured idle appearance — the old rail line
+/// or the tongue slab — while the side glyphs are always a thick tongue, because a side seam cannot
+/// be drawn as a horizontal rail.
 struct ShelfPositionPicker: View {
     @Binding var selection: ScreenshotShelfAnchor
+    @Binding var appearance: ScreenshotShelfIdleAppearance
 
     @State private var hoveredAnchor: ScreenshotShelfAnchor?
 
@@ -31,18 +34,26 @@ struct ShelfPositionPicker: View {
                 Spacer(minLength: 0)
             }
 
-            HStack(alignment: .top, spacing: 0) {
-                anchorButton(.topLeading)
-                Spacer(minLength: 0)
-                anchorButton(.top)
-                Spacer(minLength: 0)
-                anchorButton(.topTrailing)
+            VStack(spacing: 2) {
+                HStack(alignment: .top, spacing: 0) {
+                    anchorButton(.topLeading)
+                    Spacer(minLength: 0)
+                    anchorButton(.top)
+                    Spacer(minLength: 0)
+                    anchorButton(.topTrailing)
+                }
+                HStack(spacing: 0) {
+                    anchorButton(.leading)
+                    Spacer(minLength: 0)
+                    anchorButton(.trailing)
+                }
+                .padding(.horizontal, 6)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 26)
+            .padding(.top, 22)
             .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(height: 88)
+        .frame(height: 118)
         .overlay {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(Color.secondary.opacity(0.18), lineWidth: 1)
@@ -80,6 +91,8 @@ struct ShelfPositionPicker: View {
             selection = anchor
         } label: {
             MiniShelfGlyph(
+                edge: anchor.edge,
+                appearance: anchor.isVertical ? .tongue : appearance,
                 isSelected: selection == anchor,
                 isHovered: hoveredAnchor == anchor
             )
@@ -99,26 +112,24 @@ struct ShelfPositionPicker: View {
 }
 
 private struct MiniShelfGlyph: View {
+    var edge: ScreenshotShelfEdge = .top
+    var appearance: ScreenshotShelfIdleAppearance = .rail
     let isSelected: Bool
     var isHovered = false
 
     var body: some View {
-        VStack(alignment: .center, spacing: 0) {
-            Rectangle()
-                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.28))
-                .frame(height: 1)
-                .padding(.horizontal, 2)
-
-            HStack(alignment: .top, spacing: 2) {
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(isSelected ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.32))
-                        .frame(width: 7, height: 11)
+        Group {
+            switch edge {
+            case .top:
+                if appearance == .rail {
+                    railGlyph
+                } else {
+                    tongueGlyph
                 }
+            case .leading, .trailing:
+                sideTongueGlyph
             }
-            .padding(.top, 2)
         }
-        .frame(width: 36, height: 20, alignment: .top)
         .padding(5)
         .background {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -136,6 +147,86 @@ private struct MiniShelfGlyph: View {
         .scaleEffect(isHovered && !isSelected ? 1.03 : 1)
         .animation(.easeOut(duration: 0.12), value: isHovered)
         .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    /// The pre-tongue icon: a hairline with three cards hanging below it.
+    private var railGlyph: some View {
+        VStack(alignment: .center, spacing: 0) {
+            Rectangle()
+                .fill(lineColor)
+                .frame(height: 1)
+                .padding(.horizontal, 2)
+
+            HStack(alignment: .top, spacing: 2) {
+                ForEach(0..<3, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(cardColor)
+                        .frame(width: 7, height: 11)
+                }
+            }
+            .padding(.top, 2)
+        }
+        .frame(width: 36, height: 20, alignment: .top)
+    }
+
+    /// A tongue slab growing straight out of the menu bar line.
+    private var tongueGlyph: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(lineColor)
+                .frame(height: 1)
+                .padding(.horizontal, 2)
+
+            TongueShape(
+                tongue: ScreenshotShelfTongue(
+                    width: 30,
+                    height: 10,
+                    topRadius: 4,
+                    bottomRadius: 4
+                )
+            )
+            .fill(cardColor)
+            .frame(width: 30, height: 10)
+        }
+        .frame(width: 36, height: 20, alignment: .top)
+    }
+
+    /// A side shelf is always a thick tongue, not a thin rod.
+    private var sideTongueGlyph: some View {
+        HStack(spacing: 2) {
+            if edge == .trailing { stackedCards }
+            TongueShape(
+                tongue: ScreenshotShelfTongue(
+                    width: 18,
+                    height: 7,
+                    topRadius: 3,
+                    bottomRadius: 3
+                ),
+                edge: edge
+            )
+            .fill(lineColor)
+            .frame(width: 7, height: 18)
+            if edge == .leading { stackedCards }
+        }
+        .frame(width: 36, height: 20)
+    }
+
+    private var stackedCards: some View {
+        VStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                    .fill(cardColor)
+                    .frame(width: 11, height: 4)
+            }
+        }
+    }
+
+    private var lineColor: Color {
+        isSelected ? Color.accentColor : Color.primary.opacity(0.28)
+    }
+
+    private var cardColor: Color {
+        isSelected ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.32)
     }
 
     private var fillColor: Color {

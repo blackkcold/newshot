@@ -121,7 +121,8 @@ if [[ -e "$OUTPUT_DIR" ]]; then
     exit 1
 fi
 
-APP_NAME="SnapGlass"
+APP_NAME="NewShot"
+SCHEME_NAME="SnapGlass"
 DERIVED_DATA_ROOT="${SNAPGLASS_DERIVED_DATA:-.build/DerivedData-release-universal}"
 ARM64_DERIVED_DATA="${DERIVED_DATA_ROOT}-arm64"
 X86_64_DERIVED_DATA="${DERIVED_DATA_ROOT}-x86_64"
@@ -137,7 +138,7 @@ build_architecture() {
     local derived_data="$2"
     echo "▸ Running Release build for v$VERSION ($architecture)"
     xcodebuild -project "SnapGlass.xcodeproj" \
-        -scheme "$APP_NAME" \
+        -scheme "$SCHEME_NAME" \
         -configuration Release \
         -derivedDataPath "$derived_data" \
         -destination "platform=macOS,arch=$architecture" \

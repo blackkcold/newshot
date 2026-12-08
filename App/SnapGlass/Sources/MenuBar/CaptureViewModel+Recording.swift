@@ -127,7 +127,7 @@ enum RecordingAudioPreferenceStore {
     static func pipelineRoots(for directory: URL) -> RecordingPipelineRoots {
         let outputDirectory = directory.standardizedFileURL
         let sessionsDirectory = outputDirectory.appendingPathComponent(
-            ".SnapGlassSessions",
+            ProductPaths.sessionsDirectoryName,
             isDirectory: true
         )
         return RecordingPipelineRoots(

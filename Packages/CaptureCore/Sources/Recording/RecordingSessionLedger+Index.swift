@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SharedKit
 
 /// Facts the pipeline publishes about journal progress, replacing an anonymous tuple.
 struct LedgerProgressFacts: Sendable {
@@ -12,7 +13,7 @@ extension RecordingSessionLedger {
     // MARK: Index persistence
 
     private var recordingRoot: URL {
-        if sessionRoot.deletingLastPathComponent().lastPathComponent == ".SnapGlassSessions" {
+        if sessionRoot.deletingLastPathComponent().lastPathComponent == ProductPaths.sessionsDirectoryName {
             return sessionRoot.deletingLastPathComponent().deletingLastPathComponent()
         }
         return sessionRoot.deletingLastPathComponent()
@@ -219,7 +220,7 @@ extension RecordingSessionLedger {
         } catch {
             throw mapPathError(error)
         }
-        let relative = ".SnapGlassSessions/\(sessionID.uuidString.lowercased())"
+        let relative = "\(ProductPaths.sessionsDirectoryName)/\(sessionID.uuidString.lowercased())"
         let sessionRoot: URL
         do {
             sessionRoot = try RecordingLedgerFileSystem.resolve(relative, under: root)
@@ -316,7 +317,7 @@ extension RecordingSessionLedger {
         } catch {
             throw mapPathError(error)
         }
-        let sessionsDirectory = root.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessionsDirectory = root.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         guard fileManager.value.fileExists(atPath: sessionsDirectory.path) else { return [] }
         do { try RecordingLedgerFileSystem.validateNoSymlink(sessionsDirectory) } catch { throw mapPathError(error) }
         guard RecordingLedgerFileSystem.isDirectory(sessionsDirectory) else {

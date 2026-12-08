@@ -1,5 +1,6 @@
 import CaptureCore
 import Foundation
+import SharedKit
 
 /// Recovery scenario: catalog scan, idempotent adoption, and the real export path.
 ///
@@ -169,7 +170,7 @@ extension AgentRunner {
 
     /// Session directories whose media is entirely zero bytes.
     private static func zeroByteSessionIDs(root: URL) -> Set<UUID> {
-        let sessions = root.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        let sessions = root.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
         guard
             let children = try? FileManager.default.contentsOfDirectory(
                 at: sessions, includingPropertiesForKeys: nil
@@ -196,7 +197,7 @@ extension AgentRunner {
     }
 
     static func journalURL(root: URL, sessionID: UUID) -> URL {
-        root.appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+        root.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent(sessionID.uuidString.lowercased(), isDirectory: true)
             .appendingPathComponent("journal.ndjson")
     }

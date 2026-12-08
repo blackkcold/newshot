@@ -165,8 +165,8 @@ struct PermissionGuideView: View {
 
             Text(
                 LocalizedStringKey(
-                    "Screen capture access is unavailable. Allow SnapGlass to record the screen "
-                        + "in System Settings, then quit and reopen SnapGlass."
+                    "Screen capture access is unavailable. Allow NewShot to record the screen "
+                        + "in System Settings, then quit and reopen NewShot."
                 )
             )
             .font(.caption)

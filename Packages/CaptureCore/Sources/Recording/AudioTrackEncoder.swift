@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import CoreMedia
 import Foundation
+import SharedKit
 
 /// The sealed result of encoding one track role for one segment.
 public struct AudioSealResult: Sendable, Hashable {
@@ -152,7 +153,7 @@ public enum SegmentPortableMetadata {
         item.key = AVMetadataKey.quickTimeMetadataKeyComment as NSString
         item.value = (marker + json) as NSString
         let tempURL = destinationURL.deletingLastPathComponent()
-            .appendingPathComponent(".SnapGlass-\(UUID().uuidString)-embed.m4a")
+            .appendingPathComponent("\(ProductPaths.recordingTemporaryFilePrefix)\(UUID().uuidString)-embed.m4a")
         defer { try? fileManager.removeItem(at: tempURL) }
         guard
             let session = AVAssetExportSession(
@@ -209,7 +210,7 @@ public enum SegmentPortableMetadata {
     private static func readableURL(for url: URL) throws -> URL {
         guard url.pathExtension.lowercased() != "m4a" else { return url }
         let alias = url.deletingLastPathComponent()
-            .appendingPathComponent(".SnapGlass-\(UUID().uuidString)-read.m4a")
+            .appendingPathComponent("\(ProductPaths.recordingTemporaryFilePrefix)\(UUID().uuidString)-read.m4a")
         do { try FileManager.default.linkItem(at: url, to: alias) } catch {
             do { try FileManager.default.copyItem(at: url, to: alias) } catch {
                 throw RecordingSealError.metadataMissing

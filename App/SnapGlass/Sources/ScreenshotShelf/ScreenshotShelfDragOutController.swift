@@ -39,10 +39,20 @@ enum ScreenshotShelfNativeDragGeometry {
 @MainActor
 final class ScreenshotShelfDraggingSource: NSObject, NSDraggingSource {
     private let onEnd: (NSDraggingSession, NSDragOperation) -> Void
+    /// Set by AppKit once the session is really running. A hand-off that never reaches this point
+    /// is rolled back instead of leaving the shelf interaction-locked.
+    private(set) var didBegin = false
 
     init(onEnd: @escaping (NSDraggingSession, NSDragOperation) -> Void) {
         self.onEnd = onEnd
         super.init()
+    }
+
+    func draggingSession(
+        _ session: NSDraggingSession,
+        willBeginAt screenPoint: NSPoint
+    ) {
+        didBegin = true
     }
 
     func draggingSession(
@@ -76,12 +86,16 @@ final class ScreenshotShelfDragOutController {
     private let model: ScreenshotShelfViewModel
     private let exportStore: ScreenshotShelfDragExportStore
     private let dataProvider: (UUID) async throws -> Data?
+    /// Returns the exact bitmap currently under the pointer. Reusing it for the native item
+    /// makes the local-to-native hand-off free of appearance, chrome, and size jumps.
+    private let dragImageProvider: @MainActor (UUID) -> ScreenshotShelfDragGhost?
     private let now: () -> Date
 
     private var handoffActive = false
     private var preparingCaptureID: UUID?
     private var preparationStartedAt: Date?
     private var sessionSource: ScreenshotShelfDraggingSource?
+    private var handoffWatchdog: Task<Void, Never>?
     private var sessionGeneration: UInt64 = 0
     private var lastPointerLocal: CGPoint?
 
@@ -96,12 +110,18 @@ final class ScreenshotShelfDragOutController {
         model: ScreenshotShelfViewModel,
         exportStore: ScreenshotShelfDragExportStore,
         dataProvider: @escaping (UUID) async throws -> Data?,
+        dragImageProvider: @escaping @MainActor (UUID) -> ScreenshotShelfDragGhost? = { _ in nil },
         now: @escaping () -> Date = Date.init
     ) {
         self.model = model
         self.exportStore = exportStore
         self.dataProvider = dataProvider
+        self.dragImageProvider = dragImageProvider
         self.now = now
+    }
+
+    deinit {
+        handoffWatchdog?.cancel()
     }
 
     func attach(panel: ScreenshotShelfPanel) {
@@ -119,12 +139,28 @@ final class ScreenshotShelfDragOutController {
     /// Handles one window event. Returns `true` when the event was consumed.
     func handle(_ event: NSEvent) -> Bool {
         guard let panel, event.window === panel else { return false }
-        guard event.type == .leftMouseDragged else { return false }
+        guard event.type == .leftMouseDragged || event.type == .leftMouseUp else { return false }
+        if event.type == .leftMouseUp {
+            // SwiftUI's DragGesture owns the normal end. This is the fallback for the case where
+            // the panel still receives the up but the gesture has already lost it.
+            if model.dragPreview != nil {
+                model.endDrag()
+            } else if handoffActive, sessionSource?.didBegin != true {
+                rollbackHandoff()
+            }
+            return false
+        }
         return handleDrag(event, panel: panel)
     }
 
     private func handleDrag(_ event: NSEvent, panel: ScreenshotShelfPanel) -> Bool {
         let preview = model.dragPreview
+        // Start encoding/writing the plaintext copy as soon as the drag exists, not when the
+        // pointer has already left. The write is off-main and cached, so the hand-off only has
+        // to create the dragging item and start the session.
+        if let preview {
+            prepareIfNeeded(preview.cardID)
+        }
         let pointer = panel.convertPoint(toScreen: event.locationInWindow)
         let localPointer =
             panel.contentView.map {
@@ -135,8 +171,8 @@ final class ScreenshotShelfDragOutController {
             panelFrame: panel.frame
         )
 
-        // Only hit the file system once the pointer is actually leaving the shelf;
-        // this runs on every mouse-move event.
+        // In-memory lookup only. The file is verified once, immediately before the native
+        // session starts, so a pointer event never stats the cache file.
         var artifact: ScreenshotShelfDragExportStore.Artifact?
         if let preview, isOutside {
             artifact = exportStore.artifact(for: preview.cardID)
@@ -164,21 +200,20 @@ final class ScreenshotShelfDragOutController {
             prepareIfNeeded(preview.cardID)
             return false
         case .beginSession:
-            guard let preview, let artifact else { return false }
-            beginSession(
+            guard let preview, artifact != nil else { return false }
+            return beginSession(
                 preview: preview,
-                artifact: artifact,
                 event: event,
                 panel: panel,
                 pointerLocal: localPointer
             )
-            return true
         }
     }
 
     // MARK: - Preparation
 
     private func prepareIfNeeded(_ captureID: UUID) {
+        guard exportStore.artifact(for: captureID) == nil else { return }
         if preparingCaptureID == captureID,
             let startedAt = preparationStartedAt,
             now().timeIntervalSince(startedAt) < preparationTimeout
@@ -188,62 +223,65 @@ final class ScreenshotShelfDragOutController {
 
         preparingCaptureID = captureID
         preparationStartedAt = now()
+        ScreenshotShelfDragSignpost.emit("PrepareStart")
 
         Task { [weak self] in
+            defer { ScreenshotShelfDragSignpost.emit("PrepareEnd") }
             guard let self else { return }
             guard let data = try? await self.dataProvider(captureID) else { return }
+            // ImageIO header parsing is cheap but still main-thread work; keep the drag-start
+            // event free of it along with the write itself.
+            let identifier = await Task.detached(priority: .utility) {
+                ScreenshotShelfImageTypeIdentifier.identifier(for: data)
+            }.value
             _ = await self.exportStore.prepare(
                 captureID: captureID,
                 data: data,
-                sourceTypeIdentifier: Self.typeIdentifier(for: data)
+                sourceTypeIdentifier: identifier
             )
         }
     }
 
     // MARK: - Session
 
+    @discardableResult
     private func beginSession(
         preview: ScreenshotShelfDragPreview,
-        artifact: ScreenshotShelfDragExportStore.Artifact,
         event: NSEvent,
         panel: ScreenshotShelfPanel,
         pointerLocal: CGPoint
-    ) {
+    ) -> Bool {
+        let signpost = ScreenshotShelfDragSignpost.begin("Handoff")
+        defer { ScreenshotShelfDragSignpost.end("Handoff", signpost) }
+
         guard let view = panel.contentView,
-            let index = model.layout.cards.firstIndex(where: { $0.captureID == preview.cardID }),
-            model.layout.cardWidths.indices.contains(index)
+            let card = model.layout.cards.first(where: { $0.captureID == preview.cardID })
         else {
             rollbackLocalHandoff()
-            return
+            return false
         }
 
-        guard
-            let cardSize = ScreenshotShelfNativeDragGeometry.cardSize(
-                at: index,
-                layout: model.layout
-            )
-        else {
-            rollbackLocalHandoff()
-            return
+        // The in-memory artifact is the fast path. Verify the file once, immediately before the
+        // session starts, rather than on every pointer event. If it vanished, drop it and let the
+        // next event prepare a fresh copy.
+        guard let artifact = exportStore.verifiedArtifact(for: preview.cardID) else {
+            prepareIfNeeded(preview.cardID)
+            return false
         }
-        let cardWidth = cardSize.width
-        let cardHeight = cardSize.height
-        let thumbnail = model.layout.cards[index].decodedThumbnail
-        let dragImage = ScreenshotShelfDragImageRenderer.image(
-            thumbnail: thumbnail,
-            cardSize: cardSize
-        )
+        guard let ghost = dragGhost(preview: preview, card: card, panel: panel) else {
+            rollbackLocalHandoff()
+            return false
+        }
 
         let item = NSDraggingItem(pasteboardWriter: artifact.url as NSURL)
         item.setDraggingFrame(
             draggingFrame(
                 preview: preview,
-                cardWidth: cardWidth,
-                cardHeight: cardHeight,
+                ghost: ghost,
                 pointerLocal: pointerLocal,
                 in: view
             ),
-            contents: dragImage
+            contents: ghost.image
         )
 
         // A failed hand-off must not leave a native session running against a
@@ -251,16 +289,55 @@ final class ScreenshotShelfDragOutController {
         // leave it alone; otherwise end the local drag cleanly.
         guard model.handOffDragToNative(cardID: preview.cardID) else {
             rollbackLocalHandoff()
-            return
+            return false
         }
 
         handoffActive = true
         preparingCaptureID = nil
         preparationStartedAt = nil
+        startNativeSession(item: item, event: event, view: view)
+        return true
+    }
 
-        // Capture the identity before starting the session. A synchronous
-        // ended callback is still accepted; a late callback from an older
-        // session is ignored because its generation no longer matches.
+    /// Resolves the image the native session must carry. The overlay's exact bitmap is preferred;
+    /// the AppKit renderer is the fallback when the overlay has not baked one (or failed).
+    private func dragGhost(
+        preview: ScreenshotShelfDragPreview,
+        card: ScreenshotShelfCard,
+        panel: ScreenshotShelfPanel
+    ) -> ScreenshotShelfDragGhost? {
+        if let existing = dragImageProvider(preview.cardID) {
+            return existing
+        }
+        let layout = model.layout
+        let index = layout.cards.firstIndex(where: { $0.captureID == preview.cardID })
+        let cardSize =
+            index.flatMap {
+                ScreenshotShelfNativeDragGeometry.cardSize(at: $0, layout: layout)
+            } ?? CGSize(width: preview.width, height: layout.cardHeight)
+        let content = ScreenshotShelfDragOverlayContent(
+            card: card,
+            cardWidth: cardSize.width,
+            cardHeight: cardSize.height,
+            imageOpacity: layout.imageOpacity,
+            locale: layout.locale,
+            showsHanger: ScreenshotShelfDragOverlayChrome.showsHanger(
+                usesTongueSurface: layout.usesTongueSurface
+            ),
+            hangerHeight: ScreenshotShelfDragOverlayChrome.hangerHeight(
+                usesTongueSurface: layout.usesTongueSurface
+            )
+        )
+        return ScreenshotShelfDragGhostRenderer.fallback(
+            content: content,
+            scale: panel.backingScaleFactor
+        )
+    }
+
+    private func startNativeSession(item: NSDraggingItem, event: NSEvent, view: NSView) {
+        // Capture the identity before starting the session. A synchronous ended callback is still
+        // accepted; a late callback from an older session is ignored because its generation no
+        // longer matches.
         sessionGeneration &+= 1
         let generation = sessionGeneration
         let source = ScreenshotShelfDraggingSource { [weak self] session, operation in
@@ -274,6 +351,30 @@ final class ScreenshotShelfDragOutController {
 
         NSCursor.arrow.set()
         _ = view.beginDraggingSession(with: [item], event: event, source: source)
+
+        // `beginDraggingSession` has no failure return. If AppKit never starts the session (or
+        // the event is no longer valid), the hand-off state would hold the shelf interaction
+        // forever. Verify that the source really began; otherwise restore the card.
+        handoffWatchdog?.cancel()
+        handoffWatchdog = Task { @MainActor [weak self, weak source] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard let self, let source, !Task.isCancelled else { return }
+            guard self.handoffActive, !source.didBegin else { return }
+            self.rollbackHandoff()
+        }
+    }
+
+    private func rollbackHandoff() {
+        handoffWatchdog?.cancel()
+        handoffWatchdog = nil
+        guard handoffActive else { return }
+        handoffActive = false
+        sessionSource = nil
+        preparingCaptureID = nil
+        preparationStartedAt = nil
+        model.endNativeDrag()
+        model.endDrag()
+        NSCursor.arrow.set()
     }
 
     private func rollbackLocalHandoff() {
@@ -292,6 +393,8 @@ final class ScreenshotShelfDragOutController {
     ) {
         guard handoffActive, generation == sessionGeneration else { return }
         handoffActive = false
+        handoffWatchdog?.cancel()
+        handoffWatchdog = nil
 
         // The system defaults to sliding the drag image back to the hand-off
         // point on a cancelled or failed drag. Disable that slide-back; the
@@ -309,23 +412,20 @@ final class ScreenshotShelfDragOutController {
 
     private func draggingFrame(
         preview: ScreenshotShelfDragPreview,
-        cardWidth: CGFloat,
-        cardHeight: CGFloat,
+        ghost: ScreenshotShelfDragGhost,
         pointerLocal: CGPoint,
         in view: NSView
     ) -> CGRect {
-        let padding = ScreenshotShelfDragImageRenderer.padding
-        // The image must replace the local overlay under the pointer. That
-        // origin is the frozen drag start plus the pointer delta; current
-        // layout only supplies the card's current size. Using the current
-        // slot's startX here would make the image jump when a new screenshot
-        // changes the layout mid-drag.
+        // The image must replace the local ghost under the pointer. That origin is the frozen
+        // drag start plus the pointer delta; the current layout only supplies the card's current
+        // size. Using the current slot's startX here would make the image jump when a new
+        // screenshot changes the layout mid-drag.
         let cardOrigin = CGPoint(
             x: preview.startX + preview.translation.width,
-            y: model.layout.cardTopOffset + preview.translation.height
+            y: preview.startY + preview.translation.height
         )
-        // `lastPointerLocal` and this card origin come from the same previous
-        // event, so their difference is the grab point inside the card.
+        // `lastPointerLocal` and this card origin come from the same previous event, so their
+        // difference is the grab point inside the card.
         let rawGrabOffset: CGPoint
         if let lastPointerLocal {
             rawGrabOffset = CGPoint(
@@ -333,26 +433,28 @@ final class ScreenshotShelfDragOutController {
                 y: lastPointerLocal.y - cardOrigin.y
             )
         } else {
-            rawGrabOffset = CGPoint(x: cardWidth / 2, y: cardHeight / 2)
+            rawGrabOffset = CGPoint(
+                x: ghost.cardSize.width / 2,
+                y: ghost.cardSize.height / 2
+            )
         }
-        // A width change can shrink the card under the original grab point.
-        // Clamp so the image stays under the pointer without jumping.
+        // A size change can shrink the card under the original grab point. Clamp so the image
+        // stays under the pointer without jumping.
         let grabOffset = CGPoint(
-            x: min(max(rawGrabOffset.x, 0), cardWidth),
-            y: min(max(rawGrabOffset.y, 0), cardHeight)
+            x: min(max(rawGrabOffset.x, 0), ghost.cardSize.width),
+            y: min(max(rawGrabOffset.y, 0), ghost.cardSize.height)
         )
 
-        let origin = CGPoint(
-            x: pointerLocal.x - grabOffset.x,
-            y: pointerLocal.y - grabOffset.y
+        // `ghost.cardOrigin` is the card's top-left inside the image. Subtract it as well so the
+        // pointer lands on the same point of the card in the native image.
+        let imageOrigin = CGPoint(
+            x: pointerLocal.x - grabOffset.x - ghost.cardOrigin.x,
+            y: pointerLocal.y - grabOffset.y - ghost.cardOrigin.y
         )
-        let imageRect = CGRect(
-            x: origin.x - padding,
-            y: origin.y - padding,
-            width: cardWidth + padding * 2,
-            height: cardHeight + padding * 2
+        return viewRect(
+            fromTopLeft: CGRect(origin: imageOrigin, size: ghost.size),
+            in: view
         )
-        return viewRect(fromTopLeft: imageRect, in: view)
     }
 
     private func localPoint(fromWindow point: NSPoint, in view: NSView) -> CGPoint {

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SharedKit
 
 // MARK: - Tesseract Dynamic Library Bridge
 
@@ -261,7 +262,7 @@ final class TesseractOCREngine: OCRProtocol, @unchecked Sendable {
     // MARK: - 常量
 
     /// Tesseract 语言数据目录的子路径（相对于 Application Support 目录）。
-    private static let tessdataSubpath = "SnapGlass/tessdata"
+    private static let tessdataSubpath = "\(ProductPaths.applicationSupportDirectoryName)/tessdata"
 
     // MARK: - 初始化
 

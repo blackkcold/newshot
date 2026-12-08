@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import SharedKit
 
 /// Errors raised while reserving or publishing a recording output file.
 public enum RecordingOutputTransactionError: Error, Equatable, LocalizedError, Sendable {
@@ -329,7 +330,8 @@ public final class RecordingOutputTransaction {
     /// Reserves a hidden partial file and a unique final MP4 filename.
     ///
     /// The destination directory must already exist. The first final name is
-    /// `SnapGlass_yyyy-MM-dd_HH-mm-ss.mp4`; collisions receive a numeric suffix.
+    /// `ProductPaths.recordingFilePrefix` + `yyyy-MM-dd_HH-mm-ss.mp4`; collisions
+    /// receive a numeric suffix.
     ///
     /// - Parameters:
     ///   - destinationDirectory: Existing directory selected for the recording.
@@ -564,7 +566,7 @@ public final class RecordingOutputTransaction {
         var suffix: Int?
         while true {
             let suffixText = suffix.map { "_\($0)" } ?? ""
-            let baseName = "SnapGlass_\(timestamp)\(suffixText)"
+            let baseName = "\(ProductPaths.recordingFilePrefix)\(timestamp)\(suffixText)"
             let final = directory.appendingPathComponent("\(baseName).mp4")
             guard !fileManager.fileExists(atPath: final.path) else {
                 suffix = (suffix ?? 1) + 1
@@ -572,7 +574,7 @@ public final class RecordingOutputTransaction {
             }
 
             let partial = directory.appendingPathComponent(
-                ".SnapGlass-\(identifierProvider().uuidString).mp4.partial"
+                "\(ProductPaths.recordingTemporaryFilePrefix)\(identifierProvider().uuidString).mp4.partial"
             )
             switch createExclusivePartial(at: partial) {
             case .created:
@@ -642,14 +644,16 @@ public final class RecordingOutputTransaction {
 
             let partial: URL
             let creationResult: ExclusivePartialCreationResult
+            let partialBaseName =
+                ProductPaths.recordingTemporaryFilePrefix + identifierProvider().uuidString
             if let fileExtension {
                 partial = request.destinationDirectory.appendingPathComponent(
-                    ".SnapGlass-\(identifierProvider().uuidString).\(fileExtension).partial"
+                    "\(partialBaseName).\(fileExtension).partial"
                 )
                 creationResult = createExclusivePartial(at: partial)
             } else {
                 partial = request.destinationDirectory.appendingPathComponent(
-                    ".SnapGlass-\(identifierProvider().uuidString).staging",
+                    "\(partialBaseName).staging",
                     isDirectory: true
                 )
                 creationResult = createExclusiveDirectory(at: partial)

@@ -4,6 +4,7 @@
     import CoreImage
     import HistoryCore
     import SharedKit
+    import SurfaceKit
     import SwiftUI
 
     /// Renders the app's real views offscreen into documentation PNGs.
@@ -63,6 +64,9 @@
             )
 
             write(dragComposite(cards: cards, layout: layout), name: "shelf-drag.png", to: directory)
+            writeShelfSurfaceVariants(cards: cards, to: directory)
+            writeShelfMaterialVariants(cards: cards, to: directory)
+            writeShelfThinVariants(cards: cards, to: directory)
             write(render(ocrToastView()), name: "ocr-actions.png", to: directory)
             write(render(actionBarView()), name: "action-bar.png", to: directory)
             write(shareAppearanceImage(), name: "share-appearance.png", to: directory)
@@ -80,143 +84,7 @@
             }
         }
 
-        // MARK: - Shelf
-
-        private static func shelfView(
-            cards: [ScreenshotShelfCard],
-            layout: ScreenshotShelfLayout,
-            configure: (ScreenshotShelfViewModel) -> Void
-        ) -> some View {
-            let model = ScreenshotShelfViewModel(layout: layout)
-            configure(model)
-            return ScreenshotShelfView(model: model)
-        }
-
-        private static func dragComposite(
-            cards: [ScreenshotShelfCard],
-            layout: ScreenshotShelfLayout
-        ) -> CGImage? {
-            let dragged = cards[1]
-            let metrics = layout.metrics
-            let startX = metrics.shadowInset + layout.cardWidths[0] + metrics.cardSpacing
-            let translation = CGSize(width: 22, height: -18)
-            let preview = ScreenshotShelfDragPreview(
-                cardID: dragged.captureID,
-                startIndex: 1,
-                startX: startX,
-                width: layout.cardWidths[1],
-                translation: translation,
-                rotation: -3
-            )
-
-            let shelfModel = ScreenshotShelfViewModel(layout: layout)
-            shelfModel.setDragPreviewForShowcase(preview)
-            shelfModel.setPointerForShowcase(inside: true, location: CGPoint(x: 240, y: 70))
-            guard
-                let shelf = hostedImage(
-                    ScreenshotShelfView(model: shelfModel),
-                    size: layout.panelSize
-                )
-            else { return nil }
-
-            let overlayModel = ScreenshotShelfDragOverlayModel()
-            overlayModel.content = ScreenshotShelfDragOverlayContent(
-                card: dragged,
-                cardWidth: layout.cardWidths[1],
-                cardHeight: layout.cardHeight,
-                imageOpacity: layout.imageOpacity,
-                rotation: preview.rotation,
-                locale: layout.locale
-            )
-            guard let overlay = render(ScreenshotShelfDragOverlayView(model: overlayModel)) else {
-                return nil
-            }
-
-            let cardTopLeft = CGPoint(
-                x: startX + translation.width,
-                y: layout.cardTopOffset + translation.height
-            )
-            return composite(
-                shelf: shelf,
-                overlay: overlay,
-                overlayCardTopLeft: cardTopLeft,
-                scale: 2
-            )
-        }
-
-        private static func composite(
-            shelf: NSImage,
-            overlay: NSImage,
-            overlayCardTopLeft: CGPoint,
-            scale: CGFloat
-        ) -> CGImage? {
-            let topMargin: CGFloat = 96
-            let canvasWidth = shelf.size.width
-            let canvasHeight = shelf.size.height + topMargin
-            let pixelWidth = Int(canvasWidth * scale)
-            let pixelHeight = Int(canvasHeight * scale)
-
-            guard
-                let context = CGContext(
-                    data: nil,
-                    width: pixelWidth,
-                    height: pixelHeight,
-                    bitsPerComponent: 8,
-                    bytesPerRow: 0,
-                    space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                ),
-                let shelfImage = shelf.cgImage(forProposedRect: nil, context: nil, hints: nil),
-                let overlayImage = overlay.cgImage(forProposedRect: nil, context: nil, hints: nil)
-            else { return nil }
-
-            let shelfRect = CGRect(
-                x: 0,
-                y: CGFloat(pixelHeight) - (topMargin + shelf.size.height) * scale,
-                width: shelf.size.width * scale,
-                height: shelf.size.height * scale
-            )
-            context.draw(shelfImage, in: shelfRect)
-
-            let padding = ScreenshotShelfDragOverlayView.padding
-            let cardInsetY = padding + ScreenshotShelfMetrics.hangerHeight
-            let overlayTopLeft = CGPoint(
-                x: overlayCardTopLeft.x - padding,
-                y: topMargin + overlayCardTopLeft.y - cardInsetY
-            )
-            let overlayRect = CGRect(
-                x: overlayTopLeft.x * scale,
-                y: CGFloat(pixelHeight) - (overlayTopLeft.y + overlay.size.height) * scale,
-                width: overlay.size.width * scale,
-                height: overlay.size.height * scale
-            )
-            context.draw(overlayImage, in: overlayRect)
-
-            return context.makeImage()
-        }
-
-        private static func shelfLayout(cards: [ScreenshotShelfCard]) -> ScreenshotShelfLayout {
-            let metrics = ScreenshotShelfMetrics()
-            let cardWidth: CGFloat = 168
-            let cardHeight: CGFloat = 108
-            let widths = Array(repeating: cardWidth, count: cards.count)
-            let size = CGSize(
-                width: metrics.panelWidth(cardWidths: widths),
-                height: metrics.panelHeight(cardHeight: cardHeight)
-            )
-            return ScreenshotShelfLayout(
-                cards: cards,
-                cardWidths: widths,
-                panelFrame: CGRect(origin: .zero, size: size),
-                cardHeight: cardHeight,
-                imageOpacity: PreferenceDefaults.screenshotShelfImageOpacity,
-                locale: Locale(identifier: "zh-Hans"),
-                metrics: metrics,
-                anchor: .top,
-                showsCountBadge: PreferenceDefaults.screenshotShelfShowsCountBadge
-            )
-        }
-
+        // MARK: - Demo cards
         private static func demoCards() -> [ScreenshotShelfCard] {
             (0..<3).map { index in
                 ScreenshotShelfCard(
@@ -233,142 +101,9 @@
             }
         }
 
-        // MARK: - OCR toast
-
-        private static func ocrToastView() -> some View {
-            let message = ToastMessage(
-                message: "文本中发现验证码",
-                type: .info,
-                actionLabel: "复制验证码",
-                action: {}
-            )
-            return ToastView(message: message)
-                .environment(\.colorScheme, .light)
-                .environment(\.locale, Locale(identifier: "zh-Hans"))
-                .padding(32)
-        }
-
-        // MARK: - Action bar mock
-
-        private struct ActionBarItem: Identifiable {
-            let id = UUID()
-            let title: String
-            let symbol: String
-            let shortcut: String
-        }
-
-        private static func actionBarView() -> some View {
-            let items = [
-                ActionBarItem(title: "复制图片", symbol: "doc.on.doc", shortcut: "↵"),
-                ActionBarItem(title: "识别条码", symbol: "qrcode.viewfinder", shortcut: "S"),
-                ActionBarItem(title: "编辑截图", symbol: "pencil.and.outline", shortcut: "E"),
-                ActionBarItem(title: "置顶图片", symbol: "pin", shortcut: "⌘P"),
-            ]
-
-            return HStack(spacing: 16) {
-                ForEach(items) { item in
-                    HStack(spacing: 6) {
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 13, weight: .medium))
-                        Text(item.title)
-                            .font(.system(size: 13, weight: .medium))
-                        Text(item.shortcut)
-                            .font(.system(size: 10, weight: .semibold))
-                            .opacity(0.5)
-                    }
-                }
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(white: 0.16))
-            )
-            .shadow(color: .black.opacity(0.28), radius: 14, y: 7)
-            .environment(\.locale, Locale(identifier: "zh-Hans"))
-            .padding(36)
-        }
-
-        // MARK: - Share appearance
-
-        private static func shareAppearanceImage() -> NSImage? {
-            guard let image = demoEditorImage() else { return nil }
-            let context = EditorCaptureContext.capture(
-                image: image,
-                captureMode: "window",
-                mockupStyle: MockupPreset.ocean.style
-            )
-            let viewModel = EditorViewModel(image: image, context: context)
-            viewModel.inspectorTab = .share
-            viewModel.setShareAppearanceEnabled(true)
-            if let style = viewModel.mockupStyle,
-                let preview = MockupRenderer.render(image, style: style)
-            {
-                viewModel.sharePreview = preview
-                viewModel.sharePreviewState = .ready
-            }
-
-            let defaults = UserDefaults.standard
-            let oldInspector = defaults.object(forKey: PreferenceKeys.editorInspectorVisible)
-            let oldPreview = defaults.object(forKey: PreferenceKeys.editorShareCanvasPreview)
-            defaults.set(true, forKey: PreferenceKeys.editorInspectorVisible)
-            defaults.set(true, forKey: PreferenceKeys.editorShareCanvasPreview)
-            defer {
-                restore(oldInspector, forKey: PreferenceKeys.editorInspectorVisible)
-                restore(oldPreview, forKey: PreferenceKeys.editorShareCanvasPreview)
-            }
-
-            let view = EditorView(viewModel: viewModel, context: context)
-                .environment(\.locale, Locale(identifier: "zh-Hans"))
-            return hostedImage(
-                view,
-                size: CGSize(width: 1280, height: 800),
-                background: .windowBackgroundColor,
-                settle: 0.8
-            )
-        }
-
-        // MARK: - Recording HUD
-
-        private static func recordingStageImage() -> NSImage? {
-            guard let image = demoEditorImage() else { return nil }
-            let model = RecordingControlPanelModel(
-                state: .recording(startedAt: Date().addingTimeInterval(-12)),
-                surfaceOpacity: 1,
-                hoverRestore: false
-            )
-            let actions = RecordingControlPanelActions(
-                onCancel: {},
-                onStop: {},
-                onRetry: {},
-                onReveal: { _ in },
-                onDismiss: {},
-                onHideWhileSaving: {},
-                onCornerChange: { _ in },
-                onToggleAudioDetails: {},
-                onPreview: {},
-                onStopPreview: {},
-                onOpenLatest: { _ in },
-                onOpenRecordings: {},
-                onJoinExport: {}
-            )
-            let view = RecordingStageView(
-                windowImage: nsImage(from: image),
-                model: model,
-                actions: actions
-            )
-            return hostedImage(
-                view,
-                size: CGSize(width: 1200, height: 760),
-                background: .black,
-                settle: 0.2
-            )
-        }
-
         // MARK: - Artwork
 
-        private static func demoThumbnail(index: Int) -> CGImage? {
+        static func demoThumbnail(index: Int) -> CGImage? {
             guard let image = render(DemoThumbnailView(index: index), scale: 1) else { return nil }
             return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         }
@@ -417,10 +152,11 @@
 
         // MARK: - Output
 
-        private static func hostedImage<V: View>(
+        static func hostedImage<V: View>(
             _ view: V,
             size: CGSize,
             background: NSColor = .clear,
+            appearance: NSAppearance? = nil,
             settle: TimeInterval = 0
         ) -> NSImage? {
             let host = NSHostingView(rootView: view)
@@ -434,6 +170,12 @@
                 backing: .buffered,
                 defer: false
             )
+            // A vibrancy view resolves its material against the window's appearance, not against
+            // SwiftUI's `colorScheme`; without this the dark previews would render the light
+            // material and the comparison they exist for would be meaningless.
+            if let appearance {
+                window.appearance = appearance
+            }
             window.isOpaque = background.alphaComponent >= 1
             window.backgroundColor = background
             window.contentView = host
@@ -460,12 +202,12 @@
             return renderer.nsImage
         }
 
-        private static func write(_ image: NSImage?, name: String, to directory: URL) {
+        static func write(_ image: NSImage?, name: String, to directory: URL) {
             guard let image, let data = pngData(from: image) else { return }
             try? data.write(to: directory.appendingPathComponent(name))
         }
 
-        private static func write(_ image: CGImage?, name: String, to directory: URL) {
+        static func write(_ image: CGImage?, name: String, to directory: URL) {
             guard let image, let data = pngData(from: image) else { return }
             try? data.write(to: directory.appendingPathComponent(name))
         }
@@ -477,20 +219,20 @@
             return representation.representation(using: .png, properties: [:])
         }
 
-        private static func pngData(from image: CGImage) -> Data? {
+        static func pngData(from image: CGImage) -> Data? {
             NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         }
 
-        private static func demoEditorImage() -> CGImage? {
+        static func demoEditorImage() -> CGImage? {
             guard let image = render(DemoEditorView(), scale: 1) else { return nil }
             return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
         }
 
-        private static func nsImage(from image: CGImage) -> NSImage {
+        static func nsImage(from image: CGImage) -> NSImage {
             NSImage(cgImage: image, size: CGSize(width: image.width, height: image.height))
         }
 
-        private static func restore(_ value: Any?, forKey key: String) {
+        static func restore(_ value: Any?, forKey key: String) {
             if let value {
                 UserDefaults.standard.set(value, forKey: key)
             } else {
@@ -643,132 +385,6 @@
             else { return nil }
 
             return NSImage(cgImage: cgImage, size: size)
-        }
-    }
-
-    extension ShowcaseImageExporter {
-        /// Demo entry for the library showcase.
-        private struct LibrarySeed {
-            let app: String
-            let title: String
-            let mode: String
-            let minutesAgo: Double
-            let favourite: Bool
-            let text: String
-        }
-
-        /// Renders the unified library with demo entries in the app's real views.
-        private static func libraryImage() -> NSImage? {
-            let model = LibraryViewModel()
-            model.isLoading = false
-            model.isRefreshing = false
-            model.section = .all
-            model.viewMode = .list
-            model.isInspectorPresented = true
-
-            let entries = seedLibrary(model)
-            model.screenshots = entries
-            if let first = entries.first {
-                model.selectedItemID = "shot:\(first.id.uuidString)"
-            }
-
-            let capture = CaptureViewModel()
-            let size = CGSize(width: 1440, height: 900)
-            let content = HStack(alignment: .top, spacing: DS.Space.s10) {
-                LibrarySidebar(viewModel: model)
-                VStack(spacing: 0) {
-                    LibraryHeader(viewModel: model, isWide: true, openInspector: {})
-                    Divider().opacity(0.55)
-                    LibraryContent(
-                        viewModel: model,
-                        captureViewModel: capture,
-                        isInspectorSheetPresented: false
-                    )
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if model.isInspectorPresented, let item = model.selectedItem {
-                    LibraryInspector(viewModel: model, item: item, captureViewModel: capture)
-                        .frame(width: 300)
-                }
-            }
-            .padding(DS.Space.s12)
-            .frame(width: size.width, height: size.height)
-            .background(Rectangle().fill(.ultraThinMaterial))
-
-            return hostedImage(
-                content,
-                size: size,
-                background: NSColor.windowBackgroundColor,
-                settle: 0.8
-            )
-        }
-
-        /// Seeds the showcase library and returns the demo entries in display order.
-        private static func seedLibrary(_ model: LibraryViewModel) -> [HistoryEntry] {
-            let now = Date()
-            var entries: [HistoryEntry] = []
-            for (index, seed) in librarySeeds.enumerated() {
-                guard let thumbnail = demoThumbnail(index: index) else { continue }
-                let fileURL = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("snapglass-showcase-library-\(index).png")
-                if let data = pngData(from: thumbnail) {
-                    try? data.write(to: fileURL, options: .atomic)
-                }
-                let entry = HistoryEntry(
-                    timestamp: now.addingTimeInterval(-seed.minutesAgo * 60),
-                    textContent: seed.text,
-                    ocrConfidence: seed.text.isEmpty ? 0 : 0.96,
-                    captureMode: seed.mode,
-                    sourceAppName: seed.app,
-                    sourceWindowTitle: seed.title,
-                    imagePath: fileURL,
-                    thumbnailPath: fileURL,
-                    isFavourite: seed.favourite,
-                    isProtected: seed.favourite
-                )
-                entries.append(entry)
-                model.thumbnails["shot:\(entry.id.uuidString)"] = nsImage(from: thumbnail)
-            }
-            return entries
-        }
-
-        /// Demo entries shown in the library screenshot.
-        private static var librarySeeds: [LibrarySeed] {
-            [
-                LibrarySeed(
-                    app: "Safari",
-                    title: "NewShot — macOS 截图、滚动截图、OCR 与录屏",
-                    mode: "window",
-                    minutesAgo: 18,
-                    favourite: true,
-                    text: "NewShot — macOS 截图、滚动截图、OCR 与录屏"
-                ),
-                LibrarySeed(
-                    app: "Xcode",
-                    title: "CapturePipeline.swift",
-                    mode: "area",
-                    minutesAgo: 96,
-                    favourite: false,
-                    text: ""
-                ),
-                LibrarySeed(
-                    app: "Finder",
-                    title: "release",
-                    mode: "window",
-                    minutesAgo: 245,
-                    favourite: false,
-                    text: ""
-                ),
-                LibrarySeed(
-                    app: "Figma",
-                    title: "官网首页",
-                    mode: "area",
-                    minutesAgo: 1_560,
-                    favourite: false,
-                    text: ""
-                ),
-            ]
         }
     }
 

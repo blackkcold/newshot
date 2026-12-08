@@ -38,6 +38,14 @@ struct HistoryPreferencesView: View {
     /// must be surfaced instead of silently dropping the change.
     @State private var showsHistoryUnavailable = false
 
+    // Library health is read-only until the user explicitly rebuilds metadata.
+    @State private var libraryHealth: LibraryHealthReport?
+    @State private var isCheckingLibraryHealth = false
+    @State private var isShowingLooseMedia = false
+    @State private var isConfirmingMetadataRebuild = false
+    @State private var didFailMetadataRebuild = false
+    @State private var metadataRebuildNotice: LocalizedStringKey?
+
     private let logger = Logger(category: "preferences")
 
     var body: some View {
@@ -45,17 +53,34 @@ struct HistoryPreferencesView: View {
             PreferencesCardGrid {
                 dashboardCard
 
-                // The legacy history window is gallery-only, so the default
-                // view setting would be a no-op there.
-                if LibraryFeature.isEnabled {
-                    libraryCard
-                }
-
                 retentionCard
 
                 colorHistoryCard
 
                 saveCard
+
+                // Second-tier settings: the default view of the History window,
+                // the library health check, the colour-history limit and the OCR
+                // text switch stay on this page but out of the first screen.
+                PreferencesAdvancedSection(count: 4) {
+                    VStack(spacing: PreferencesSpacing.cardGap) {
+                        // The legacy history window is gallery-only, so the
+                        // default view setting would be a no-op there.
+                        if LibraryFeature.isEnabled {
+                            libraryCard
+                        }
+
+                        libraryHealthCard
+
+                        if colorHistoryEnabled {
+                            colorEntryLimitCard
+                        }
+
+                        if autoSave {
+                            saveFullTextCard
+                        }
+                    }
+                }
             }
         }
         .onAppear {
@@ -108,6 +133,209 @@ struct HistoryPreferencesView: View {
                 text:
                     "Used when the History window opens. A view switch inside the window only lasts for that window."
             )
+        }
+    }
+
+    // MARK: - Library health
+
+    /// Read-only comparison of the folders on disk with what the library reads.
+    ///
+    /// The card does not scan when Settings opens: counting encrypted history
+    /// and every recording root is too much work for a page that is usually
+    /// closed immediately. The only write it can trigger is an explicit
+    /// metadata rebuild, which is confirmed first.
+    private var libraryHealthCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "stethoscope", title: "Library health") {
+                Button("Check now") {
+                    Task { await checkLibraryHealth() }
+                }
+                .controlSize(.small)
+                .disabled(isCheckingLibraryHealth)
+            }
+
+            if isCheckingLibraryHealth {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Scanning…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            } else if let report = libraryHealth {
+                healthRow(
+                    "Screenshots",
+                    verbatimValue: AppLocalization.string(
+                        "%lld entries · %lld readable · %lld images",
+                        report.screenshotEntries,
+                        report.decodableScreenshots,
+                        report.screenshotImages
+                    )
+                )
+
+                healthRow(
+                    "Recordings",
+                    value: "\(report.publishedSessions) published · \(report.unpublishedSessions) pending"
+                )
+
+                HStack(spacing: 8) {
+                    Text("Metadata")
+                        .font(.callout)
+                    Spacer(minLength: 8)
+                    metadataBadge(present: report.metadataFilePresent)
+                }
+
+                if !report.looseMedia.isEmpty {
+                    healthRow("Loose media", value: "\(report.looseMedia.count) file(s)")
+                }
+
+                if !report.legacySupportPaths.isEmpty {
+                    healthRow("Old data", value: "\(report.legacySupportPaths.count) folder(s)")
+                        .help(report.legacySupportPaths.joined(separator: "\n"))
+                }
+
+                Text(verbatim: report.supportPath)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        healthButtons(for: report)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        healthButtons(for: report)
+                    }
+                }
+                .controlSize(.small)
+            } else {
+                PreferencesCardCaption(
+                    text: LocalizedStringKey(
+                        "Checks the screenshot history and recording folders this app reads. "
+                            + "It never changes screenshots or recordings."
+                    )
+                )
+            }
+
+            if didFailMetadataRebuild {
+                Text("The metadata file could not be rebuilt.")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
+
+            if let notice = metadataRebuildNotice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .alert("Rebuild library metadata?", isPresented: $isConfirmingMetadataRebuild) {
+            Button("Cancel", role: .cancel) {}
+            Button("Rebuild") {
+                Task { await rebuildLibraryMetadata() }
+            }
+        } message: {
+            Text(
+                LocalizedStringKey(
+                    "This creates an empty recording-library.json. Titles, favourites, tags and notes "
+                        + "are not restored. Recording files are not changed. "
+                        + "An existing file is backed up first."
+                )
+            )
+        }
+        .sheet(isPresented: $isShowingLooseMedia) {
+            LibraryLooseMediaSheet(items: libraryHealth?.looseMedia ?? [])
+        }
+    }
+
+    private func healthRow(_ label: LocalizedStringKey, value: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.callout)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// A health row whose value is already localized and formatted (for a multi-value format
+    /// string such as `%lld entries · %lld readable · %lld images`).
+    private func healthRow(_ label: LocalizedStringKey, verbatimValue: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.callout)
+            Spacer(minLength: 8)
+            Text(verbatim: verbatimValue)
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func metadataBadge(present: Bool) -> some View {
+        Text(present ? LocalizedStringKey("present") : LocalizedStringKey("missing"))
+            .font(.caption.weight(.medium))
+            .foregroundStyle(present ? Color.secondary : Color.orange)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(
+                (present ? Color.secondary : Color.orange).opacity(0.12),
+                in: Capsule()
+            )
+    }
+
+    @ViewBuilder
+    private func healthButtons(for report: LibraryHealthReport) -> some View {
+        Button("Reveal data folder") {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: report.supportPath)])
+        }
+        if !report.metadataFilePresent {
+            Button("Rebuild metadata") {
+                isConfirmingMetadataRebuild = true
+            }
+        }
+        if !report.looseMedia.isEmpty {
+            Button("Show loose media") {
+                isShowingLooseMedia = true
+            }
+        }
+    }
+
+    private func checkLibraryHealth(clearsNotice: Bool = true) async {
+        isCheckingLibraryHealth = true
+        didFailMetadataRebuild = false
+        if clearsNotice {
+            metadataRebuildNotice = nil
+        }
+        defer { isCheckingLibraryHealth = false }
+
+        let roots = RecordingExportRoots.current().map {
+            LibraryRoot(kind: $0.kind, root: $0.root, indexURL: $0.indexURL)
+        }
+        libraryHealth = await LibraryHealthService(recordingRoots: roots).check()
+    }
+
+    private func rebuildLibraryMetadata() async {
+        didFailMetadataRebuild = false
+        metadataRebuildNotice = nil
+        do {
+            let outcome = try await LibraryMetadataRebuilder().rebuildIfNeeded()
+            switch outcome {
+            case .created:
+                metadataRebuildNotice =
+                    "Metadata file created. Titles, favourites, tags and notes start empty."
+            case .replacedEmpty:
+                metadataRebuildNotice =
+                    "Metadata file rebuilt. The previous file was backed up next to it."
+            case .skippedExisting:
+                metadataRebuildNotice =
+                    "Existing metadata already has content and was left unchanged."
+            }
+            await checkLibraryHealth(clearsNotice: false)
+        } catch {
+            didFailMetadataRebuild = true
         }
     }
 
@@ -178,13 +406,19 @@ struct HistoryPreferencesView: View {
 
     private var saveCard: some View {
         PreferencesCard {
+            PreferencesCardHeader(systemImage: "square.and.arrow.down", title: "Save")
+
             Toggle("Auto-save captures to history", isOn: $autoSave)
                 .help("Automatically save screenshots and thumbnails to local encrypted history")
+        }
+    }
 
-            if autoSave {
-                Toggle("Save full OCR text", isOn: $saveFullText)
-                    .help("Store complete OCR text in encrypted history entries. Off stores an empty text field.")
-            }
+    private var saveFullTextCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "text.viewfinder", title: "OCR Text")
+
+            Toggle("Save full OCR text", isOn: $saveFullText)
+                .help("Store complete OCR text in encrypted history entries. Off stores an empty text field.")
         }
     }
 
@@ -194,19 +428,6 @@ struct HistoryPreferencesView: View {
 
             Toggle("Record picked colors", isOn: $colorHistoryEnabled)
                 .help("Record colors copied with the area or editor color picker")
-
-            if colorHistoryEnabled {
-                TriValueControl(
-                    title: "Maximum color entries",
-                    unit: "items",
-                    presets: [50, 100, 200, 500],
-                    range: 10...5_000,
-                    value: colorHistoryMaxItems
-                ) { newValue in
-                    colorHistoryMaxItems = newValue
-                    storedColorHistoryMaxItems = newValue
-                }
-            }
 
             Button(role: .destructive) {
                 isClearingColors = true
@@ -225,6 +446,26 @@ struct HistoryPreferencesView: View {
             }
         } message: {
             Text("This will permanently delete all color entries.")
+        }
+    }
+
+    /// The colour-history limit. It lives in Advanced because most people never
+    /// change it, while recording colours and clearing them stay on the first
+    /// screen.
+    private var colorEntryLimitCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "eyedropper", title: "Color History")
+
+            TriValueControl(
+                title: "Maximum color entries",
+                unit: "items",
+                presets: [50, 100, 200, 500],
+                range: 10...5_000,
+                value: colorHistoryMaxItems
+            ) { newValue in
+                colorHistoryMaxItems = newValue
+                storedColorHistoryMaxItems = newValue
+            }
         }
     }
 
@@ -295,5 +536,82 @@ struct HistoryPreferencesView: View {
             : storedRetentionDays
         maxItems = storedMaxItems
         storageSize = storedStorageSize
+    }
+}
+
+// MARK: - Loose media
+
+/// Lists audio and video files that exist under a recording root but are not
+/// part of the library. It only reveals them in Finder.
+private struct LibraryLooseMediaSheet: View {
+    let items: [LibraryLooseMedia]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
+            Text("Loose media")
+                .font(.headline)
+            Text(
+                LocalizedStringKey(
+                    "Audio and video files under the recording folders that the library does not list. "
+                        + "Nothing is moved or deleted."
+                )
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if items.isEmpty {
+                Text("No loose media files were found.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(items) { item in
+                            HStack(spacing: 10) {
+                                Image(systemName: item.kind == .audio ? "waveform" : "film")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 18)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.url.lastPathComponent)
+                                        .font(.callout)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Text(verbatim: detailText(for: item))
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer(minLength: 8)
+                                Button("Reveal") {
+                                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                                }
+                                .controlSize(.small)
+                            }
+                            .padding(.vertical, 7)
+                            Divider()
+                        }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+
+            HStack {
+                Spacer()
+                Button("Done") {
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(PreferencesSpacing.pagePadding)
+        .frame(width: 560, height: 420)
+    }
+
+    private func detailText(for item: LibraryLooseMedia) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: item.byteSize, countStyle: .file)
+        guard let date = item.modifiedAt else { return size }
+        return "\(size) · \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 }

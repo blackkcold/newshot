@@ -43,6 +43,9 @@ final class ScreenshotShelfManager {
         exportStore: dragExportStore,
         dataProvider: { [weak self] captureID in
             try await self?.presentedData(for: captureID)
+        },
+        dragImageProvider: { [weak self] cardID in
+            self?.dragOverlayController.ghost(for: cardID)
         }
     )
     lazy var keyboardController = ScreenshotShelfKeyboardController(
@@ -63,7 +66,20 @@ final class ScreenshotShelfManager {
     var modeState = ScreenshotShelfModeState()
     var collapseTask: Task<Void, Never>?
     var dwellTask: Task<Void, Never>?
+    /// Cancellation handle for the pending re-arm task. It is not the cooldown's state: the
+    /// `armGate` below owns the deadline, so a finished task can never read as "already armed".
     var armExpansionTask: Task<Void, Never>?
+    var armGate = ScreenshotShelfArmGate()
+    /// Identifies the cooldown `armExpansionTask` belongs to, so a cancelled task can never clear
+    /// the cooldown a newer schedule just started.
+    var armGeneration: UInt64 = 0
+    /// When the tongue's card row may appear while the glass is still growing.
+    var cardReveal = ScreenshotShelfCardReveal()
+    /// Cancellation handle for the pending card-row reveal.
+    var cardRevealTask: Task<Void, Never>?
+    /// Identifies the reveal `cardRevealTask` belongs to, so a cancelled task can never reveal a
+    /// row that a newer collapse has already hidden.
+    var cardRevealGeneration: UInt64 = 0
     var isMenuTracking = false
     /// The display the shelf is committed to. Updated by a capture (when the shelf is
     /// hidden), by a manual show, and by the pointer-display follower.
@@ -77,12 +93,39 @@ final class ScreenshotShelfManager {
     var imageOpacity: Double
     var anchor: ScreenshotShelfAnchor
     var collapseToRail: Bool
+    /// Whether the collapsed rail shows the waiting-capture count.
     var showsCountBadge: Bool
+    /// Idle appearance configured in Settings; side anchors always render the tongue.
+    var idleAppearance: ScreenshotShelfIdleAppearance
+    /// Glass material configured in Settings.
+    var shelfMaterial: ScreenshotShelfMaterial
+    /// Tongue surface treatment configured in Settings.
+    var shelfSurfaceStyle: ScreenshotShelfSurfaceStyle
+    /// Whether the shelf's glass casts a dropshadow, configured in Settings.
+    var shelfShadow: Bool
+    /// Frost: the glass blur radius in points, configured in Settings.
+    var shelfBlurRadius: CGFloat
+    /// Multiplier applied to the drop shadow opacity, configured in Settings.
+    var shelfShadowStrength: Double
+    /// The wallpaper-only snapshot for the Menu Bar surface. See
+    /// `ScreenshotShelfManager+Wallpaper.swift` for the refresh policy.
+    var wallpaperSnapshot: ShelfWallpaperSnapshot?
+    /// Identifies the current wallpaper capture; results from an older generation are discarded.
+    var wallpaperGeneration: UInt64 = 0
+    var wallpaperCaptureTask: Task<Void, Never>?
+    var wallpaperWatchdogTask: Task<Void, Never>?
+    var wallpaperRefreshTask: Task<Void, Never>?
+    var isWallpaperCaptureInFlight = false
     var captureSuppressionCount = 0
     var isRecordingActive = false
     var isRecordingShelfHidden = false
     var isFullScreenSuppressed = false
     var isEditingSuppressed = false
+    /// System refreshes that arrived during a card drag. Running them mid-drag would put a
+    /// synchronous WindowServer window-list query or a wallpaper/layout rebuild on the pointer
+    /// path; they are replayed once the drag releases the interaction.
+    var pendingFullScreenSuppressionRefresh = false
+    var pendingWallpaperRefresh = false
 
     /// 全屏抑制判定缝。生产代码走 `ScreenshotShelfScreenResolver`；
     /// 测试进程里真实枚举取决于「谁恰好在最前」，因此允许注入可重复的判定。
@@ -157,6 +200,12 @@ final class ScreenshotShelfManager {
         anchor = ScreenshotShelfPreferences.anchor(in: defaults)
         collapseToRail = ScreenshotShelfPreferences.collapseToRail(in: defaults)
         showsCountBadge = ScreenshotShelfPreferences.showsCountBadge(in: defaults)
+        idleAppearance = ScreenshotShelfPreferences.idleAppearance(in: defaults)
+        shelfMaterial = ScreenshotShelfPreferences.material(in: defaults)
+        shelfSurfaceStyle = ScreenshotShelfPreferences.surfaceStyle(in: defaults)
+        shelfShadow = ScreenshotShelfPreferences.castsShadow(in: defaults)
+        shelfBlurRadius = CGFloat(ScreenshotShelfPreferences.blurRadius(in: defaults))
+        shelfShadowStrength = ScreenshotShelfPreferences.shadowStrength(in: defaults)
         viewModel.delegate = self
         viewModel.onPointerInsideChanged = { [weak self] inside in
             self?.handlePointerInside(inside)
@@ -176,6 +225,9 @@ final class ScreenshotShelfManager {
             schedulePrewarm()
         }
         refreshPresentation(immediate: true)
+        if shelfSurfaceStyle == .menuBar {
+            refreshWallpaperIfNeeded()
+        }
         #if DEBUG
             if observesSystemEvents {
                 ShowcaseShelfSeeder.schedule(manager: self)
@@ -233,6 +285,9 @@ final class ScreenshotShelfManager {
         // not inherit a stale suppression value.
         refreshFullScreenSuppression()
         refreshPresentation()
+        // The new card can widen the expanded panel; the snapshot captured before it may no longer
+        // cover the surface. The key comparison inside the helper decides whether to recapture.
+        refreshWallpaperIfNeeded()
         let presented = presentedImage ?? image
         enqueuePreview(presented, captureID: captureID)
         enqueueAssetWrite(original: image, presented: presented, captureID: captureID)
@@ -384,6 +439,10 @@ final class ScreenshotShelfManager {
     }
 
     func beginCaptureSuppression() {
+        // Developer diagnostic: leave the shelf on screen so a still capture can
+        // photograph NewShot's own chrome. Recordings never use this path and keep
+        // excluding the shelf through their content filter.
+        guard !OverlayCapturePolicy.showsOwnOverlaysInScreenshots else { return }
         captureSuppressionCount += 1
         guard captureSuppressionCount == 1 else {
             updateModeSuppression()
@@ -395,6 +454,7 @@ final class ScreenshotShelfManager {
     }
 
     func endCaptureSuppression() {
+        guard !OverlayCapturePolicy.showsOwnOverlaysInScreenshots else { return }
         guard captureSuppressionCount > 0 else { return }
         captureSuppressionCount -= 1
         guard captureSuppressionCount == 0 else {
@@ -480,61 +540,6 @@ final class ScreenshotShelfManager {
             return 1
         }
         return displayScale
-    }
-
-    /// Bytes the user sees and drags: the presented image when a mockup is
-    /// applied, otherwise the raw capture. The session store keeps the raw
-    /// original for history/re-edit.
-    func presentedData(for captureID: UUID) async throws -> Data? {
-        if let artifact = await dragExportStore.awaitArtifact(for: captureID) {
-            return try Data(contentsOf: artifact.url)
-        }
-        if let style = cardsByID[captureID]?.mockupStyle,
-            let rawData = try await originalData(for: captureID),
-            let raw = NSImage(data: rawData)?.cgImage(
-                forProposedRect: nil,
-                context: nil,
-                hints: nil
-            ),
-            let rendered = await Task.detached(
-                priority: .userInitiated,
-                operation: {
-                    MockupRenderer.render(raw, style: style)
-                }
-            ).value,
-            let assets = await Task.detached(
-                priority: .utility,
-                operation: {
-                    ScreenshotShelfAssetEncoder.encode(rendered)
-                }
-            ).value
-        {
-            return assets.originalData
-        }
-        return try await originalData(for: captureID)
-    }
-
-    func originalData(for captureID: UUID) async throws -> Data? {
-        guard let entry = state.entries.first(where: { $0.captureID == captureID }) else { return nil }
-        if let historyID = entry.historyID {
-            guard let history = HistoryActor.shared else {
-                throw ScreenshotShelfAssetError.historyUnavailable
-            }
-            return try await history.imageData(for: historyID)
-        }
-        guard let sessionStore else {
-            throw ScreenshotShelfAssetError.sessionStorageUnavailable
-        }
-        return try await sessionStore.originalData(for: captureID)
-    }
-
-    func reportFeedback(captureID: UUID, message: ScreenshotShelfMessage, isError: Bool = false) {
-        guard var card = cardsByID[captureID] else { return }
-        card.feedbackMessage = message
-        if isError { card.errorMessage = message }
-        cardsByID[captureID] = card
-        synchronizeCards()
-        schedulePresentationUpdate()
     }
 
     /// Hands the settled pointer display over to the shelf with a short crossfade.

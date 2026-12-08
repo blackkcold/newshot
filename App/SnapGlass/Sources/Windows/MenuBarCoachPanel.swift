@@ -5,7 +5,7 @@ import SwiftUI
 
 /// What the menu-bar coach says.
 public enum MenuBarCoachContent: Equatable, Sendable {
-    /// "SnapGlass is up here": shown after the guide closes.
+    /// "NewShot is up here": shown after the guide closes.
     case location
     /// "You're set, press ⌘⇧1": shown when screen permission is granted.
     case tutorial(shortcut: String)
@@ -68,7 +68,7 @@ final class MenuBarCoachPanel: NSPanel {
         // begin in a full-screen space, and a panel that cannot join it would be
         // invisible exactly when the user needs the explanation.
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         isMovableByWindowBackground = false
 
         let view = MenuBarCoachView(
@@ -174,7 +174,7 @@ final class MenuBarCoachPanel: NSPanel {
             display: false
         )
         orderFrontRegardless()
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         RecordingWindowExclusionRegistry.shared.register(self)
 
         dismissTask?.cancel()
@@ -362,7 +362,7 @@ struct MenuBarCoachView: View {
     /// by the time the coach appears, so reopening it would contradict the state.
     private var cardBody: some View {
         VStack(alignment: .leading, spacing: DS.Space.s8) {
-            Text(LocalizedStringKey("SnapGlass is in the menu bar, top right."))
+            Text(LocalizedStringKey("NewShot is in the menu bar, top right."))
                 .font(DS.Typography.bodyStrong)
                 .fixedSize(horizontal: false, vertical: true)
             Text(LocalizedStringKey("Your menu bar is crowded, so its icon may be hidden."))
@@ -399,7 +399,7 @@ struct MenuBarCoachView: View {
     /// Localization key for the panel's headline.
     private var headline: String {
         switch content {
-        case .location: "SnapGlass is up here"
+        case .location: "NewShot is up here"
         case .tutorial: "You're set — try a capture"
         }
     }
@@ -407,7 +407,7 @@ struct MenuBarCoachView: View {
     /// Localization key for the panel's subtitle.
     private var subtitle: String {
         switch content {
-        case .location: "The SnapGlass icon in the menu bar opens everything."
+        case .location: "The NewShot icon in the menu bar opens everything."
         case .tutorial(let shortcut): "Press %@ anywhere to grab part of the screen."
         }
     }

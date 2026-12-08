@@ -144,6 +144,9 @@ final class WindowSelectionPanel: NSPanel {
         // heading is rendered entirely by the custom label in `makeContentView()`.
         isFloatingPanel = true
         level = .floating
+        // This picker stays out of every capture, including the developer
+        // overlay diagnostic: it is not part of the overlay whitelist.
+        sharingType = .none
         backgroundColor = .clear
         isOpaque = false
         hasShadow = true

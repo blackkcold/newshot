@@ -30,7 +30,6 @@ struct PreferenceKeysTests {
             PreferenceKeys.historyAutoSave,
             PreferenceKeys.historySaveFullText,
             PreferenceKeys.developerMode,
-            PreferenceKeys.engineComparison,
         ]
 
         #expect(Set(keys).count == keys.count)

@@ -1,5 +1,6 @@
 import CaptureCore
 import Foundation
+import SharedKit
 
 /// Assertions attached to one agent scenario report.
 struct AgentScenarioExpect: Codable, Equatable, Sendable {
@@ -140,6 +141,139 @@ struct AgentScreenExpect: Codable, Equatable, Sendable {
     }
 }
 
+/// The usable screen frame a shelf scenario lays itself out in (AppKit, bottom-left origin).
+///
+/// The JSON keys stay `x` and `y`, so existing scenario files keep parsing unchanged.
+struct AgentShelfScreen: Codable, Equatable, Sendable {
+    /// Left edge in points.
+    var originX: Double
+    /// Bottom edge in points.
+    var originY: Double
+    var width: Double
+    var height: Double
+
+    private enum CodingKeys: String, CodingKey {
+        case originX = "x"
+        case originY = "y"
+        case width
+        case height
+    }
+}
+
+/// A pure-geometry shelf layout exercise: no window, no capture, no pixels.
+///
+/// The scenario rebuilds the frames the production shelf would use for a screen and a set of
+/// captures, then asserts the drawn outline's geometry and hit test. Nothing here observes the
+/// real screen, so a run is fully deterministic and can never ask for a capture permission.
+struct AgentShelfScenario: Codable, Equatable, Sendable {
+    /// One capture's natural pixel size; only its aspect ratio drives the card width.
+    struct Card: Codable, Equatable, Sendable {
+        var width: Double
+        var height: Double
+    }
+
+    /// Screen frame the panel must stay inside.
+    var screen: AgentShelfScreen
+    /// Captures the shelf holds, in display order.
+    var cards: [Card]
+    /// Screen anchor: `top`, `topLeading`, `topTrailing`, `leading`, or `trailing`.
+    var anchor: String
+    /// Card height in points, as configured in Settings.
+    var cardHeight: Double
+    /// `expanded` for the grown panel, `collapsed` for the idle rail or tongue.
+    var mode: String
+    /// `rail` or `tongue`; side anchors always use the tongue.
+    var appearance: String
+    /// Extra card rows to measure against the glass, besides `cards`.
+    var cardRows: [CardSet]?
+    /// Drives the collapse/expand state machine through one reopen cycle.
+    var reopen: Reopen?
+
+    /// A named capture set measured as its own card row.
+    struct CardSet: Codable, Equatable, Sendable {
+        /// Human-readable name used in the report's check names.
+        var name: String
+        /// Captures the row holds, in display order.
+        var cards: [Card]
+    }
+
+    /// The timings a reopen cycle uses; defaults are the shipping constants.
+    struct Reopen: Codable, Equatable, Sendable {
+        /// Seconds the pointer must stay away before the shelf folds.
+        var collapseDelaySeconds: Double
+        /// Seconds the collapsed shelf waits before hover may expand it again.
+        var cooldownSeconds: Double
+        /// Seconds the pointer must rest on the idle tongue before it expands.
+        var dwellSeconds: Double
+    }
+
+    init(
+        screen: AgentShelfScreen,
+        cards: [Card],
+        anchor: String = ScreenshotShelfAnchor.top.rawValue,
+        cardHeight: Double = PreferenceDefaults.screenshotShelfCardHeight,
+        mode: String = ScreenshotShelfMode.expanded.rawValue,
+        appearance: String = PreferenceDefaults.screenshotShelfIdleAppearance,
+        cardRows: [CardSet]? = nil,
+        reopen: Reopen? = nil
+    ) {
+        self.screen = screen
+        self.cards = cards
+        self.anchor = anchor
+        self.cardHeight = cardHeight
+        self.mode = mode
+        self.appearance = appearance
+        self.cardRows = cardRows
+        self.reopen = reopen
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case screen
+        case cards
+        case anchor
+        case cardHeight
+        case mode
+        case appearance
+        case cardRows
+        case reopen
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        screen = try values.decode(AgentShelfScreen.self, forKey: .screen)
+        cards = try values.decode([Card].self, forKey: .cards)
+        anchor =
+            try values.decodeIfPresent(String.self, forKey: .anchor)
+            ?? ScreenshotShelfAnchor.top.rawValue
+        cardHeight =
+            try values.decodeIfPresent(Double.self, forKey: .cardHeight)
+            ?? PreferenceDefaults.screenshotShelfCardHeight
+        mode =
+            try values.decodeIfPresent(String.self, forKey: .mode)
+            ?? ScreenshotShelfMode.expanded.rawValue
+        appearance =
+            try values.decodeIfPresent(String.self, forKey: .appearance)
+            ?? PreferenceDefaults.screenshotShelfIdleAppearance
+        cardRows = try values.decodeIfPresent([CardSet].self, forKey: .cardRows)
+        reopen = try values.decodeIfPresent(Reopen.self, forKey: .reopen)
+    }
+
+    /// The parsed anchor, or `nil` when the scenario names an unknown one.
+    var resolvedAnchor: ScreenshotShelfAnchor? {
+        ScreenshotShelfAnchor(rawValue: anchor)
+    }
+
+    /// The parsed shelf mode, or `nil` when the scenario names an unknown one.
+    var resolvedMode: ScreenshotShelfMode? {
+        ScreenshotShelfMode(rawValue: mode)
+    }
+
+    /// The parsed idle appearance, or `nil` when the scenario names an unknown one.
+    var resolvedAppearance: ScreenshotShelfIdleAppearance? {
+        ScreenshotShelfIdleAppearance(rawValue: appearance)
+    }
+}
+
 /// Assertions for the `recover` scenario mode.
 struct AgentRecoveryExpect: Codable, Equatable, Sendable {
     /// Minimum number of recoverable sessions the scan must find.
@@ -229,6 +363,8 @@ struct AgentScenario: Codable, Equatable, Sendable {
     var simulateScreenAudioFailure: Bool
     /// What the run does: record audio, record screen, or recover an interrupted session.
     var mode: String
+    /// Pure shelf-layout exercise; when present, no recording path is entered at all.
+    var shelf: AgentShelfScenario?
     /// Assertions for `recover` mode.
     var recoveryExpect: AgentRecoveryExpect?
     /// Assertions for `screen` mode.
@@ -250,6 +386,7 @@ struct AgentScenario: Codable, Equatable, Sendable {
         simulateScreenPermissionDenied: Bool = false,
         simulateScreenAudioFailure: Bool = false,
         mode: String = AgentScenarioMode.record.rawValue,
+        shelf: AgentShelfScenario? = nil,
         recoveryExpect: AgentRecoveryExpect? = nil,
         screenExpect: AgentScreenExpect? = nil,
         expect: Expect = Expect()
@@ -267,6 +404,7 @@ struct AgentScenario: Codable, Equatable, Sendable {
         self.simulateScreenPermissionDenied = simulateScreenPermissionDenied
         self.simulateScreenAudioFailure = simulateScreenAudioFailure
         self.mode = mode
+        self.shelf = shelf
         self.recoveryExpect = recoveryExpect
         self.screenExpect = screenExpect
         self.expect = expect
@@ -286,6 +424,7 @@ struct AgentScenario: Codable, Equatable, Sendable {
         case simulateScreenPermissionDenied
         case simulateScreenAudioFailure
         case mode
+        case shelf
         case recoveryExpect
         case screenExpect
         case expect
@@ -315,6 +454,7 @@ struct AgentScenario: Codable, Equatable, Sendable {
         mode =
             try values.decodeIfPresent(String.self, forKey: .mode)
             ?? AgentScenarioMode.record.rawValue
+        shelf = try values.decodeIfPresent(AgentShelfScenario.self, forKey: .shelf)
         recoveryExpect = try values.decodeIfPresent(AgentRecoveryExpect.self, forKey: .recoveryExpect)
         screenExpect = try values.decodeIfPresent(AgentScreenExpect.self, forKey: .screenExpect)
         expect = try values.decodeIfPresent(Expect.self, forKey: .expect) ?? Expect()
@@ -343,6 +483,12 @@ struct AgentScenario: Codable, Equatable, Sendable {
             guard prewarmDelay.isFinite, prewarmDelay >= 0, prewarmDelay <= 30 else {
                 throw ValidationError.invalidExpectation("hudPrewarmAfterSeconds must be within [0, 30]")
             }
+        }
+        if shelf != nil {
+            // A shelf scenario is pure geometry: it never records, recovers, or captures,
+            // so none of the recording-mode limits apply to it.
+            try validateShelf()
+            return
         }
         guard let scenarioMode = AgentScenarioMode(rawValue: mode) else {
             throw ValidationError.unknownMode(mode)
@@ -380,6 +526,97 @@ struct AgentScenario: Codable, Equatable, Sendable {
         }
         if let maximum = screenExpect?.maxChunkCount, maximum < 0 {
             throw ValidationError.invalidExpectation("maxChunkCount must not be negative")
+        }
+    }
+
+    /// Rejects shelf specs whose geometry cannot produce a meaningful layout.
+    private func validateShelf() throws {
+        guard let shelf else { return }
+        try validateShelfScreen(shelf.screen)
+        guard shelf.cardHeight.isFinite, shelf.cardHeight > 0 else {
+            throw ValidationError.invalidExpectation("shelf.cardHeight must be positive")
+        }
+        guard !shelf.cards.isEmpty else {
+            throw ValidationError.invalidExpectation("shelf.cards must not be empty")
+        }
+        try validateShelfCards(shelf.cards, message: "shelf.cards entries must have positive sizes")
+        guard shelf.resolvedAnchor != nil else {
+            throw ValidationError.invalidExpectation("unknown shelf.anchor: \(shelf.anchor)")
+        }
+        guard shelf.resolvedMode != nil else {
+            throw ValidationError.invalidExpectation("unknown shelf.mode: \(shelf.mode)")
+        }
+        guard shelf.resolvedAppearance != nil else {
+            throw ValidationError.invalidExpectation("unknown shelf.appearance: \(shelf.appearance)")
+        }
+        for row in shelf.cardRows ?? [] {
+            try validateShelfCardRow(row)
+        }
+        if let reopen = shelf.reopen {
+            try validateShelfReopen(reopen)
+        }
+    }
+
+    /// Rejects a shelf screen that is not a finite, non-empty rectangle.
+    ///
+    /// - Parameter screen: The scenario's usable screen frame.
+    /// - Throws: ``ValidationError/invalidExpectation(_:)`` when the frame is unusable.
+    private func validateShelfScreen(_ screen: AgentShelfScreen) throws {
+        guard
+            screen.width.isFinite,
+            screen.width > 0,
+            screen.height.isFinite,
+            screen.height > 0,
+            screen.originX.isFinite,
+            screen.originY.isFinite
+        else {
+            throw ValidationError.invalidExpectation("shelf.screen must be a finite, non-empty frame")
+        }
+    }
+
+    /// Rejects any card whose size is not finite and positive.
+    ///
+    /// - Parameters:
+    ///   - cards: The cards to check.
+    ///   - message: The failure text that names the owning field.
+    /// - Throws: ``ValidationError/invalidExpectation(_:)`` for the first unusable card.
+    private func validateShelfCards(_ cards: [AgentShelfScenario.Card], message: String) throws {
+        for card in cards {
+            guard card.width.isFinite, card.width > 0, card.height.isFinite, card.height > 0 else {
+                throw ValidationError.invalidExpectation(message)
+            }
+        }
+    }
+
+    /// Rejects a named card row with no name, no cards, or an unusable card.
+    ///
+    /// - Parameter row: One `shelf.cardRows` entry.
+    /// - Throws: ``ValidationError/invalidExpectation(_:)`` when the row is unusable.
+    private func validateShelfCardRow(_ row: AgentShelfScenario.CardSet) throws {
+        guard !row.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ValidationError.invalidExpectation("shelf.cardRows entries need a name")
+        }
+        guard !row.cards.isEmpty else {
+            throw ValidationError.invalidExpectation("shelf.cardRows entry \(row.name) has no cards")
+        }
+        try validateShelfCards(
+            row.cards,
+            message: "shelf.cardRows entry \(row.name) has a non-positive card size"
+        )
+    }
+
+    /// Rejects reopen timings outside `(0, 30]` seconds.
+    ///
+    /// - Parameter reopen: The scenario's reopen timings.
+    /// - Throws: ``ValidationError/invalidExpectation(_:)`` when a timing is out of range.
+    private func validateShelfReopen(_ reopen: AgentShelfScenario.Reopen) throws {
+        let timings = [
+            reopen.collapseDelaySeconds, reopen.cooldownSeconds, reopen.dwellSeconds,
+        ]
+        for timing in timings {
+            guard timing.isFinite, timing > 0, timing <= 30 else {
+                throw ValidationError.invalidExpectation("shelf.reopen timings must be within (0, 30]")
+            }
         }
     }
 

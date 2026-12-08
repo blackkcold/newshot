@@ -522,6 +522,21 @@ public actor RecordingLibraryStore {
         writeToDisk()
     }
 
+    /// Encodes metadata exactly as the store writes it.
+    ///
+    /// The health check uses this to recreate a missing metadata file without
+    /// duplicating the on-disk format.
+    ///
+    /// - Parameter metadata: Metadata to encode.
+    /// - Returns: JSON data in the store's canonical format.
+    /// - Throws: An encoding error when the metadata cannot be serialized.
+    public static func encodedMetadata(_ metadata: RecordingLibraryMetadata) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(metadata)
+    }
+
     // MARK: - Persistence
 
     private func scheduleSave() {
@@ -539,10 +554,7 @@ public actor RecordingLibraryStore {
                 at: fileURL.deletingLastPathComponent(),
                 withIntermediateDirectories: true
             )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            encoder.dateEncodingStrategy = .iso8601
-            let data = try encoder.encode(metadata)
+            let data = try Self.encodedMetadata(metadata)
 
             if fileManager.fileExists(atPath: fileURL.path) {
                 let backupURL = fileURL.appendingPathExtension("bak")

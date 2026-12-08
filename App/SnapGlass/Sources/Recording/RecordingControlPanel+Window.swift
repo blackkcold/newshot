@@ -116,7 +116,7 @@ final class RecordingControlPanel: NSPanel, NSWindowDelegate {
         isReleasedWhenClosed = false
         isMovableByWindowBackground = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         delegate = self
         // A key panel must not draw AppKit's rectangular focus ring around the
         // hosting view: the ring follows the view's frame, not the capsule.
@@ -143,7 +143,7 @@ final class RecordingControlPanel: NSPanel, NSWindowDelegate {
         shadowWindow?.reveal()
         super.orderFrontRegardless()
         // `sharingType` is per-window and can be reset by ordering.
-        sharingType = ShowcaseMode.isEnabled ? .readOnly : .none
+        sharingType = OverlayCapturePolicy.sharingType
         RecordingWindowExclusionRegistry.shared.register(self)
     }
 

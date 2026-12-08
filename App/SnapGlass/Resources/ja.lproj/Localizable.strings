@@ -25,7 +25,7 @@
 "System Default" = "システム設定に従う";
 "English" = "英語";
 "Simplified Chinese" = "簡体字中国語";
-"Language changes apply immediately to open SnapGlass windows." = "言語の変更は開いているNewShotのウィンドウにすぐに適用されます。";
+"Language changes apply immediately to open NewShot windows." = "言語の変更は開いているNewShotのウィンドウにすぐに適用されます。";
 "Startup" = "起動";
 "Launch at login" = "ログイン時に起動";
 "After Capture" = "撮影後";
@@ -90,7 +90,12 @@
 "History Policy Error" = "履歴ポリシーエラー";
 "OK" = "OK";
 "Enable Developer Mode" = "開発者モードを有効化";
+"Adds a Developer page for capture overlays and diagnostics." = "キャプチャ用オーバーレイと診断のための開発者ページをサイドバーに追加します。";
 "Enable Engine Comparison" = "エンジン比較を有効化";
+"Capture Overlays" = "キャプチャ用オーバーレイ";
+"Show NewShot windows in screenshots" = "スクリーンショットに NewShot のウィンドウを表示";
+"Affects still screenshots only. Screen recordings still exclude the shelf, HUD and pinned windows." = "静止画のスクリーンショットにのみ影響します。画面収録では引き続きシェルフ、HUD、ピン留めウィンドウを除外します。";
+"While enabled, these windows are also visible to other screen-capture apps." = "有効な間は、これらのウィンドウが他の画面キャプチャアプリにも表示されます。";
 "Area Capture" = "領域撮影";
 "Window Capture" = "ウィンドウ撮影";
 "Fullscreen Capture" = "全画面撮影";
@@ -130,7 +135,7 @@
 "%d more" = "他 %d 件";
 "Close" = "閉じる";
 "Preferences..." = "設定…";
-"Quit SnapGlass" = "NewShotを終了";
+"Quit NewShot" = "NewShotを終了";
 "Preferences" = "設定";
 "Annotation Editor" = "注釈エディタ";
 "Drag a handle to scale proportionally. Hold Shift for free width and height scaling." = "ハンドルをドラッグすると比率を保って拡大縮小できます。Shiftを押すと幅と高さを自由に変更できます。";
@@ -138,15 +143,15 @@
 "Permission Required" = "権限が必要です";
 "Check for Updates..." = "アップデートを確認…";
 "Checking for Updates..." = "アップデートを確認中…";
-"SnapGlass is Up to Date" = "NewShotは最新です";
+"NewShot is Up to Date" = "NewShotは最新です";
 "You are running the latest version (%@)." = "最新バージョン（%@）を実行しています。";
 "Unable to Check for Updates" = "アップデートを確認できません";
-"SnapGlass %@ is Available" = "NewShot %@が利用可能です";
+"NewShot %@ is Available" = "NewShot %@が利用可能です";
 "A new version is ready to download." = "新しいバージョンをダウンロードできます。";
 "View on GitHub" = "GitHubで表示";
 "Check Again" = "再確認";
 "Update Ready to Install" = "アップデートの準備ができました";
-"SnapGlass %@ has been downloaded and verified." = "NewShot %@ はダウンロードされ、検証済みです。";
+"NewShot %@ has been downloaded and verified." = "NewShot %@ はダウンロードされ、検証済みです。";
 "Show in Finder" = "Finder で表示";
 "Try Again" = "再試行";
 "Return / double-click to choose an action" = "Enterまたはダブルクリックで操作を選択";
@@ -165,10 +170,40 @@
 "Top Left" = "左上";
 "Top Center" = "上部中央";
 "Top Right" = "右上";
+"Left Edge" = "画面の左端";
+"Right Edge" = "画面の右端";
 "Screenshot shelf position" = "シェルフの位置";
 "Collapse to rail when idle" = "アイドル時にレールへ折りたたむ";
 "Show count when collapsed" = "折りたたみ時に件数を表示";
 "The count sits on the rail while the shelf is idle." = "シェルフが折りたたまれている間、件数がレールに表示されます。";
+"Idle appearance" = "アイドル時の外観";
+"Rail" = "レール";
+"Tongue" = "舌";
+"Shelf material" = "シェルフのマテリアル";
+"Surface" = "表面";
+"Shelf surface: glass" = "ガラス";
+"Shelf surface: liquid glass" = "リキッドグラス";
+"Shelf surface: menu bar" = "メニューバー";
+"Surface applies to the tongue appearance." = "表面は舌の外観にのみ適用されます。";
+"Surface, material, frost, and shadow apply to the tongue appearance." = "表面・マテリアル・Frost・シャドウは舌の外観にのみ適用されます。";
+"Menu Bar uses a fixed blur and no shadow." = "メニューバーは固定のぼかしを使用し、シャドウはありません。";
+"Liquid Glass uses the system's material; frost and shadow do not apply." = "Liquid Glass はシステムのマテリアルを使用するため、Frost とシャドウは適用されません。";
+"Liquid Glass requires macOS 26." = "Liquid Glass には macOS 26 が必要です。";
+"Liquid Glass uses its rim and edge highlight instead of a drop shadow." = "Liquid Glass は影の代わりに縁のハイライトで背景と区切ります。";
+"Shelf shadow" = "シェルフの影";
+"Frost" = "フロスト";
+"Shadow strength" = "影の強さ";
+"Frost controls how much the glass blurs the desktop." = "フロストは、ガラスがデスクトップをぼかす強さを調整します。";
+"Menu Bar blurs only the wallpaper; windows behind the shelf are ignored." = "メニューバーはデスクトップの壁紙だけをぼかし、シェルフの後ろのウインドウは使用しません。";
+"Menu Bar requires Screen Recording." = "メニューバーには画面収録の許可が必要です。";
+"Frost controls how much the wallpaper is blurred." = "フロストは壁紙のぼかしの強さを調整します。";
+"Solid uses the system HUD material." = "ソリッドはシステムの HUD マテリアルを使用します。";
+"Glass: automatic" = "自動";
+"Glass: clear" = "ライト";
+"Glass: solid" = "ダーク";
+"Clear glass takes the colour behind it; solid keeps the light board." = "クリアガラスは背後の色を取り込みます。ソリッドは従来の明るい板を保ちます。";
+"When off, the shelf stays open and hides when you click outside it." = "オフにするとシェルフは開いたままになり、外側をクリックすると隠れます。";
+"The side positions always use the tongue shape." = "左右の位置では常に舌の形を使います。";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "レールは表示されたままです。ポインタをレール上で少し止めると再び展開します。";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "シェルフはメニューバーの下に表示されます。サムネイルをドラッグして並べ替えられます。";
 "Screenshot Shelf Actions" = "シェルフの操作";
@@ -203,7 +238,7 @@
 "When enabled, recognized text is copied automatically after capture." = "有効にすると、撮影後に認識した文字が自動的にコピーされます。";
 "Appearance" = "外観";
 "Language, startup, and everyday behaviour." = "言語、起動、日常的な動作。";
-"Choose how SnapGlass looks across every window." = "すべてのウィンドウでのNewShotの外観を選択します。";
+"Choose how NewShot looks across every window." = "すべてのウィンドウでのNewShotの外観を選択します。";
 "Control capture behaviour and image output." = "撮影の動作と画像出力を制御します。";
 "Tune recognition accuracy and language priority." = "文字認識の精度と言語優先度を調整します。";
 "Customize global keyboard shortcuts." = "グローバルキーボードショートカットをカスタマイズします。";
@@ -212,22 +247,22 @@
 "About" = "このAppについて";
 "Check for new releases and download updates." = "新しいリリースを確認し、アップデートをダウンロードします。";
 "Version, credits, and project links." = "バージョン、クレジット、プロジェクトリンク。";
-"About SnapGlass" = "NewShotについて";
+"About NewShot" = "NewShotについて";
 "Offline-first macOS screenshot, scrolling capture, OCR, and screen recording. No telemetry; Apple Vision runs on-device." = "オフライン優先の macOS スクリーンショット、スクロールキャプチャ、OCR、画面収録。テレメトリなし。Apple Vision はオンデバイスで動作します。";
 "Website" = "ウェブサイト";
 "App version" = "アプリバージョン";
 "Build" = "ビルド番号";
 "macOS version" = "macOS バージョン";
 "Licenses" = "ライセンス";
-"SnapGlass is open source under this license." = "NewShot はこのライセンスの下でオープンソースです。";
+"NewShot is open source under this license." = "NewShot はこのライセンスの下でオープンソースです。";
 "Attribution and third-party components." = "表示義務とサードパーティ製コンポーネント。";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "サードパーティ製コンポーネント: KeyboardShortcuts (MIT)、Sparkle (MIT)。";
 "This build is missing the license file." = "このビルドにはライセンスファイルが含まれていません。";
-"Copyright © SnapGlass Contributors. Licensed under the Apache License 2.0." = "Copyright © SnapGlass Contributors。Apache License 2.0 の下で公開されています。";
+"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors。Apache License 2.0 の下で公開されています。";
 "Update" = "アップデート";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "アップデートはGitHub Releasesページからダウンロードされ、保存前にSHA-256で検証されます。";
 "Theme" = "テーマ";
-"Changes apply immediately to every SnapGlass window." = "変更はすべてのNewShotウィンドウにすぐに適用されます。";
+"Changes apply immediately to every NewShot window." = "変更はすべてのNewShotウィンドウにすぐに適用されます。";
 "Follow System" = "システムに従う";
 "Light" = "ライト";
 "Dark" = "ダーク";
@@ -335,7 +370,7 @@
 "Screen Recording" = "画面収録";
 "Screen Recording permission allows screenshots, OCR, and screen recording." = "「画面収録」権限でスクリーンショット、OCR、画面収録を利用できます。";
 "Screen Capture Access Unavailable" = "画面キャプチャを利用できません";
-"Screen capture access is unavailable. Allow SnapGlass to record the screen in System Settings, then quit and reopen SnapGlass." = "画面キャプチャを利用できません。システム設定で NewShot に画面収録を許可してから、NewShot を終了して再度開いてください。";
+"Screen capture access is unavailable. Allow NewShot to record the screen in System Settings, then quit and reopen NewShot." = "画面キャプチャを利用できません。システム設定で NewShot に画面収録を許可してから、NewShot を終了して再度開いてください。";
 "Open System Settings" = "システム設定を開く";
 "Remind Later" = "後で通知";
 "Requesting permission..." = "権限をリクエスト中…";
@@ -480,7 +515,7 @@
 // MARK: - Routing
 
 "URL Scheme & App Intents" = "URLスキームとApp Intent";
-"Automate SnapGlass via URL Scheme and Shortcuts" = "URLスキームとショートカットでNewShotを自動化";
+"Automate NewShot via URL Scheme and Shortcuts" = "URLスキームとショートカットでNewShotを自動化";
 "Registered URL Schemes" = "登録済みURLスキーム";
 "Available Shortcuts Actions" = "利用可能なショートカット操作";
 "Routing Status" = "ルーティングステータス";
@@ -893,8 +928,8 @@
 "Download and Install..." = "ダウンロードしてインストール…";
 "Install and Relaunch..." = "インストールして再起動…";
 "Release Notes" = "リリースノート";
-"Update ready. Save your edits; SnapGlass installs it automatically." = "アップデートの準備ができました。編集内容を保存すると自動的にインストールされます。";
-"Update ready. Stop the recording; SnapGlass installs it automatically." = "アップデートの準備ができました。画面収録を停止すると自動的にインストールされます。";
+"Update ready. Save your edits; NewShot installs it automatically." = "アップデートの準備ができました。編集内容を保存すると自動的にインストールされます。";
+"Update ready. Stop the recording; NewShot installs it automatically." = "アップデートの準備ができました。画面収録を停止すると自動的にインストールされます。";
 "Configure diagnostics." = "診断を設定します。";
 
 /* 録音の書き出し */
@@ -1004,15 +1039,15 @@
 "The video writer failed before the recording started: %@" = "収録開始前に映像の書き出しでエラーが発生しました: %@";
 "The media writer was not ready to accept a video sample." = "メディアの書き出し側が映像サンプルを受け取れる状態ではありませんでした。";
 "The video writer was not ready to accept video frames: %@" = "映像の書き出し側が映像フレームを受け取れる状態ではありませんでした: %@";
-"Screen recording access is off. Enable SnapGlass in System Settings → Privacy & Security → Screen Recording, then try again." = "画面収録の権限がオフです。「システム設定 → プライバシーとセキュリティ → 画面収録」で NewShot を有効にしてから、もう一度お試しください。";
+"Screen recording access is off. Enable NewShot in System Settings → Privacy & Security → Screen Recording, then try again." = "画面収録の権限がオフです。「システム設定 → プライバシーとセキュリティ → 画面収録」で NewShot を有効にしてから、もう一度お試しください。";
 "The capture stream did not confirm it stopped. Your recording was kept; wait for it to stop before starting another one." = "収録ストリームの停止を確認できませんでした。書き込み済みのファイルは保持されています。停止するまで新しい収録を開始しないでください。";
 "The previous capture stream has not stopped yet. Wait for it to stop, then record again." = "前回の収録ストリームがまだ停止していません。停止してからもう一度収録してください。";
 "The system audio could not be recorded. The video was saved: %@" = "システム音声を録音できませんでした。映像は保存されました: %@";
 "The screen recording could not be finalized. The written files were kept." = "画面収録を完了できませんでした。書き込み済みのファイルは保持されています。";
 "Screen-recording audio could not be finalized." = "画面収録の音声を完了できませんでした。";
 "Could not load recording sources." = "収録ソースを読み込めませんでした。";
-"SnapGlass has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit SnapGlass and open it again. Anything already written stays in your recordings folder." = "NewShot は、開始しようとした収録ストリームの状態をまだ確認できていません。そのため新しい収録はできません。解消しない場合は NewShot を終了して開き直してください。書き込み済みのファイルは収録フォルダに残ります。";
-"SnapGlass has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit SnapGlass and open it again. Written files are kept." = "NewShot は収録ストリームの停止を要求しましたが、まだ確認できていません。確認できるまで新しい収録はできません。解消しない場合は NewShot を終了して開き直してください。書き込み済みのファイルは保持されます。";
+"NewShot has not confirmed what happened to the capture it tried to start, so recording stays disabled. If this does not clear, quit NewShot and open it again. Anything already written stays in your recordings folder." = "NewShot は、開始しようとした収録ストリームの状態をまだ確認できていません。そのため新しい収録はできません。解消しない場合は NewShot を終了して開き直してください。書き込み済みのファイルは収録フォルダに残ります。";
+"NewShot has asked the capture stream to stop and has not confirmed it yet. Recording stays disabled until it does. If this does not clear, quit NewShot and open it again. Written files are kept." = "NewShot は収録ストリームの停止を要求しましたが、まだ確認できていません。確認できるまで新しい収録はできません。解消しない場合は NewShot を終了して開き直してください。書き込み済みのファイルは保持されます。";
 
 "Starting audio recording…" = "音声録音を開始しています…";
 "Starting screen recording…" = "画面収録を開始しています…";
@@ -1261,23 +1296,23 @@
 "Ungrouped recordings" = "録画のグループを解除しました";
 "Quick Look" = "クイックルック";
 "Select All" = "すべて選択";
-"Welcome to SnapGlass" = "NewShot へようこそ";
-"Where is SnapGlass?" = "NewShot はどこ？";
+"Welcome to NewShot" = "NewShot へようこそ";
+"Where is NewShot?" = "NewShot はどこ？";
 "Skip guide" = "ガイドをスキップ";
 "Next" = "次へ";
-"SnapGlass lives in the menu bar." = "NewShot はメニューバーに常駐します。";
-"Look for the SnapGlass icon on the right, near the clock." = "画面右上、時計の近くにある NewShot のアイコンを探してください。";
+"NewShot lives in the menu bar." = "NewShot はメニューバーに常駐します。";
+"Look for the NewShot icon on the right, near the clock." = "画面右上、時計の近くにある NewShot のアイコンを探してください。";
 "I don't see it" = "見つかりません";
 "If your menu bar is crowded, macOS may hide the icon in the overflow area." = "メニューバーが混み合っていると、macOS がアイコンをあふれ領域に隠すことがあります。";
 "Open Control Center Settings" = "コントロールセンター設定を開く";
-"Keep SnapGlass in the Dock" = "NewShot を Dock に残す";
+"Keep NewShot in the Dock" = "NewShot を Dock に残す";
 "The Dock icon shows whether the app is running." = "Dock アイコンでアプリが起動中かどうかが分かります。";
 "Pick your shortcuts." = "ショートカットを選びましょう。";
 "These work from any app. You can change them later in Preferences." = "どのアプリからでも使えます。後で環境設定で変更できます。";
-"If another app already uses a combination, the shortcut may not reach SnapGlass." = "他のアプリが同じ組み合わせを使っていると、ショートカットが NewShot に届かないことがあります。";
+"If another app already uses a combination, the shortcut may not reach NewShot." = "他のアプリが同じ組み合わせを使っていると、ショートカットが NewShot に届かないことがあります。";
 "Every capture waits in the shelf." = "撮影したものはすべてシェルフに残ります。";
 "Nothing is lost, and nothing opens on top of your work." = "失われるものはなく、作業中の画面に窓が重なることもありません。";
-"SnapGlass does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot はスクリーンショットごとに窓を開きません。シェルフが最近の撮影を保持し、使わなくなると自動的に隠れます。";
+"NewShot does not open a window for every screenshot. The shelf holds your recent captures and disappears when you stop using it." = "NewShot はスクリーンショットごとに窓を開きません。シェルフが最近の撮影を保持し、使わなくなると自動的に隠れます。";
 "Select an area" = "範囲を選択";
 "It lands in the shelf" = "シェルフに残る";
 "Drag it anywhere" = "どこへでもドラッグ";
@@ -1285,10 +1320,10 @@
 "Screen and audio recording." = "画面と音声の収録。";
 "Start a recording from the menu bar. The controls follow you across displays." = "メニューバーから収録を開始します。操作バーはディスプレイをまたいで付いてきます。";
 "Screen Recording permission is needed the first time you record a screen." = "画面を初めて収録するときに画面収録の権限が必要になります。";
-"macOS asks once. SnapGlass never records before you press record." = "macOS が確認するのは一度だけです。録画ボタンを押すまで NewShot は収録しません。";
+"macOS asks once. NewShot never records before you press record." = "macOS が確認するのは一度だけです。録画ボタンを押すまで NewShot は収録しません。";
 "Screen and audio" = "画面と音声";
 "Screen Recording Permission…" = "画面収録の権限…";
-"Page 1: where SnapGlass lives" = "1 ページ目：NewShot の場所";
+"Page 1: where NewShot lives" = "1 ページ目：NewShot の場所";
 "Page 2: shortcuts" = "2 ページ目：ショートカット";
 "Page 3: after a capture" = "3 ページ目：撮影のあと";
 "Page 4: recording" = "4 ページ目：収録";
@@ -1298,11 +1333,11 @@
 "Duplicate shortcut" = "ショートカットが重複";
 "Reserved by macOS" = "macOS が予約";
 "Used by another app" = "他のアプリが使用中";
-"SnapGlass is up here" = "NewShot はここにあります";
-"The SnapGlass icon in the menu bar opens everything." = "メニューバーの NewShot のアイコンからすべてを開けます。";
+"NewShot is up here" = "NewShot はここにあります";
+"The NewShot icon in the menu bar opens everything." = "メニューバーの NewShot のアイコンからすべてを開けます。";
 "You're set — try a capture" = "準備完了 — 撮影してみましょう";
 "Press %@ anywhere to grab part of the screen." = "どこでも %@ を押すと画面の一部を撮影できます。";
-"SnapGlass is in the menu bar, top right." = "NewShot はメニューバーの右上にあります。";
+"NewShot is in the menu bar, top right." = "NewShot はメニューバーの右上にあります。";
 "Your menu bar is crowded, so its icon may be hidden." = "メニューバーが混み合っているため、アイコンが隠れている可能性があります。";
 "Try it" = "試してみる";
 "Show the welcome guide again" = "ウェルカムガイドをもう一度表示";
@@ -1316,11 +1351,10 @@
 "While windows are open" = "ウインドウを開いている間";
 "Always" = "常に";
 "Never" = "表示しない";
-"SnapGlass is a menu bar app. The Dock icon is the clearest sign it is running." = "NewShot はメニューバーアプリです。Dock アイコンが起動中の最も分かりやすい目印になります。";
-"The Dock icon can follow windows, stay, or never appear." = "Dock アイコンはウインドウに合わせる、常に表示する、表示しないから選べます。";
+"NewShot lives in the menu bar. The Dock icon can follow the windows, stay, or never appear." = "NewShot はメニューバーアプリです。Dock アイコンはウインドウに合わせる、常に表示する、表示しないから選べます。";
 "your shortcut" = "設定したショートカット";
 "Text recognition timed out. Try again with a smaller area." = "テキスト認識がタイムアウトしました。範囲を小さくして再試行してください。";
-"Text recognition stopped responding. Restart SnapGlass and try again." = "テキスト認識エンジンが応答していません。NewShot を再起動して再試行してください。";
+"Text recognition stopped responding. Restart NewShot and try again." = "テキスト認識エンジンが応答していません。NewShot を再起動して再試行してください。";
 "The selected text recognition engine is unavailable." = "選択したテキスト認識エンジンは使用できません。";
 "The language pack for text recognition is not installed. Download it in Settings." = "テキスト認識の言語パックがインストールされていません。設定からダウンロードしてください。";
 "The image is too large to recognize. Try a smaller area." = "画像が大きすぎて認識できません。範囲を小さくして再試行してください。";
@@ -1360,3 +1394,49 @@
 "Input level looks good." = "入力レベルは適切です。";
 "Could not start the microphone test." = "マイクテストを開始できませんでした。";
 "Waiting for microphone access…" = "マイクへのアクセスを待っています…";
+"Search settings" = "設定を検索";
+"No settings found" = "設定が見つかりません";
+"Showing: %@" = "表示中：%@";
+
+// MARK: - Getting Started Checklist
+
+"Get started" = "はじめに";
+"Choose a theme" = "テーマを選択";
+"Place the screenshot shelf" = "スクリーンショットシェルフを配置";
+"Set your shortcuts" = "ショートカットを設定";
+"Dismiss" = "閉じる";
+
+// MARK: - Shelf Preview
+
+"Idle" = "待機";
+"Expanded" = "展開";
+
+// MARK: - Library Health
+
+"Library health" = "ライブラリの状態";
+"Check now" = "今すぐ確認";
+"Metadata" = "メタデータ";
+"present" = "あり";
+"missing" = "なし";
+"Loose media" = "未登録メディア";
+"Old data" = "以前のデータ";
+"%lld entries · %lld readable · %lld images" = "%lld 件 · %lld 件読み取り可能 · %lld 枚の画像";
+"%lld published · %lld pending" = "%lld 件公開済み · %lld 件保留中";
+"%lld file(s)" = "%lld ファイル";
+"%lld folder(s)" = "%lld フォルダ";
+"Reveal data folder" = "データフォルダを表示";
+"Rebuild metadata" = "メタデータを再構築";
+"Show loose media" = "未登録メディアを表示";
+"Rebuild library metadata?" = "ライブラリのメタデータを再構築しますか？";
+"Rebuild" = "再構築";
+"This creates an empty recording-library.json. Titles, favourites, tags and notes are not restored. Recording files are not changed. An existing file is backed up first." = "空の recording-library.json を作成します。タイトル、お気に入り、タグ、メモは復元されません。録音ファイルは変更されません。既存のファイルは先にバックアップされます。";
+"The metadata file could not be rebuilt." = "メタデータファイルを再構築できませんでした。";
+"Metadata file created. Titles, favourites, tags and notes start empty." = "メタデータファイルを作成しました。タイトル、お気に入り、タグ、メモは空の状態から始まります。";
+"Metadata file rebuilt. The previous file was backed up next to it." = "メタデータファイルを再構築しました。以前のファイルは隣にバックアップされています。";
+"Existing metadata already has content and was left unchanged." = "既存のメタデータに内容があるため、変更していません。";
+"Checks the screenshot history and recording folders this app reads. It never changes screenshots or recordings." = "このアプリが読み取るスクリーンショット履歴と録音フォルダを確認します。スクリーンショットや録音は変更しません。";
+"Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "録音フォルダ内でライブラリに表示されていない音声・動画ファイルです。移動や削除は行いません。";
+"No loose media files were found." = "未登録のメディアファイルは見つかりませんでした。";
+"Reveal" = "表示";
+"Missing old items? Check Settings → History → Advanced → Library health." = "以前の項目が見つかりませんか？「設定 → 履歴 → 詳細 → ライブラリの状態」を確認してください。";
+"Open Settings" = "設定を開く";

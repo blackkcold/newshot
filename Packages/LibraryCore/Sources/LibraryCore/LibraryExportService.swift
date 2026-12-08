@@ -5,6 +5,7 @@ import HistoryCore
 import ImageIO
 import LibraryCore
 import OSLog
+import SharedKit
 import UniformTypeIdentifiers
 
 /// Directory layout used when exporting library items.
@@ -330,7 +331,7 @@ public actor LibraryExportService {
         for root in group.roots {
             let indexURL =
                 root
-                .appendingPathComponent(".SnapGlassSessions", isDirectory: true)
+                .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent("recording-index.json")
             do {
                 let result = try await mediaResolver.lease(

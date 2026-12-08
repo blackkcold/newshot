@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SharedKit
 
 /// Errors produced while storing encrypted, session-only screenshot assets.
 public enum ScreenshotShelfSessionStoreError: Error, Equatable, Sendable {
@@ -49,7 +50,7 @@ public actor ScreenshotShelfSessionStore {
 
         let rootURL =
             cacheDirectory
-            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent(ProductPaths.applicationCacheDirectoryName, isDirectory: true)
             .appendingPathComponent("ScreenshotShelf", isDirectory: true)
         sessionDirectoryURL = try Self.makeSessionDirectory(under: rootURL)
         encryptionKey = SymmetricKey(size: .bits256)

@@ -152,7 +152,7 @@ jobs:
           - name: recognize
             packages: "OCRCore BarcodeCore LibraryCore"
           - name: core
-            packages: "SharedKit HistoryCore ScrollCore AnnotationCore"
+            packages: "SharedKit HistoryCore ScrollCore AnnotationCore SurfaceKit"
     steps:
       - uses: actions/checkout@v4
       - name: swift test

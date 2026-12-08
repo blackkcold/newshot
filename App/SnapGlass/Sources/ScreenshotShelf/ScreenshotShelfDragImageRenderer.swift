@@ -1,10 +1,13 @@
 import AppKit
+import CaptureCore
 
-/// Draws the image that follows the pointer during a native drag out of the shelf.
+/// Draws the fallback image for a drag out of the shelf.
 ///
-/// The image is the card thumbnail clipped to the card's rounded shape, framed by
-/// a hairline border and a soft shadow. The shadow is baked into the image padding
-/// so the system never clips it at the screen edge.
+/// The primary drag image is a snapshot of the live card (`ScreenshotShelfDragGhostRenderer`);
+/// this renderer is used when that snapshot cannot be produced. It draws the card thumbnail
+/// clipped to the card's rounded shape, framed by a hairline border and a soft shadow, and can
+/// draw the rail's hanger above the card. The shadow is baked into the image padding so the
+/// system never clips it at the screen edge.
 enum ScreenshotShelfDragImageRenderer {
     /// Transparent margin reserved for the shadow on every side, in points.
     static let padding: CGFloat = 12
@@ -17,20 +20,26 @@ enum ScreenshotShelfDragImageRenderer {
     ///   - cardSize: The card's size in points.
     ///   - cornerRadius: Corner radius matching the shelf card.
     ///   - scale: Backing scale for the bitmap representation.
+    ///   - showsHanger: Whether the rail's ring, thread, and dot are drawn above the card.
+    ///   - hangerHeight: Room reserved above the card for the hanger.
     /// - Returns: A ready-to-drag image, or `nil` for non-positive input.
     static func image(
         thumbnail: CGImage?,
         cardSize: CGSize,
         cornerRadius: CGFloat = 14,
-        scale: CGFloat = 2
+        scale: CGFloat = 2,
+        showsHanger: Bool = false,
+        hangerHeight: CGFloat = 0
     ) -> NSImage? {
         guard cardSize.width > 0, cardSize.height > 0,
             scale > 0, scale.isFinite
         else { return nil }
 
+        let resolvedHanger: CGFloat =
+            showsHanger && hangerHeight.isFinite ? max(0, hangerHeight) : 0
         let size = CGSize(
             width: cardSize.width + padding * 2,
-            height: cardSize.height + padding * 2
+            height: cardSize.height + resolvedHanger + padding * 2
         )
         let pixelWidth = Int((size.width * scale).rounded())
         let pixelHeight = Int((size.height * scale).rounded())
@@ -58,7 +67,13 @@ enum ScreenshotShelfDragImageRenderer {
 
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
-        draw(thumbnail: thumbnail, cardSize: cardSize, cornerRadius: cornerRadius)
+        draw(
+            thumbnail: thumbnail,
+            cardSize: cardSize,
+            cornerRadius: cornerRadius,
+            showsHanger: showsHanger,
+            hangerHeight: resolvedHanger
+        )
         NSGraphicsContext.restoreGraphicsState()
 
         let image = NSImage(size: size)
@@ -69,7 +84,9 @@ enum ScreenshotShelfDragImageRenderer {
     private static func draw(
         thumbnail: CGImage?,
         cardSize: CGSize,
-        cornerRadius: CGFloat
+        cornerRadius: CGFloat,
+        showsHanger: Bool,
+        hangerHeight: CGFloat
     ) {
         let cardRect = CGRect(origin: CGPoint(x: padding, y: padding), size: cardSize)
         let path = NSBezierPath(
@@ -98,6 +115,55 @@ enum ScreenshotShelfDragImageRenderer {
         NSColor(calibratedWhite: 0.5, alpha: 0.45).setStroke()
         path.lineWidth = 1
         path.stroke()
+
+        if showsHanger, hangerHeight > 0 {
+            drawHanger(above: cardRect, height: hangerHeight)
+        }
+    }
+
+    /// Draws the rail's ring, thread, and attachment dot above the card.
+    ///
+    /// The geometry mirrors `ThreadHangerView`: the ring at the top, a 1 pt thread, and the dot
+    /// seated on the card's top edge. The card rect uses AppKit's bottom-left origin, so the
+    /// hanger occupies the space above `cardRect.maxY`.
+    private static func drawHanger(above cardRect: CGRect, height: CGFloat) {
+        let ringDiameter = ScreenshotShelfMetrics.ringDiameter
+        let dotDiameter = ScreenshotShelfMetrics.attachmentDotDiameter
+        let threadLength = max(0, height - ringDiameter - dotDiameter)
+        let centerX = cardRect.midX
+        let top = cardRect.maxY + height
+
+        NSColor.labelColor.withAlphaComponent(0.5).setStroke()
+        let ring = NSBezierPath(
+            ovalIn: CGRect(
+                x: centerX - ringDiameter / 2,
+                y: top - ringDiameter,
+                width: ringDiameter,
+                height: ringDiameter
+            )
+        )
+        ring.lineWidth = 1
+        ring.stroke()
+
+        NSColor.labelColor.withAlphaComponent(0.55).setFill()
+        NSBezierPath(
+            rect: CGRect(
+                x: centerX - 0.5,
+                y: cardRect.maxY + dotDiameter,
+                width: 1,
+                height: threadLength
+            )
+        ).fill()
+
+        NSColor.labelColor.withAlphaComponent(0.7).setFill()
+        NSBezierPath(
+            ovalIn: CGRect(
+                x: centerX - dotDiameter / 2,
+                y: cardRect.maxY,
+                width: dotDiameter,
+                height: dotDiameter
+            )
+        ).fill()
     }
 
     private static func drawAspectFill(_ image: CGImage, in rect: CGRect) {

@@ -21,7 +21,7 @@ APP_OVERRIDE=""
 KEEP=false
 FORCE_BUILD=false
 SEED_DIR=""
-REFERENCE_APP="${SNAPGLASS_AGENT_REFERENCE_APP:-/Applications/SnapGlass.app}"
+REFERENCE_APP="${SNAPGLASS_AGENT_REFERENCE_APP:-/Applications/NewShot.app}"
 
 usage() {
     cat <<'USAGE'
@@ -37,7 +37,7 @@ Usage: scripts/agent-test.sh <scenario.json> [--timeout 120] [--app <path>] [--k
 
 Environment:
   SNAPGLASS_AGENT_REFERENCE_APP  Installed app whose signature must match
-                                 (default /Applications/SnapGlass.app)
+                                 (default /Applications/NewShot.app)
   SNAPGLASS_AGENT_SIGN_IDENTITY  Signing identity (default "SnapGlass Code Signing")
   SNAPGLASS_AGENT_SPM_CACHE      Existing SourcePackages directory for offline builds
 USAGE
@@ -100,7 +100,7 @@ fi
 SCENARIO="$(cd "$(dirname "$SCENARIO")" && pwd)/$(basename "$SCENARIO")"
 
 DERIVED="$PROJECT_DIR/.build/agent-derived"
-BUILT_APP="$DERIVED/Build/Products/Debug/SnapGlass.app"
+BUILT_APP="$DERIVED/Build/Products/Debug/NewShot.app"
 SIGN_IDENTITY="${SNAPGLASS_AGENT_SIGN_IDENTITY:-SnapGlass Code Signing}"
 
 echo "▸ Scenario: $SCENARIO"
@@ -179,7 +179,7 @@ needs_build() {
     [[ "$PROJECT_DIR/project.yml" -nt "$BUILT_APP" ]] && return 0
     local newer
     newer="$(find "$PROJECT_DIR/App" "$PROJECT_DIR/Packages" -type f -name '*.swift' \
-        -newer "$BUILT_APP/Contents/MacOS/SnapGlass" -print -quit 2>/dev/null)"
+        -newer "$BUILT_APP/Contents/MacOS/NewShot" -print -quit 2>/dev/null)"
     [[ -n "$newer" ]] && return 0
     return 1
 }
@@ -203,7 +203,7 @@ fi
 
 if [[ ! -d "$REFERENCE_APP" ]]; then
     echo "✗ Reference app not found: $REFERENCE_APP" >&2
-    echo "  Pass SNAPGLASS_AGENT_REFERENCE_APP=<installed SnapGlass.app> to compare TCC identity." >&2
+    echo "  Pass SNAPGLASS_AGENT_REFERENCE_APP=<installed NewShot.app> to compare TCC identity." >&2
     exit 1
 fi
 
@@ -422,6 +422,26 @@ print("  hud:         %s" % json.dumps(report.get("hud"), ensure_ascii=False))
 print("  mainThread:  %s" % json.dumps(report.get("mainThread"), ensure_ascii=False))
 print("  supervisor:  %s" % json.dumps(report.get("supervisor"), ensure_ascii=False))
 print("  readiness:   %s" % json.dumps(report.get("readiness"), ensure_ascii=False))
+shelf = report.get("shelf")
+if shelf:
+    print("  shelf panel:  %s" % json.dumps(shelf.get("panelFrame"), ensure_ascii=False))
+    print("  shelf tongue: %s" % json.dumps(shelf.get("tongueFrame"), ensure_ascii=False))
+    for check in shelf.get("checks") or []:
+        print("  check:        %s %s expected=%s actual=%s" %
+              ("ok  " if check.get("passed") else "FAIL", check.get("name"),
+               check.get("expected"), check.get("actual")))
+    for sample in shelf.get("hitSamples") or []:
+        print("  hit:          %s %s expected=%s actual=%s" %
+              ("ok  " if sample.get("passed") else "FAIL", sample.get("name"),
+               sample.get("expected"), sample.get("actual")))
+    for row in shelf.get("cardRows") or []:
+        print("  card row:     %s glass=%s leading=%s trailing=%s" %
+              (row.get("name"), json.dumps(row.get("glassFrame"), ensure_ascii=False),
+               row.get("leadingInset"), row.get("trailingInset")))
+    history = shelf.get("modeHistory") or []
+    if history:
+        print("  mode history: %s" % " -> ".join(
+            "%s@%.2fs" % (event.get("mode"), event.get("atSeconds")) for event in history))
 for artifact in report.get("artifacts") or []:
     print("  artifact:    %s bytes=%s duration=%s" %
           (artifact.get("path"), artifact.get("bytes"), artifact.get("duration")))
