@@ -63,6 +63,7 @@ struct ScreenshotShelfLayout {
     var locale: Locale
     var metrics: ScreenshotShelfMetrics
     var anchor: ScreenshotShelfAnchor
+    var showsCountBadge: Bool
     var mode: ScreenshotShelfMode = .expanded
 
     static let empty = ScreenshotShelfLayout(
@@ -73,7 +74,8 @@ struct ScreenshotShelfLayout {
         imageOpacity: PreferenceDefaults.screenshotShelfImageOpacity,
         locale: .current,
         metrics: ScreenshotShelfMetrics(),
-        anchor: .top
+        anchor: .top,
+        showsCountBadge: PreferenceDefaults.screenshotShelfShowsCountBadge
     )
 
     var panelSize: CGSize { panelFrame.size }

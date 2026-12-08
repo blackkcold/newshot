@@ -424,6 +424,7 @@ extension ScreenshotShelfManager {
             locale: AppLocalization.locale(in: defaults),
             metrics: metrics,
             anchor: anchor,
+            showsCountBadge: showsCountBadge,
             mode: modeState.mode
         )
     }
@@ -637,6 +638,7 @@ extension ScreenshotShelfManager {
             locale: AppLocalization.locale(in: defaults),
             metrics: metrics,
             anchor: anchor,
+            showsCountBadge: showsCountBadge,
             mode: .expanded
         )
         let warmPanel = ScreenshotShelfPanel(contentRect: frame, model: viewModel)

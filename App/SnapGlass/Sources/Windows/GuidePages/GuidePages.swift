@@ -1,4 +1,5 @@
 import AppKit
+import CaptureCore
 import KeyboardShortcuts
 import SharedKit
 import SwiftUI
@@ -69,6 +70,10 @@ struct LocationPage: View {
 struct CapturePage: View {
     /// Called when the user asks to try a capture.
     let onTryCapture: () -> Void
+    /// Whether the collapsed rail shows its waiting-capture count.
+    @Binding var showsCountBadge: Bool
+    /// Whether the option can take effect: the shelf is enabled and folds to a rail.
+    let showsCountBadgeOption: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.s16) {
@@ -88,6 +93,10 @@ struct CapturePage: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
 
+            if showsCountBadgeOption {
+                ShelfCountBadgeChoice(showsCountBadge: $showsCountBadge)
+            }
+
             Spacer(minLength: 0)
 
             Button(action: onTryCapture) {
@@ -96,6 +105,57 @@ struct CapturePage: View {
             .buttonStyle(.borderedProminent)
             .tint(DS.Semantic.orbitAccent)
             .controlSize(.large)
+        }
+    }
+}
+
+/// The onboarding choice for the collapsed-rail count.
+///
+/// The guide appears before the first capture, when the shelf itself is empty and
+/// invisible. A bare checkbox would therefore toggle nothing the user can see, so
+/// this row carries a 2× preview of the real handle. The preview uses the shipped
+/// `ScreenshotShelfHandleContent`, which keeps it in sync with the live shelf.
+private struct ShelfCountBadgeChoice: View {
+    @Binding var showsCountBadge: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .center, spacing: DS.Space.s16) {
+            Toggle(isOn: $showsCountBadge) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Show count when collapsed")
+                        .font(DS.Typography.body)
+                    Text("The count sits on the rail while the shelf is idle.")
+                        .font(DS.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.checkbox)
+
+            Spacer(minLength: 0)
+
+            ScreenshotShelfHandleContent(
+                showsCountBadge: showsCountBadge,
+                isPointerInside: false,
+                count: 1,
+                reduceMotion: reduceMotion,
+                scale: 2
+            )
+            .frame(
+                width: ScreenshotShelfMetrics.collapsedHandleWidth * 2,
+                height: ScreenshotShelfMetrics.collapsedHandleHeight * 2
+            )
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.5)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 }

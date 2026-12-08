@@ -167,6 +167,8 @@
 "Top Right" = "右上";
 "Screenshot shelf position" = "截图架位置";
 "Collapse to rail when idle" = "空闲时收成挂杆";
+"Show count when collapsed" = "收起时显示数量";
+"The count sits on the rail while the shelf is idle." = "截图架空闲收起后，数量会显示在挂杆上。";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "挂杆会一直可见；把指针在挂杆上停留片刻即可重新展开。";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "截图架挂在菜单栏下方。拖动缩略图可调整顺序。";
 "Screenshot Shelf Actions" = "截图架操作";

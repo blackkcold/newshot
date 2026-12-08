@@ -167,6 +167,8 @@
 "Top Right" = "Top Right";
 "Screenshot shelf position" = "Screenshot shelf position";
 "Collapse to rail when idle" = "Collapse to rail when idle";
+"Show count when collapsed" = "Show count when collapsed";
+"The count sits on the rail while the shelf is idle." = "The count sits on the rail while the shelf is idle.";
 "The rail stays visible; rest the pointer on it for a moment to expand the shelf." = "The rail stays visible; rest the pointer on it for a moment to expand the shelf.";
 "The shelf hangs below the menu bar. Drag thumbnails to reorder." = "The shelf hangs below the menu bar. Drag thumbnails to reorder.";
 "Screenshot Shelf Actions" = "Screenshot Shelf Actions";
