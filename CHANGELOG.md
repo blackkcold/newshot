@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.16.2] - 2026-12-09
+
+> 本版收尾 1.16 的玻璃表面：合并「玻璃」与「液态玻璃」，并让材质、投影与磨砂真正生效。
+
 ### Added
 - 截图架「玻璃」表面新增渲染引擎设置：「自动」在系统 Liquid Glass 与自定义玻璃之间选择，「自定义」始终使用可调玻璃；设置页显示当前实际引擎。
 - 玻璃三档材质现在真正不同：自动保留系统 tint，清透剥离 tint 只留纯模糊，实色维持深色板。
