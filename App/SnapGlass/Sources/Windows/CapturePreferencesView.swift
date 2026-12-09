@@ -125,8 +125,12 @@ struct CapturePreferencesView: View {
     /// Liquid Glass preference keeps its system engine until the user changes the surface.
     private var previewSurfacePlan: ScreenshotShelfSurfacePlan {
         let style = ScreenshotShelfPreferences.surfaceStyle(in: .standard)
+        // The rail has no glass, so a stored Menu Bar style must not strip its preview shadow:
+        // the live rail never reads that style's shadow either.
+        let shadowStyle: ScreenshotShelfSurfaceStyle =
+            screenshotShelfIdleAppearance.wrappedValue == .rail ? .glass : style
         let shadow = ScreenshotShelfShadow.resolve(
-            surfaceStyle: style,
+            surfaceStyle: shadowStyle,
             shadowEnabled: screenshotShelfShadow,
             mode: shelfPreviewExpanded ? .expanded : .collapsed,
             strength: screenshotShelfShadowStrength
