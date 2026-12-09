@@ -101,6 +101,8 @@ final class ScreenshotShelfManager {
     var shelfMaterial: ScreenshotShelfMaterial
     /// Tongue surface treatment configured in Settings.
     var shelfSurfaceStyle: ScreenshotShelfSurfaceStyle
+    /// Glass renderer configured in Settings: system when possible, or always custom.
+    var shelfGlassEngine: ScreenshotShelfGlassEngine
     /// Whether the shelf's glass casts a dropshadow, configured in Settings.
     var shelfShadow: Bool
     /// Frost: the glass blur radius in points, configured in Settings.
@@ -203,6 +205,7 @@ final class ScreenshotShelfManager {
         idleAppearance = ScreenshotShelfPreferences.idleAppearance(in: defaults)
         shelfMaterial = ScreenshotShelfPreferences.material(in: defaults)
         shelfSurfaceStyle = ScreenshotShelfPreferences.surfaceStyle(in: defaults)
+        shelfGlassEngine = ScreenshotShelfPreferences.glassEngine(in: defaults)
         shelfShadow = ScreenshotShelfPreferences.castsShadow(in: defaults)
         shelfBlurRadius = CGFloat(ScreenshotShelfPreferences.blurRadius(in: defaults))
         shelfShadowStrength = ScreenshotShelfPreferences.shadowStrength(in: defaults)

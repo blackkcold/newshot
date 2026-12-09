@@ -680,17 +680,17 @@ public enum ScreenshotShelfMaterial: String, CaseIterable, Sendable {
 
 /// How the shelf's tongue surface is drawn.
 ///
-/// All styles share the same outline and geometry; only the surface treatment differs. The clear
-/// glass keeps its own material and a light drop shadow so the thin slab reads as lifted, while
-/// Liquid Glass on macOS 26 relies on the system's rim and specular highlights and casts no shadow.
+/// All styles share the same outline and geometry; only the surface treatment differs. The glass
+/// engine decides whether the system Liquid Glass or the custom vibrancy glass draws it: material
+/// and shadow stay meaningful on both, while Frost requires the custom engine.
 ///
 /// `menuBar` is the wallpaper-only treatment: a snapshot of the desktop's Wallpaper window is
 /// drawn inside the shelf window and blurred with `.withinWindow`, so app windows behind the shelf
 /// never enter the material. It deliberately does not use the window-server backdrop.
 public enum ScreenshotShelfSurfaceStyle: String, CaseIterable, Sendable {
-    /// Real vibrancy plus a 1 pt contact shadow; available on every supported macOS.
+    /// Glass; the engine chooses the system or custom renderer.
     case glass
-    /// The system's Liquid Glass on macOS 26 and later; falls back to `glass` below that.
+    /// Legacy raw value for the system glass; resolved as `glass` with the system engine.
     case liquidGlass
     /// Wallpaper-only blur, matching the menu bar's backdrop; available on every supported macOS.
     case menuBar
@@ -701,6 +701,33 @@ public enum ScreenshotShelfSurfaceStyle: String, CaseIterable, Sendable {
         case .glass: "Shelf surface: glass"
         case .liquidGlass: "Shelf surface: liquid glass"
         case .menuBar: "Shelf surface: menu bar"
+        }
+    }
+
+    /// The styles the Settings picker offers.
+    ///
+    /// `.liquidGlass` stays only as a legacy raw value: the glass engine decides whether the
+    /// system material or the custom vibrancy engine draws it, so a second surface option would
+    /// duplicate the same choice.
+    public static var selectableCases: [Self] { [.glass, .menuBar] }
+}
+
+/// Which renderer draws the glass tongue.
+///
+/// `auto` uses the system Liquid Glass when the OS can draw it and the requested look does not
+/// need the custom engine; otherwise it falls back to the custom vibrancy glass. The custom
+/// engine is the only one that can control the blur radius and the dense solid material.
+public enum ScreenshotShelfGlassEngine: String, CaseIterable, Sendable {
+    /// Use the system material when it can honor the current look; fall back to custom otherwise.
+    case auto
+    /// Always draw the custom vibrancy glass so material, Frost, and shadow stay adjustable.
+    case custom
+
+    /// Localization key used by the Settings engine picker.
+    public var localizationKey: String {
+        switch self {
+        case .auto: "Glass engine: automatic"
+        case .custom: "Glass engine: custom"
         }
     }
 }

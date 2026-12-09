@@ -47,6 +47,30 @@ struct ScreenshotShelfSurfaceStyleTests {
         #expect(ScreenshotShelfSurfaceStyle.allCases == [.glass, .liquidGlass, .menuBar])
     }
 
+    @Test func selectableCasesHideTheLegacyLiquidGlass() {
+        #expect(ScreenshotShelfSurfaceStyle.selectableCases == [.glass, .menuBar])
+    }
+
+    @Test func glassEngineDefaultsToAutomaticAndRejectsUnknownValues() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(ScreenshotShelfPreferences.glassEngine(in: defaults) == .auto)
+
+        defaults.set("system", forKey: PreferenceKeys.screenshotShelfGlassEngine)
+        #expect(ScreenshotShelfPreferences.glassEngine(in: defaults) == .auto)
+        #expect(
+            defaults.string(forKey: PreferenceKeys.screenshotShelfGlassEngine)
+                == ScreenshotShelfGlassEngine.auto.rawValue
+        )
+
+        defaults.set(
+            ScreenshotShelfGlassEngine.custom.rawValue,
+            forKey: PreferenceKeys.screenshotShelfGlassEngine
+        )
+        #expect(ScreenshotShelfPreferences.glassEngine(in: defaults) == .custom)
+    }
+
     @Test func rawValuesAndLocalizationKeysAreStable() {
         #expect(ScreenshotShelfSurfaceStyle.glass.rawValue == "glass")
         #expect(ScreenshotShelfSurfaceStyle.liquidGlass.rawValue == "liquidGlass")

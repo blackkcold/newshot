@@ -184,6 +184,13 @@
 "Shelf surface: glass" = "Glass";
 "Shelf surface: liquid glass" = "Liquid Glass";
 "Shelf surface: menu bar" = "Menu Bar";
+"Glass engine" = "Glass engine";
+"Glass engine: automatic" = "Automatic";
+"Glass engine: custom" = "Custom";
+"Current: system Liquid Glass. Adjusting Frost switches to the custom glass." = "Current: system Liquid Glass. Adjusting Frost switches to the custom glass.";
+"Current: custom glass. Material, Frost, and shadow are adjustable." = "Current: custom glass. Material, Frost, and shadow are adjustable.";
+"Current: custom glass. System Liquid Glass requires macOS 26." = "Current: custom glass. System Liquid Glass requires macOS 26.";
+"The glass preview is approximate; the live shelf samples the desktop behind it." = "The glass preview is approximate; the live shelf samples the desktop behind it.";
 "Surface applies to the tongue appearance." = "Surface applies to the tongue appearance.";
 "Surface, material, frost, and shadow apply to the tongue appearance." = "Surface, material, frost, and shadow apply to the tongue appearance.";
 "Menu Bar uses a fixed blur and no shadow." = "Menu Bar uses a fixed blur and no shadow.";
@@ -199,8 +206,8 @@
 "Frost controls how much the wallpaper is blurred." = "Frost controls how much the wallpaper is blurred.";
 "Solid uses the system HUD material." = "Solid uses the system HUD material.";
 "Glass: automatic" = "Auto";
-"Glass: clear" = "Light";
-"Glass: solid" = "Dark";
+"Glass: clear" = "Clear";
+"Glass: solid" = "Solid";
 "Clear glass takes the colour behind it; solid keeps the light board." = "Clear glass takes the colour behind it; solid keeps the light board.";
 "When off, the shelf stays open and hides when you click outside it." = "When off, the shelf stays open and hides when you click outside it.";
 "The side positions always use the tongue shape." = "The side positions always use the tongue shape.";

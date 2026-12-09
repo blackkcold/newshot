@@ -18,6 +18,7 @@ struct ScreenshotShelfPreferencesTests {
         #expect(ScreenshotShelfPreferences.idleAppearance(in: defaults) == .rail)
         #expect(ScreenshotShelfPreferences.blurRadius(in: defaults) == 16)
         #expect(ScreenshotShelfPreferences.shadowStrength(in: defaults) == 1)
+        #expect(ScreenshotShelfPreferences.glassEngine(in: defaults) == .auto)
     }
 
     /// The two new appearance knobs keep the shipped look until the user moves them.

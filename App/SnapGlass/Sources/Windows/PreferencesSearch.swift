@@ -118,7 +118,15 @@ enum PreferencesSearch {
             "capture.shelf.surface", .capture, "Appearance", "Surface",
             [
                 "shelf", "surface", "menu bar", "menubar", "wallpaper", "window",
-                "截图架", "表面", "菜单栏", "壁纸", "窗口",
+                "liquid glass", "liquidglass", "截图架", "表面", "菜单栏", "壁纸",
+                "窗口", "液态玻璃",
+            ]
+        ),
+        entry(
+            "capture.shelf.engine", .capture, "Appearance", "Glass engine",
+            [
+                "shelf", "glass", "engine", "system", "custom", "liquid glass",
+                "截图架", "玻璃", "引擎", "系统", "自定义", "液态玻璃",
             ]
         ),
         entry(

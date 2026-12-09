@@ -78,6 +78,7 @@ public enum ShelfWallpaperProvider {
             panelFrame.width > 0,
             panelFrame.height > 0
         else { return nil }
+        let startedAt = Date()
         guard CGPreflightScreenCaptureAccess() else {
             logger.warning(
                 "Shelf wallpaper capture skipped: Screen Recording permission is not granted"
@@ -131,6 +132,11 @@ public enum ShelfWallpaperProvider {
                 displayID: displayID,
                 sourceRect: source,
                 scale: scale
+            )
+            logger.info(
+                "Shelf wallpaper captured display=\(displayID) "
+                    + "size=\(image.width)x\(image.height) "
+                    + "in \(Int(Date().timeIntervalSince(startedAt) * 1000))ms"
             )
             return makeSnapshot(
                 image: image,

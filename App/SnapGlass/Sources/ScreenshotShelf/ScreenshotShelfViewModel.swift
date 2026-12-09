@@ -69,8 +69,13 @@ struct ScreenshotShelfLayout {
     var mode: ScreenshotShelfMode = .expanded
     /// The glass material the shelf draws with.
     var material: ScreenshotShelfMaterial = .auto
-    /// How the tongue surface is drawn: clear glass, Liquid Glass, or wallpaper-only Menu Bar.
+    /// How the tongue surface is drawn: glass or wallpaper-only Menu Bar.
     var surfaceStyle: ScreenshotShelfSurfaceStyle = .glass
+    /// Which renderer draws the glass.
+    ///
+    /// Direct layouts (showcase, tests, agent probes) default to the deterministic custom engine;
+    /// the manager passes the user's preference explicitly.
+    var glassEngine: ScreenshotShelfGlassEngine = .custom
     /// The drop shadow the tongue surface casts.
     var shadow: ScreenshotShelfShadow = .expanded
     /// Whether the glass casts a dropshadow.
@@ -78,27 +83,31 @@ struct ScreenshotShelfLayout {
     /// The glass blur radius in points, `0...32`. The shipped glass uses 16.
     var blurRadius: CGFloat = CGFloat(PreferenceDefaults.screenshotShelfBlurRadius)
 
+    /// The single decision record shared by the live surface and the Settings preview.
+    var surfacePlan: ScreenshotShelfSurfacePlan {
+        ScreenshotShelfSurfacePlan.make(
+            style: surfaceStyle,
+            material: material,
+            blurRadius: blurRadius,
+            shadow: shadow,
+            requestedEngine: glassEngine
+        )
+    }
+
     /// The shadow the view actually draws.
     ///
     /// Menu Bar is a continuation of the menu bar, not a lifted panel: a shadow under its top
-    /// edge would draw the seam the surface exists to remove. Liquid Glass owns its rim and
-    /// specular highlight, so a second drop shadow would double-count the edge. The stored
-    /// preference stays intact for the clear glass.
-    var resolvedShadow: ScreenshotShelfShadow {
-        switch surfaceStyle {
-        case .menuBar, .liquidGlass:
-            return .none
-        case .glass:
-            return shadow
-        }
-    }
+    /// edge would draw the seam the surface exists to remove. The plan resolves that to `.none`.
+    var resolvedShadow: ScreenshotShelfShadow { surfacePlan.shadow }
 
     /// The blur the view actually uses.
     ///
     /// Menu Bar has a fixed radius that matches the system bar; the Frost slider remains stored
-    /// for the glass surface and is intentionally ignored here.
+    /// for the glass surface and is intentionally ignored there.
     var resolvedBlurRadius: CGFloat {
-        surfaceStyle == .menuBar ? SurfaceMetrics.menuBarBlurRadius : blurRadius
+        surfacePlan.engine == .menuBar
+            ? SurfaceMetrics.menuBarBlurRadius
+            : surfacePlan.blurRadius
     }
 
     static let empty = ScreenshotShelfLayout(

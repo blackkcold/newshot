@@ -25,8 +25,10 @@ extension PreferenceKeys {
     public static let screenshotShelfShadowStrength = "screenshotShelf_shadowStrength"
     /// Glass material of the shelf: automatic, clear, or solid.
     public static let screenshotShelfMaterial = "screenshotShelf_material"
-    /// Surface treatment of the shelf's tongue: clear glass, Liquid Glass, or wallpaper-only Menu Bar.
+    /// Surface treatment of the shelf's tongue: glass or wallpaper-only Menu Bar.
     public static let screenshotShelfSurfaceStyle = "screenshotShelf_surfaceStyle"
+    /// Renderer for the glass tongue: automatic or custom.
+    public static let screenshotShelfGlassEngine = "screenshotShelf_glassEngine"
 }
 
 extension PreferenceDefaults {
@@ -54,8 +56,10 @@ extension PreferenceDefaults {
     public static let screenshotShelfShadowStrength = 1.0
     /// Pick the glass material from the system appearance.
     public static let screenshotShelfMaterial = ScreenshotShelfMaterial.auto.rawValue
-    /// Draw the tongue with the clear glass treatment instead of Liquid Glass.
+    /// Draw the tongue with the glass treatment.
     public static let screenshotShelfSurfaceStyle = ScreenshotShelfSurfaceStyle.glass.rawValue
+    /// Let the glass use the system material when it can and the custom engine otherwise.
+    public static let screenshotShelfGlassEngine = ScreenshotShelfGlassEngine.auto.rawValue
 }
 
 /// Reads and normalizes the persisted screenshot-shelf preferences.
@@ -233,6 +237,24 @@ extension ScreenshotShelfPreferences {
             return .glass
         }
         return style
+    }
+
+    /// Returns the renderer for the glass tongue, falling back to `auto`.
+    ///
+    /// An unknown stored value is written back as `auto` so the Settings picker always has a
+    /// selected tag.
+    public static func glassEngine(
+        in defaults: UserDefaults = .standard
+    ) -> ScreenshotShelfGlassEngine {
+        let key = PreferenceKeys.screenshotShelfGlassEngine
+        guard let rawValue = defaults.string(forKey: key) else {
+            return .auto
+        }
+        guard let engine = ScreenshotShelfGlassEngine(rawValue: rawValue) else {
+            defaults.set(ScreenshotShelfGlassEngine.auto.rawValue, forKey: key)
+            return .auto
+        }
+        return engine
     }
 
     private static func normalizedDouble(

@@ -23,11 +23,11 @@ struct ScreenshotShelfLayoutContractTests {
         #expect(layout.resolvedShadow == .collapsed)
     }
 
-    @Test func liquidGlassNeverCastsAShadow() {
+    @Test func legacyLiquidGlassKeepsTheStoredShadow() {
         let layout = makeLayout(style: .liquidGlass, shadow: .expanded, blurRadius: 20)
 
         #expect(layout.resolvedBlurRadius == 20)
-        #expect(layout.resolvedShadow == .none)
+        #expect(layout.resolvedShadow == .expanded)
     }
 
     private func makeLayout(
