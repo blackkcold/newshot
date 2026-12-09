@@ -75,4 +75,43 @@ public enum ScreenshotShelfSettingsPolicy {
             usesTongueSurface: usesTongueSurface
         ) && shadowEnabled
     }
+
+    // MARK: - Visibility
+
+    /// Whether the material picker belongs on the page at all.
+    ///
+    /// Menu Bar and Liquid Glass own their surface, so their controls are removed instead of
+    /// greyed out: a disabled control still reads as "this should do something".
+    public static func showsMaterial(
+        style: ScreenshotShelfSurfaceStyle,
+        usesTongueSurface: Bool
+    ) -> Bool {
+        usesTongueSurface && style == .glass
+    }
+
+    /// Whether the Frost slider belongs on the page at all.
+    public static func showsFrost(
+        style: ScreenshotShelfSurfaceStyle,
+        material: ScreenshotShelfMaterial,
+        usesTongueSurface: Bool
+    ) -> Bool {
+        showsMaterial(style: style, usesTongueSurface: usesTongueSurface) && material != .solid
+    }
+
+    /// Whether the shadow switch belongs on the page at all.
+    public static func showsShadow(
+        style: ScreenshotShelfSurfaceStyle,
+        usesTongueSurface: Bool
+    ) -> Bool {
+        showsMaterial(style: style, usesTongueSurface: usesTongueSurface)
+    }
+
+    /// Whether the shadow-strength slider belongs on the page at all.
+    public static func showsShadowStrength(
+        style: ScreenshotShelfSurfaceStyle,
+        shadowEnabled: Bool,
+        usesTongueSurface: Bool
+    ) -> Bool {
+        showsShadow(style: style, usesTongueSurface: usesTongueSurface) && shadowEnabled
+    }
 }

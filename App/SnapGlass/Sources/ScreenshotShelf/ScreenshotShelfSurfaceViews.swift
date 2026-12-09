@@ -38,50 +38,48 @@ struct TongueSurface: View {
     var body: some View {
         let shape = TongueShape(tongue: tongue, edge: edge)
         ZStack {
-            if reduceTransparency {
-                shape.fill(Color(nsColor: .windowBackgroundColor))
-            } else if surfaceStyle == .liquidGlass {
-                liquidGlass(shape)
-            } else if surfaceStyle == .menuBar {
-                SurfaceHostView(
-                    renderer: ScreenshotShelfSurfaceScene.renderer,
-                    scene: menuBarScene
-                )
-                .allowsHitTesting(false)
-            } else {
-                ShelfMaterialView(
-                    edge: edge,
-                    tongue: tongue,
-                    material: material,
-                    surfaceStyle: .glass,
-                    blurRadius: blurRadius
-                )
-                // The veil is a rounding aid, not a tint: it stays below 1 % so the backdrop's
-                // own structure survives. A real tint here is what turned the glass into a slab.
-                shape.fill(Color.white.opacity(veilOpacity))
-            }
-        }
-        .clipShape(shape)
-        .overlay {
-            // Liquid Glass brings its own rim and specular highlight; a second seam light would
-            // read as a drawn-on edge, so it only belongs to the clear glass. The pre-26 fallback
-            // is the clear glass, so it keeps the seam.
-            if showsSideSeamLight, edge != .top {
-                TongueSeam(edge: edge)
-                    .clipShape(shape)
+            // The vibrancy view is hosted by AppKit outside SwiftUI's display list, so a
+            // `.shadow` on the compositing group only sees the sub-1 % veil and paints an almost
+            // invisible shadow. Draw the silhouette itself instead: it is pure SwiftUI, always
+            // participates in rendering, and stays independent of what hosts the glass.
+            TongueShadow(shape: shape, shadow: shadow)
+
+            Group {
+                if reduceTransparency {
+                    shape.fill(Color(nsColor: .windowBackgroundColor))
+                } else if surfaceStyle == .liquidGlass {
+                    liquidGlass(shape)
+                } else if surfaceStyle == .menuBar {
+                    SurfaceHostView(
+                        renderer: ScreenshotShelfSurfaceScene.renderer,
+                        scene: menuBarScene
+                    )
                     .allowsHitTesting(false)
+                } else {
+                    ShelfMaterialView(
+                        edge: edge,
+                        tongue: tongue,
+                        material: material,
+                        surfaceStyle: .glass,
+                        blurRadius: blurRadius
+                    )
+                    // The veil is a rounding aid, not a tint: it stays below 1 % so the backdrop's
+                    // own structure survives. A real tint here is what turned the glass into a slab.
+                    shape.fill(Color.white.opacity(veilOpacity))
+                }
+            }
+            .clipShape(shape)
+            .overlay {
+                // Liquid Glass brings its own rim and specular highlight; a second seam light
+                // would read as a drawn-on edge, so it only belongs to the clear glass. The
+                // pre-26 fallback is the clear glass, so it keeps the seam.
+                if showsSideSeamLight, edge != .top {
+                    TongueSeam(edge: edge)
+                        .clipShape(shape)
+                        .allowsHitTesting(false)
+                }
             }
         }
-        // Flatten before casting. Without this the shadow is painted through the translucent fill
-        // and leaves the dim band inside the glass that this surface exists to avoid. The idle
-        // slab gets a 1 pt contact shadow; the expanded panel keeps the wide lifted one.
-        .compositingGroup()
-        .shadow(
-            color: .black.opacity(shadow.opacity),
-            radius: shadow.radius,
-            x: 0,
-            y: shadow.offsetY
-        )
     }
 
     /// Whether the system Liquid Glass is actually drawing the surface on this machine.
@@ -142,6 +140,25 @@ struct TongueSurface: View {
     private var veilOpacity: Double {
         let base = colorScheme == .dark ? 0.008 : 0.006
         return isActive ? base + 0.012 : base
+    }
+}
+
+/// The shelf's drop shadow, drawn as a blurred copy of the tongue outline.
+///
+/// `NSVisualEffectView` is hosted by AppKit and does not contribute its pixels to a SwiftUI
+/// compositing group, so a `.shadow` modifier on that group only ever saw the sub-1 % veil.
+/// This view paints the shadow independently: the material covers it inside the outline, and the
+/// window's transparent band shows it outside.
+private struct TongueShadow: View {
+    let shape: TongueShape
+    let shadow: ScreenshotShelfShadow
+
+    var body: some View {
+        shape
+            .fill(Color.black.opacity(shadow.opacity))
+            .blur(radius: shadow.radius, opaque: false)
+            .offset(y: shadow.offsetY)
+            .allowsHitTesting(false)
     }
 }
 
@@ -249,13 +266,19 @@ private struct ShelfMaterialView: NSViewRepresentable {
 /// `NSVisualEffectView` whose mask is the tongue outline at the current bounds.
 ///
 /// `NSVisualEffectView` builds its effect layers on the first display pass, not when it is
-/// attached, so the thin-glass path runs on a short retry ladder. On success the material is
-/// reduced to its single `gaussianBlur` filter with the tint/chameleon layers hidden, which leaves
-/// a plain window-server blur — the same mechanism `FogMenuLiveBackdropView` uses, reproduced here
-/// so the shelf does not depend on that type. Every step is defensive: whenever a `Backdrop` layer
-/// or its `gaussianBlur` filter is missing, the view settles on `.titlebar` and nothing is logged,
-/// prompted, or blocked.
+/// attached, so the thin-glass path runs on a short retry ladder. `.clear` is reduced to its
+/// single `gaussianBlur` filter with the tint/chameleon layers hidden; `.auto` keeps the system
+/// material's tint and only has its blur radius adjusted. Both are the same mechanism
+/// `FogMenuLiveBackdropView` uses, reproduced here so the shelf does not depend on that type.
+/// Every step is defensive: when a `Backdrop` layer or its `gaussianBlur` filter is missing, the
+/// view settles on `.titlebar`, logs once, and stays usable.
 private final class ShelfVibrancyView: NSVisualEffectView {
+    private let logger = Logger(category: "shelfSurface")
+    /// Sibling layers hidden for `.clear`, restored when `.auto` or `.solid` takes over again.
+    private var hiddenTintLayers: [CALayer] = []
+    private var didLogBlurSuccess = false
+    private var didLogBlurFailure = false
+
     var edge: ScreenshotShelfEdge = .top {
         didSet {
             guard edge != oldValue else { return }
@@ -283,6 +306,7 @@ private final class ShelfVibrancyView: NSVisualEffectView {
     var requestedMaterial: ScreenshotShelfMaterial = .auto {
         didSet {
             guard requestedMaterial != oldValue else { return }
+            restoreTintSiblings()
             didApplyBlur = false
             didFailBlur = false
             applyMaterialForCurrentState()
@@ -363,10 +387,19 @@ private final class ShelfVibrancyView: NSVisualEffectView {
             guard let self, generation == self.retryGeneration, !self.didApplyBlur else { return }
             self.didFailBlur = true
             self.applyMaterialForCurrentState()
+            if !self.didLogBlurFailure {
+                self.didLogBlurFailure = true
+                self.logger.warning(
+                    "glass blur unavailable; using the titlebar fallback material"
+                )
+            }
         }
     }
 
     private func applyMaterialForCurrentState() {
+        if didFailBlur {
+            restoreTintSiblings()
+        }
         let next = didFailBlur ? fallbackMaterial : attemptMaterial
         if material != next {
             material = next
@@ -381,12 +414,31 @@ private final class ShelfVibrancyView: NSVisualEffectView {
 
         // `maskImage` lives on this view and is never touched here, so the blur stays inside the
         // tongue outline and the transparent corners stay transparent.
-        backdrop.backgroundColor = nil
-        backdrop.filters = [blur]
+        if requestedMaterial == .clear {
+            // `.clear` is the pure window-server blur: remove the material's tint first.
+            backdrop.backgroundColor = nil
+            backdrop.filters = [blur]
+            hiddenTintLayers = Self.hideTintSiblings(of: backdrop)
+        }
+        // `.auto` keeps the system material's tint; both materials share the adjustable radius.
         _ = FogMenuSetValue(blur, "inputRadius", NSNumber(value: Double(blurRadius)))
         _ = FogMenuSetValue(blur, "inputNormalizeEdges", NSNumber(value: true))
-        Self.hideTintSiblings(of: backdrop)
         didApplyBlur = true
+        if !didLogBlurSuccess {
+            didLogBlurSuccess = true
+            logger.info(
+                "glass blur applied material=\(requestedMaterial.rawValue) radius=\(blurRadius)"
+            )
+        }
+    }
+
+    /// Restores the tint layers hidden for `.clear` so `.auto` and `.solid` keep their material.
+    private func restoreTintSiblings() {
+        guard !hiddenTintLayers.isEmpty else { return }
+        for layer in hiddenTintLayers {
+            layer.isHidden = false
+        }
+        hiddenTintLayers.removeAll()
     }
 
     private static func firstBackdrop(in root: CALayer) -> CALayer? {
@@ -414,12 +466,19 @@ private final class ShelfVibrancyView: NSVisualEffectView {
 
     /// The material draws its color from leaf siblings of the backdrop.
     /// Hiding them leaves the blur alone; the backdrop itself is never hidden.
-    private static func hideTintSiblings(of backdrop: CALayer) {
+    ///
+    /// The hidden layers are returned so `.clear` can restore them when `.auto` or `.solid`
+    /// takes over: hiding used to be one-way, which left a later material without its tint.
+    @discardableResult
+    private static func hideTintSiblings(of backdrop: CALayer) -> [CALayer] {
+        var hidden: [CALayer] = []
         for sibling in backdrop.superlayer?.sublayers ?? [] where sibling !== backdrop {
-            if sibling.sublayers?.isEmpty ?? true {
+            if sibling.sublayers?.isEmpty ?? true, !sibling.isHidden {
                 sibling.isHidden = true
+                hidden.append(sibling)
             }
         }
+        return hidden
     }
 
     private func updateMask() {

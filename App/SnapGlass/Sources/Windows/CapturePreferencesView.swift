@@ -231,19 +231,24 @@ struct CapturePreferencesView: View {
                         .pickerStyle(.segmented)
                         .disabled(!screenshotShelfEnabled || screenshotShelfAnchor.wrappedValue.isVertical)
 
-                        Picker("Shelf material", selection: screenshotShelfMaterial) {
-                            ForEach(ScreenshotShelfMaterial.allCases, id: \.self) { material in
-                                Text(LocalizedStringKey(material.localizationKey)).tag(material)
+                        if ScreenshotShelfSettingsPolicy.showsMaterial(
+                            style: screenshotShelfSurfaceStyle.wrappedValue,
+                            usesTongueSurface: usesTongueSurface
+                        ) {
+                            Picker("Shelf material", selection: screenshotShelfMaterial) {
+                                ForEach(ScreenshotShelfMaterial.allCases, id: \.self) { material in
+                                    Text(LocalizedStringKey(material.localizationKey)).tag(material)
+                                }
                             }
-                        }
-                        .pickerStyle(.segmented)
-                        .disabled(
-                            !ScreenshotShelfSettingsPolicy.isMaterialEnabled(
-                                shelfEnabled: screenshotShelfEnabled,
-                                style: screenshotShelfSurfaceStyle.wrappedValue,
-                                usesTongueSurface: usesTongueSurface
+                            .pickerStyle(.segmented)
+                            .disabled(
+                                !ScreenshotShelfSettingsPolicy.isMaterialEnabled(
+                                    shelfEnabled: screenshotShelfEnabled,
+                                    style: screenshotShelfSurfaceStyle.wrappedValue,
+                                    usesTongueSurface: usesTongueSurface
+                                )
                             )
-                        )
+                        }
 
                         Picker("Surface", selection: screenshotShelfSurfaceStyle) {
                             Text(LocalizedStringKey(ScreenshotShelfSurfaceStyle.glass.localizationKey))
@@ -271,55 +276,69 @@ struct CapturePreferencesView: View {
                             )
                         )
 
-                        Toggle("Shelf shadow", isOn: $screenshotShelfShadow)
+                        if ScreenshotShelfSettingsPolicy.showsShadow(
+                            style: screenshotShelfSurfaceStyle.wrappedValue,
+                            usesTongueSurface: usesTongueSurface
+                        ) {
+                            Toggle("Shelf shadow", isOn: $screenshotShelfShadow)
+                                .disabled(
+                                    !ScreenshotShelfSettingsPolicy.isShadowEnabled(
+                                        shelfEnabled: screenshotShelfEnabled,
+                                        style: screenshotShelfSurfaceStyle.wrappedValue,
+                                        usesTongueSurface: usesTongueSurface
+                                    )
+                                )
+                        }
+
+                        if ScreenshotShelfSettingsPolicy.showsFrost(
+                            style: screenshotShelfSurfaceStyle.wrappedValue,
+                            material: screenshotShelfMaterial.wrappedValue,
+                            usesTongueSurface: usesTongueSurface
+                        ) {
+                            VStack(alignment: .leading) {
+                                LabeledContent("Frost") {
+                                    Text(
+                                        screenshotShelfBlurRadius,
+                                        format: .number.precision(.fractionLength(0))
+                                    )
+                                    .monospacedDigit()
+                                }
+                                Slider(value: $screenshotShelfBlurRadius, in: 0...32, step: 1)
+                            }
                             .disabled(
-                                !ScreenshotShelfSettingsPolicy.isShadowEnabled(
+                                !ScreenshotShelfSettingsPolicy.isFrostEnabled(
                                     shelfEnabled: screenshotShelfEnabled,
                                     style: screenshotShelfSurfaceStyle.wrappedValue,
+                                    material: screenshotShelfMaterial.wrappedValue,
                                     usesTongueSurface: usesTongueSurface
                                 )
                             )
-
-                        VStack(alignment: .leading) {
-                            LabeledContent("Frost") {
-                                Text(
-                                    screenshotShelfBlurRadius,
-                                    format: .number.precision(.fractionLength(0))
-                                )
-                                .monospacedDigit()
-                            }
-                            Slider(value: $screenshotShelfBlurRadius, in: 0...32, step: 1)
                         }
-                        // Liquid Glass owns its material, the solid board bypasses the live
-                        // blur, Menu Bar uses a fixed system-matching radius, and the rail has
-                        // no glass. The slider goes quiet rather than moving without effect.
-                        .disabled(
-                            !ScreenshotShelfSettingsPolicy.isFrostEnabled(
-                                shelfEnabled: screenshotShelfEnabled,
-                                style: screenshotShelfSurfaceStyle.wrappedValue,
-                                material: screenshotShelfMaterial.wrappedValue,
-                                usesTongueSurface: usesTongueSurface
-                            )
-                        )
 
-                        VStack(alignment: .leading) {
-                            LabeledContent("Shadow strength") {
-                                Text(
-                                    screenshotShelfShadowStrength,
-                                    format: .percent.precision(.fractionLength(0))
-                                )
-                                .monospacedDigit()
+                        if ScreenshotShelfSettingsPolicy.showsShadowStrength(
+                            style: screenshotShelfSurfaceStyle.wrappedValue,
+                            shadowEnabled: screenshotShelfShadow,
+                            usesTongueSurface: usesTongueSurface
+                        ) {
+                            VStack(alignment: .leading) {
+                                LabeledContent("Shadow strength") {
+                                    Text(
+                                        screenshotShelfShadowStrength,
+                                        format: .percent.precision(.fractionLength(0))
+                                    )
+                                    .monospacedDigit()
+                                }
+                                Slider(value: $screenshotShelfShadowStrength, in: 0...1, step: 0.05)
                             }
-                            Slider(value: $screenshotShelfShadowStrength, in: 0...1, step: 0.05)
-                        }
-                        .disabled(
-                            !ScreenshotShelfSettingsPolicy.isShadowStrengthEnabled(
-                                shelfEnabled: screenshotShelfEnabled,
-                                style: screenshotShelfSurfaceStyle.wrappedValue,
-                                shadowEnabled: screenshotShelfShadow,
-                                usesTongueSurface: usesTongueSurface
+                            .disabled(
+                                !ScreenshotShelfSettingsPolicy.isShadowStrengthEnabled(
+                                    shelfEnabled: screenshotShelfEnabled,
+                                    style: screenshotShelfSurfaceStyle.wrappedValue,
+                                    shadowEnabled: screenshotShelfShadow,
+                                    usesTongueSurface: usesTongueSurface
+                                )
                             )
-                        )
+                        }
                     }
                 },
                 preview: {

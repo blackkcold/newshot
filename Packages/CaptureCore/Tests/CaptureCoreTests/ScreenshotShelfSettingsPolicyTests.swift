@@ -169,4 +169,84 @@ struct ScreenshotShelfSettingsPolicyTests {
             )
         )
     }
+
+    @Test func menuBarAndLiquidGlassHideTheControlsTheyCannotUse() {
+        for style in [ScreenshotShelfSurfaceStyle.menuBar, .liquidGlass] {
+            #expect(
+                !ScreenshotShelfSettingsPolicy.showsMaterial(
+                    style: style,
+                    usesTongueSurface: true
+                )
+            )
+            #expect(
+                !ScreenshotShelfSettingsPolicy.showsFrost(
+                    style: style,
+                    material: .auto,
+                    usesTongueSurface: true
+                )
+            )
+            #expect(
+                !ScreenshotShelfSettingsPolicy.showsShadow(
+                    style: style,
+                    usesTongueSurface: true
+                )
+            )
+            #expect(
+                !ScreenshotShelfSettingsPolicy.showsShadowStrength(
+                    style: style,
+                    shadowEnabled: true,
+                    usesTongueSurface: true
+                )
+            )
+        }
+    }
+
+    @Test func glassKeepsTheControlsItCanUse() {
+        #expect(
+            ScreenshotShelfSettingsPolicy.showsMaterial(
+                style: .glass,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            ScreenshotShelfSettingsPolicy.showsFrost(
+                style: .glass,
+                material: .auto,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            ScreenshotShelfSettingsPolicy.showsShadow(
+                style: .glass,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            ScreenshotShelfSettingsPolicy.showsShadowStrength(
+                style: .glass,
+                shadowEnabled: true,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            !ScreenshotShelfSettingsPolicy.showsFrost(
+                style: .glass,
+                material: .solid,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            !ScreenshotShelfSettingsPolicy.showsShadowStrength(
+                style: .glass,
+                shadowEnabled: false,
+                usesTongueSurface: true
+            )
+        )
+        #expect(
+            !ScreenshotShelfSettingsPolicy.showsMaterial(
+                style: .glass,
+                usesTongueSurface: false
+            )
+        )
+    }
 }

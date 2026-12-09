@@ -11,15 +11,25 @@ struct ScreenshotShelfShadowTests {
     @Test func presetsMatchTheDesignValues() {
         #expect(ScreenshotShelfShadow.none == ScreenshotShelfShadow(opacity: 0, radius: 0, offsetY: 0))
 
-        // The idle slab keeps a 1 pt contact shadow so the 19.2 pt glass still reads as lifted.
-        #expect(ScreenshotShelfShadow.collapsed.opacity == 0.06)
+        // The idle slab keeps a visible contact shadow so the 19.2 pt glass reads as lifted.
+        #expect(ScreenshotShelfShadow.collapsed.opacity == 0.16)
         #expect(ScreenshotShelfShadow.collapsed.radius == 1)
-        #expect(ScreenshotShelfShadow.collapsed.offsetY == 1)
+        #expect(ScreenshotShelfShadow.collapsed.offsetY == 0.8)
 
         // The expanded panel keeps the shipping wide shadow.
-        #expect(ScreenshotShelfShadow.expanded.opacity == 0.10)
+        #expect(ScreenshotShelfShadow.expanded.opacity == 0.12)
         #expect(ScreenshotShelfShadow.expanded.radius == 10)
         #expect(ScreenshotShelfShadow.expanded.offsetY == 6)
+    }
+
+    /// The collapsed window cannot grow: its whole frame swallows pointer events. The contact
+    /// shadow must therefore fit in the 2.8 pt band that the window already reserves for it.
+    @Test func collapsedShadowFitsTheClickThroughBand() {
+        let shadow = ScreenshotShelfShadow.collapsed
+        #expect(
+            shadow.offsetY + shadow.radius * 2
+                <= ScreenshotShelfMetrics.tongueCollapsedBottomInset
+        )
     }
 
     @Test func liquidGlassNeverCastsAShadow() {
