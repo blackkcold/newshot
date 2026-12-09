@@ -170,6 +170,29 @@ public struct ScreenshotShelfMetrics: Equatable, Sendable {
         }
     }
 
+    /// Returns the layout constants for an appearance under a surface treatment.
+    ///
+    /// The Menu Bar treatment describes the tongue's glass: it removes the shadow room and
+    /// anchors the window on the seam. The rail is a hairline with no glass, so it must keep its
+    /// own window even when that treatment is still stored — otherwise the rail is laid out in a
+    /// tongue window, lands on the menu bar, and clips its hangers.
+    ///
+    /// The settings disable the Surface picker while the rail is selected, but a value saved while
+    /// the tongue was active survives the switch to the rail, so the style can reach a rail layout.
+    ///
+    /// - Parameters:
+    ///   - appearance: The appearance the view will paint.
+    ///   - surfaceStyle: The selected surface treatment.
+    /// - Returns: The matching preset.
+    public static func preset(
+        for appearance: ScreenshotShelfIdleAppearance,
+        surfaceStyle: ScreenshotShelfSurfaceStyle
+    ) -> Self {
+        appearance == .tongue && surfaceStyle == .menuBar
+            ? .menuBar
+            : preset(for: appearance)
+    }
+
     /// Creates layout metrics in points; the defaults match the shipping hanging rail.
     public init(
         appearance: ScreenshotShelfIdleAppearance = .rail,

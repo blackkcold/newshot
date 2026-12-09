@@ -306,7 +306,9 @@ struct ShelfLivePreview: View {
 
     private var resolvedShadow: ScreenshotShelfShadow {
         ScreenshotShelfShadow.resolve(
-            surfaceStyle: surfaceStyle,
+            // The rail has no glass, so a stored Menu Bar style must not strip the preview's
+            // shadow: the real rail never reads that style's shadow either.
+            surfaceStyle: idleAppearance == .rail ? .glass : surfaceStyle,
             shadowEnabled: castsShadow,
             mode: isExpanded ? .expanded : .collapsed,
             strength: shadowStrength

@@ -379,7 +379,8 @@ extension ScreenshotShelfManager {
             cardHeight: cardHeight,
             imageOpacity: imageOpacity,
             locale: AppLocalization.locale(in: defaults),
-            metrics: composition?.metrics ?? .preset(for: effectiveAppearance),
+            metrics: composition?.metrics
+                ?? .preset(for: effectiveAppearance, surfaceStyle: style),
             anchor: anchor,
             showsCountBadge: showsCountBadge,
             idleAppearance: composition?.idleAppearance ?? effectiveAppearance,
@@ -633,12 +634,14 @@ extension ScreenshotShelfManager {
             let screen = displayScreen ?? NSScreen.main
         else { return }
 
-        let metrics =
-            shelfSurfaceStyle == .menuBar
-            ? ScreenshotShelfMetrics.menuBar
-            : ScreenshotShelfMetrics.preset(
-                for: anchor.isVertical ? .tongue : idleAppearance
-            )
+        // Same rule as the visible composition: the stored surface style may not swap the rail's
+        // geometry for the tongue's tight, shadowless window while the view paints a rail.
+        let idleAppearance: ScreenshotShelfIdleAppearance =
+            anchor.isVertical ? .tongue : self.idleAppearance
+        let metrics = ScreenshotShelfMetrics.preset(
+            for: idleAppearance,
+            surfaceStyle: shelfSurfaceStyle
+        )
         let frame = CGRect(
             x: screen.visibleFrame.maxX + 80,
             y: screen.visibleFrame.maxY + 80,
@@ -655,7 +658,7 @@ extension ScreenshotShelfManager {
             metrics: metrics,
             anchor: anchor,
             showsCountBadge: showsCountBadge,
-            idleAppearance: metrics.appearance,
+            idleAppearance: idleAppearance,
             mode: .expanded,
             material: shelfMaterial,
             surfaceStyle: shelfSurfaceStyle,
