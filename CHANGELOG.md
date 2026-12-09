@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-09
+
+> 本版修复截图架挂杆在已保存「菜单栏」表面时被改写的几何。
+
 ### Fixed
 - 截图架在「待机外观 = 挂杆」时不再被已保存的「菜单栏」表面改写几何：挂杆线、挂钩与卡片恢复原有位置，不再贴到菜单栏或被裁切；空闲把手恢复 56×14 的点击区。
 
