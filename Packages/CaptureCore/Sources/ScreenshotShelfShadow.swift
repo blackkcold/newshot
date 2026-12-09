@@ -37,11 +37,10 @@ public struct ScreenshotShelfShadow: Equatable, Sendable {
 
     /// Resolves the shadow for the current surface style, preference, strength, and mode.
     ///
-    /// Liquid Glass draws its own rim and specular highlight, so adding a drop shadow under it
-    /// double-counts the edge and reads as a sticker; it therefore never casts one. The Menu Bar
-    /// surface is a continuation of the bar, not a lifted panel: a shadow under its top edge would
-    /// draw the exact seam it exists to remove, so it never casts one either. Only the clear glass
-    /// keeps the shadow switch.
+    /// The Menu Bar surface is a continuation of the bar, not a lifted panel: a shadow under its
+    /// top edge would draw the exact seam it exists to remove, so it never casts one. Liquid Glass
+    /// is a legacy name for the glass surface now that the engine chooses the renderer, so it
+    /// keeps the shadow switch together with the clear glass.
     ///
     /// Strength is a multiplier on the preset's opacity, not on its shape: radius and offset stay
     /// exactly as designed so dragging the slider dims the shadow instead of making it jump. The
@@ -60,7 +59,7 @@ public struct ScreenshotShelfShadow: Equatable, Sendable {
         mode: ScreenshotShelfMode,
         strength: Double = 1
     ) -> Self {
-        guard shadowEnabled, surfaceStyle == .glass else {
+        guard shadowEnabled, surfaceStyle != .menuBar else {
             return .none
         }
         let clamped = strength.isNaN ? 1 : min(max(strength, 0), 1)

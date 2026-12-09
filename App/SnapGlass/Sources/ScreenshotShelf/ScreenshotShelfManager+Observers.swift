@@ -228,6 +228,7 @@ extension ScreenshotShelfManager {
         let newSurfaceStyle = ScreenshotShelfPreferences.surfaceStyle(in: defaults)
         let surfaceStyleChanged = newSurfaceStyle != shelfSurfaceStyle
         shelfSurfaceStyle = newSurfaceStyle
+        let glassEngineChanged = refreshGlassEngine(in: defaults)
         let newShadow = ScreenshotShelfPreferences.castsShadow(in: defaults)
         let shadowChanged = newShadow != shelfShadow
         shelfShadow = newShadow
@@ -249,7 +250,8 @@ extension ScreenshotShelfManager {
         synchronizeCards()
         if phase == .visible,
             anchorChanged || collapseChanged || badgeChanged || appearanceChanged || materialChanged
-                || surfaceStyleChanged || shadowChanged || blurChanged || shadowStrengthChanged
+                || surfaceStyleChanged || glassEngineChanged || shadowChanged || blurChanged
+                || shadowStrengthChanged
         {
             if let screen = displayScreen ?? NSScreen.screens.first {
                 let layout = makeLayout(for: screen)
@@ -274,6 +276,16 @@ extension ScreenshotShelfManager {
         if collapseToRail {
             scheduleCollapseIfNeeded()
         }
+    }
+
+    /// Reads the glass engine and reports whether it changed.
+    ///
+    /// Kept out of `refreshPreferences` so that function stays within the lint budget.
+    private func refreshGlassEngine(in defaults: UserDefaults) -> Bool {
+        let newEngine = ScreenshotShelfPreferences.glassEngine(in: defaults)
+        let changed = newEngine != shelfGlassEngine
+        shelfGlassEngine = newEngine
+        return changed
     }
 
     func refreshFullScreenSuppression() {

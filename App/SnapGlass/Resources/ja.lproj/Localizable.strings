@@ -184,6 +184,12 @@
 "Shelf surface: glass" = "ガラス";
 "Shelf surface: liquid glass" = "リキッドグラス";
 "Shelf surface: menu bar" = "メニューバー";
+"Glass engine" = "ガラスエンジン";
+"Glass engine: automatic" = "自動";
+"Glass engine: custom" = "カスタム";
+"Current: system Liquid Glass. Adjusting Frost switches to the custom glass." = "現在：システムの Liquid Glass。フロストを調整するとカスタムガラスに切り替わります。";
+"Current: custom glass. Material, Frost, and shadow are adjustable." = "現在：カスタムガラス。マテリアル・フロスト・シャドウを調整できます。";
+"Current: custom glass. System Liquid Glass requires macOS 26." = "現在：カスタムガラス。システムの Liquid Glass には macOS 26 が必要です。";
 "Surface applies to the tongue appearance." = "表面は舌の外観にのみ適用されます。";
 "Surface, material, frost, and shadow apply to the tongue appearance." = "表面・マテリアル・Frost・シャドウは舌の外観にのみ適用されます。";
 "Menu Bar uses a fixed blur and no shadow." = "メニューバーは固定のぼかしを使用し、シャドウはありません。";
@@ -199,8 +205,8 @@
 "Frost controls how much the wallpaper is blurred." = "フロストは壁紙のぼかしの強さを調整します。";
 "Solid uses the system HUD material." = "ソリッドはシステムの HUD マテリアルを使用します。";
 "Glass: automatic" = "自動";
-"Glass: clear" = "ライト";
-"Glass: solid" = "ダーク";
+"Glass: clear" = "クリア";
+"Glass: solid" = "ソリッド";
 "Clear glass takes the colour behind it; solid keeps the light board." = "クリアガラスは背後の色を取り込みます。ソリッドは従来の明るい板を保ちます。";
 "When off, the shelf stays open and hides when you click outside it." = "オフにするとシェルフは開いたままになり、外側をクリックすると隠れます。";
 "The side positions always use the tongue shape." = "左右の位置では常に舌の形を使います。";

@@ -14,10 +14,9 @@
             let preview = ShelfLivePreview(
                 idleAppearance: .tongue,
                 material: .auto,
-                surfaceStyle: .menuBar,
-                castsShadow: false,
+                engine: .menuBar,
                 blurRadius: SurfaceMetrics.menuBarBlurRadius,
-                shadowStrength: 1,
+                shadow: .none,
                 cardHeight: PreferenceDefaults.screenshotShelfCardHeight,
                 imageOpacity: PreferenceDefaults.screenshotShelfImageOpacity,
                 isExpanded: Binding.constant(expanded)

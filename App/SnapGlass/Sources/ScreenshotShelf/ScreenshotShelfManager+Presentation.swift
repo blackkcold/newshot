@@ -387,6 +387,7 @@ extension ScreenshotShelfManager {
             mode: resolvedMode,
             material: shelfMaterial,
             surfaceStyle: style,
+            glassEngine: shelfGlassEngine,
             shadow: shadow,
             castsShadow: shelfShadow,
             blurRadius: shelfBlurRadius
@@ -662,6 +663,7 @@ extension ScreenshotShelfManager {
             mode: .expanded,
             material: shelfMaterial,
             surfaceStyle: shelfSurfaceStyle,
+            glassEngine: shelfGlassEngine,
             blurRadius: shelfBlurRadius
         )
         let warmPanel = ScreenshotShelfPanel(contentRect: frame, model: viewModel)

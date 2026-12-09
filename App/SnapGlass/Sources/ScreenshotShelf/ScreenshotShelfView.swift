@@ -240,21 +240,26 @@ struct ScreenshotShelfView: View {
     /// animate at different moments.
     private func tongueSurface(in windowSize: CGSize) -> some View {
         let rect = tongueSurfaceRect(in: windowSize)
-        let scene = ScreenshotShelfSurfaceScene.scene(
-            layout: layout,
-            wallpaper: model.wallpaper,
-            scale: 2,
-            colorScheme: resolvedColorScheme == .dark ? .dark : .light,
-            isShowcase: ShowcaseMode.isEnabled
-        )
+        // Only the Menu Bar surface consumes a scene; building one for the glass would allocate
+        // a wallpaper snapshot mask that nothing reads.
+        let scene: SurfaceScene? =
+            layout.surfacePlan.engine == .menuBar
+            ? ScreenshotShelfSurfaceScene.scene(
+                layout: layout,
+                wallpaper: model.wallpaper,
+                scale: 2,
+                colorScheme: resolvedColorScheme == .dark ? .dark : .light,
+                isShowcase: ShowcaseMode.isEnabled
+            )
+            : nil
         return TongueSurface(
             tongue: layout.surfaceShape,
             edge: layout.anchor.edge,
             isActive: model.isPointerInside,
             material: layout.material,
-            surfaceStyle: layout.surfaceStyle,
-            // The idle slab keeps its 1 pt contact shadow; the expanded panel keeps the wide
-            // lifted one. Liquid Glass resolves to no shadow, and so does the user's switch.
+            engine: layout.surfacePlan.engine,
+            // The idle slab keeps its contact shadow; the expanded panel keeps the wide lifted
+            // one. Menu Bar resolves to no shadow, and so does the user's switch.
             shadow: layout.resolvedShadow,
             blurRadius: layout.resolvedBlurRadius,
             menuBarScene: scene

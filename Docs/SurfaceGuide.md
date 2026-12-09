@@ -38,9 +38,9 @@ App ──> SurfaceKit ──> CaptureCore ──> SharedKit
 | id | backdrop | live | offscreen | 当前用户 |
 |---|---|---|---|---|
 | `wallpaperBlur` | `ShelfWallpaperSnapshot` | 是 | 是 | `.menuBar` |
-| `desktopGlass` | 桌面 `behindWindow` | 是 | 否 | `.glass`（现有 App 路径） |
+| `desktopGlass` | 桌面 `behindWindow` | 是 | 否 | `.glass` 的自定义引擎 |
 | `windowGlass` | 窗口内 `withinWindow` | 是 | 近似 | `.glass` showcase |
-| `liquidGlass` | 系统 `glassEffect` | 是 | 近似 | `.liquidGlass`（现有 App 路径） |
+| `liquidGlass` | 系统 `glassEffect` | 是 | 近似 | `.glass` 的系统引擎；`.liquidGlass` 仅作 legacy raw value |
 | `solidHUD` | 纯色/材质 | 是 | 是 | 预留 HUD |
 | `rail` | 透明 chrome | 是 | 是 | 截图架 Rail |
 
@@ -51,10 +51,10 @@ App ──> SurfaceKit ──> CaptureCore ──> SharedKit
 | 场景 | 推荐 | 说明 |
 |---|---|---|
 | 菜单栏融合 | `wallpaperBlur` | 只消费壁纸快照；绝不采样窗口层；固定 blur=16、无阴影 |
-| 截图架 Glass | `desktopGlass` | live 用窗口服务器；预览/导出只能近似 |
-| 截图架 Liquid Glass | `liquidGlass` | macOS 26；系统拥有 rim/highlight；live-only |
+| 截图架 Glass（系统引擎） | `liquidGlass` | macOS 26；系统拥有 rim/highlight；材质 regular/clear 可调，Frost 不可调，投影走 SwiftUI |
+| 截图架 Glass（自定义引擎） | `desktopGlass` | 材质三档、Frost 0–32、投影；私有 `gaussianBlur`，失败时回退 `.titlebar` |
 | FogMenu / HUD | `solidHUD` 或 `windowGlass` | 按是否需要真实桌面决定；不要把 `.behindWindow` 用在 clear 宿主窗 |
-| 设置预览 | 同 live 的 backend | `.menuBar` 必须像素同源；系统材质标明“近似” |
+| 设置预览 | 同一 `ScreenshotShelfSurfacePlan` | `.menuBar` 像素同源；玻璃只能按 plan 近似，真实 vibrancy 会采样设置窗口 |
 | showcase | 同 live 的 backend | 优先 `makeImage`；需要合成桌面时用合成壁纸 |
 
 窗口级别不是渲染引擎自己决定的：shelf 是 `.floating`，菜单栏是 WindowServer layer 24；`wallpaperBlur` 只消费 `ShelfWallpaperSnapshot`，Core Image 不读取窗口层，因此不可能看到应用窗口。`windowGlass` 是唯一使用 `.withinWindow` 的配方。
@@ -94,7 +94,8 @@ App ──> SurfaceKit ──> CaptureCore ──> SharedKit
 ## 9. 迁移状态
 
 - `.menuBar`：已走 SurfaceKit（Core Image）。
-- `.glass` / `.liquidGlass`：仍在 `ScreenshotShelfView` 的现有分支；`SurfaceViewFactoryBackend` 是预留接入点，行为不变。
+- `.glass` / `.liquidGlass`：统一由 `ScreenshotShelfSurfacePlan` 选择引擎。系统引擎走 SwiftUI `glassEffect(in:)`；自定义引擎走 `NSVisualEffectView` + 私有 blur。`.liquidGlass` 只保留 raw value，读取时按 Glass 处理。
+- 引擎由 `ScreenshotShelfGlassEngine` 决定：`auto` 在系统可绘制且材质/模糊不需要自定义时用系统，否则降级自定义；`custom` 始终自定义。
 - FogMenu / HUD / overlay：只写规则，不迁移；先有真实需求再增加 backend preset。
 
 ## 10. 新增一个 Surface 的步骤

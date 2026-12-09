@@ -32,22 +32,19 @@ struct ScreenshotShelfShadowTests {
         )
     }
 
-    @Test func liquidGlassNeverCastsAShadow() {
+    @Test func legacyLiquidGlassKeepsTheGlassShadow() {
         for mode in [ScreenshotShelfMode.collapsed, .expanded] {
             #expect(
                 ScreenshotShelfShadow.resolve(
                     surfaceStyle: .liquidGlass,
                     shadowEnabled: true,
                     mode: mode
-                ) == .none
-            )
-            // Turning the switch off cannot add a shadow either.
-            #expect(
-                ScreenshotShelfShadow.resolve(
-                    surfaceStyle: .liquidGlass,
-                    shadowEnabled: false,
-                    mode: mode
-                ) == .none
+                )
+                    == ScreenshotShelfShadow.resolve(
+                        surfaceStyle: .glass,
+                        shadowEnabled: true,
+                        mode: mode
+                    )
             )
         }
     }
@@ -184,11 +181,11 @@ struct ScreenshotShelfShadowTests {
         }
     }
 
-    @Test func liquidGlassAndDisabledIgnoreStrength() {
+    @Test func menuBarAndDisabledIgnoreStrength() {
         for mode in [ScreenshotShelfMode.collapsed, .expanded] {
             #expect(
                 ScreenshotShelfShadow.resolve(
-                    surfaceStyle: .liquidGlass,
+                    surfaceStyle: .menuBar,
                     shadowEnabled: true,
                     mode: mode,
                     strength: 0.5

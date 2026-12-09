@@ -21,14 +21,12 @@ struct ShelfLivePreview: View {
     let idleAppearance: ScreenshotShelfIdleAppearance
     /// The glass treatment, drawn as a fill rather than a real material.
     let material: ScreenshotShelfMaterial
-    /// The surface family: clear glass, or the Liquid Glass stand-in.
-    let surfaceStyle: ScreenshotShelfSurfaceStyle
-    /// Whether the shelf casts its drop shadow.
-    let castsShadow: Bool
+    /// The renderer the plan selected: system glass, custom glass, or Menu Bar.
+    let engine: ScreenshotShelfSurfacePlan.Engine
     /// Frost preference: the glass blur radius in points (0...32).
     let blurRadius: Double
-    /// Shadow strength preference (0...1).
-    let shadowStrength: Double
+    /// The shadow the live surface resolves for the current mode.
+    let shadow: ScreenshotShelfShadow
     /// Card height preference in points (64...160).
     let cardHeight: Double
     /// Card image opacity preference (0.2...1).
@@ -85,7 +83,7 @@ struct ShelfLivePreview: View {
 
     @ViewBuilder
     private var tonguePanel: some View {
-        if surfaceStyle == .menuBar {
+        if engine == .menuBar {
             menuBarTonguePanel
         } else {
             glassTonguePanel
@@ -256,21 +254,24 @@ struct ShelfLivePreview: View {
     // MARK: - Material
 
     /// Frost, as a fraction of the 32 pt ceiling. There is no real blur here (that would sample
-    /// the Settings window), so frost is drawn as a denser pane: 16 pt is the neutral 1.0 point.
+    /// the Settings window), so Frost is drawn as pane density instead.
     private var frost: Double {
         min(max(blurRadius, 0), 32) / 32
     }
 
-    private var frostScale: Double {
-        1 + 0.45 * (frost - 0.5)
+    /// Drawn density for the custom glass. The old `min(1, …)` plateaued at the shipped 16 pt
+    /// value, so the right half of the slider changed nothing; this range keeps every step visible
+    /// while 16 pt still reads as the neutral pane.
+    private var frostDensity: Double {
+        0.62 + 0.38 * frost
     }
 
     private var glassFill: Color {
-        if isLiquidGlass {
+        if isSystemGlass {
             return colorScheme == .dark ? Color.white.opacity(0.22) : Color.white.opacity(0.72)
         }
         if material == .solid { return materialFill }
-        return materialFill.opacity(min(1, frostScale))
+        return materialFill.opacity(frostDensity)
     }
 
     private var materialFill: Color {
@@ -286,7 +287,7 @@ struct ShelfLivePreview: View {
     }
 
     private var highlightStroke: Color {
-        if isLiquidGlass {
+        if isSystemGlass {
             return Color.white.opacity(0.45)
         }
         let isDark = colorScheme == .dark
@@ -300,19 +301,12 @@ struct ShelfLivePreview: View {
         }
     }
 
-    private var isLiquidGlass: Bool {
-        surfaceStyle == .liquidGlass
+    private var isSystemGlass: Bool {
+        engine == .system
     }
 
     private var resolvedShadow: ScreenshotShelfShadow {
-        ScreenshotShelfShadow.resolve(
-            // The rail has no glass, so a stored Menu Bar style must not strip the preview's
-            // shadow: the real rail never reads that style's shadow either.
-            surfaceStyle: idleAppearance == .rail ? .glass : surfaceStyle,
-            shadowEnabled: castsShadow,
-            mode: isExpanded ? .expanded : .collapsed,
-            strength: shadowStrength
-        )
+        engine == .menuBar ? .none : shadow
     }
 
     private var railFill: Color {

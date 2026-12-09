@@ -184,6 +184,12 @@
 "Shelf surface: glass" = "유리";
 "Shelf surface: liquid glass" = "리퀴드 글라스";
 "Shelf surface: menu bar" = "메뉴 막대";
+"Glass engine" = "유리 엔진";
+"Glass engine: automatic" = "자동";
+"Glass engine: custom" = "사용자 설정";
+"Current: system Liquid Glass. Adjusting Frost switches to the custom glass." = "현재: 시스템 Liquid Glass. 프로스트를 조절하면 사용자 설정 유리로 전환됩니다.";
+"Current: custom glass. Material, Frost, and shadow are adjustable." = "현재: 사용자 설정 유리. 재질, 프로스트, 그림자를 조절할 수 있습니다.";
+"Current: custom glass. System Liquid Glass requires macOS 26." = "현재: 사용자 설정 유리. 시스템 Liquid Glass는 macOS 26이 필요합니다.";
 "Surface applies to the tongue appearance." = "표면은 텅 모양에만 적용됩니다.";
 "Surface, material, frost, and shadow apply to the tongue appearance." = "표면, 재질, Frost 및 그림자는 텅 모양에만 적용됩니다.";
 "Menu Bar uses a fixed blur and no shadow." = "메뉴 막대는 고정된 흐림을 사용하며 그림자가 없습니다.";
@@ -199,8 +205,8 @@
 "Frost controls how much the wallpaper is blurred." = "프로스트는 배경화면의 흐림 정도를 조절합니다.";
 "Solid uses the system HUD material." = "솔리드는 시스템 HUD 소재를 사용합니다.";
 "Glass: automatic" = "자동";
-"Glass: clear" = "라이트";
-"Glass: solid" = "다크";
+"Glass: clear" = "클리어";
+"Glass: solid" = "솔리드";
 "Clear glass takes the colour behind it; solid keeps the light board." = "투명 유리는 뒤의 색을 받아들입니다. 불투명은 기존의 밝은 판을 유지합니다.";
 "When off, the shelf stays open and hides when you click outside it." = "끄면 보관함이 계속 열려 있고, 바깥을 클릭하면 숨겨집니다.";
 "The side positions always use the tongue shape." = "좌우 가장자리 위치는 항상 텅 모양을 사용합니다.";

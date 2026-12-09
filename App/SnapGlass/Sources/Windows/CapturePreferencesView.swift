@@ -3,6 +3,10 @@ import CoreGraphics
 import SharedKit
 import SwiftUI
 
+// The preferences page is one long form; its cards share a single @AppStorage surface, so
+// splitting the struct would scatter the same keys across files. The shelf Appearance card is
+// the only large block and is deliberately kept next to the other shelf cards.
+// swiftlint:disable:next type_body_length
 struct CapturePreferencesView: View {
     @AppStorage(PreferenceKeys.captureOpenEditor)
     private var openEditor = PreferenceDefaults.captureOpenEditor
@@ -65,6 +69,8 @@ struct CapturePreferencesView: View {
     private var screenshotShelfMaterialRaw = PreferenceDefaults.screenshotShelfMaterial
     @AppStorage(PreferenceKeys.screenshotShelfSurfaceStyle)
     private var screenshotShelfSurfaceStyleRaw = PreferenceDefaults.screenshotShelfSurfaceStyle
+    @AppStorage(PreferenceKeys.screenshotShelfGlassEngine)
+    private var screenshotShelfGlassEngineRaw = PreferenceDefaults.screenshotShelfGlassEngine
 
     /// Preview-only state: the settings page opens on the idle tongue, and the user can inspect
     /// the expanded silhouette without changing any shelf preference.
@@ -93,11 +99,62 @@ struct CapturePreferencesView: View {
 
     private var screenshotShelfSurfaceStyle: Binding<ScreenshotShelfSurfaceStyle> {
         Binding(
-            // Resolve through the preference layer so a macOS 26 raw value opened on an older
-            // system selects Glass instead of leaving the Picker with no selected tag.
-            get: { ScreenshotShelfPreferences.surfaceStyle(in: .standard) },
+            // `.liquidGlass` is a legacy raw value now served by the glass engine. Show it as
+            // Glass so the picker always has a selected tag; writing Glass keeps the raw value
+            // stable until the user actually changes the surface.
+            get: {
+                let style = ScreenshotShelfPreferences.surfaceStyle(in: .standard)
+                return style == .liquidGlass ? .glass : style
+            },
             set: { screenshotShelfSurfaceStyleRaw = $0.rawValue }
         )
+    }
+
+    private var screenshotShelfGlassEngine: Binding<ScreenshotShelfGlassEngine> {
+        Binding(
+            get: {
+                ScreenshotShelfGlassEngine(rawValue: screenshotShelfGlassEngineRaw) ?? .auto
+            },
+            set: { screenshotShelfGlassEngineRaw = $0.rawValue }
+        )
+    }
+
+    /// The plan the preview and the engine status read.
+    ///
+    /// It deliberately uses the stored style instead of the picker's display value: a legacy
+    /// Liquid Glass preference keeps its system engine until the user changes the surface.
+    private var previewSurfacePlan: ScreenshotShelfSurfacePlan {
+        let style = ScreenshotShelfPreferences.surfaceStyle(in: .standard)
+        let shadow = ScreenshotShelfShadow.resolve(
+            surfaceStyle: style,
+            shadowEnabled: screenshotShelfShadow,
+            mode: shelfPreviewExpanded ? .expanded : .collapsed,
+            strength: screenshotShelfShadowStrength
+        )
+        return ScreenshotShelfSurfacePlan.make(
+            style: style,
+            material: screenshotShelfMaterial.wrappedValue,
+            blurRadius: CGFloat(screenshotShelfBlurRadius),
+            shadow: shadow,
+            requestedEngine: screenshotShelfGlassEngine.wrappedValue
+        )
+    }
+
+    @ViewBuilder
+    private var glassEngineStatus: some View {
+        if previewSurfacePlan.engine == .system {
+            PreferencesCardCaption(
+                text: "Current: system Liquid Glass. Adjusting Frost switches to the custom glass."
+            )
+        } else if ScreenshotShelfSurfacePlan.systemGlassAvailable {
+            PreferencesCardCaption(
+                text: "Current: custom glass. Material, Frost, and shadow are adjustable."
+            )
+        } else {
+            PreferencesCardCaption(
+                text: "Current: custom glass. System Liquid Glass requires macOS 26."
+            )
+        }
     }
 
     /// Whether the shelf draws the tongue/glass surface. A side-attached shelf always does.
@@ -251,22 +308,9 @@ struct CapturePreferencesView: View {
                         }
 
                         Picker("Surface", selection: screenshotShelfSurfaceStyle) {
-                            Text(LocalizedStringKey(ScreenshotShelfSurfaceStyle.glass.localizationKey))
-                                .tag(ScreenshotShelfSurfaceStyle.glass)
-                            if #available(macOS 26.0, *) {
-                                Text(
-                                    LocalizedStringKey(
-                                        ScreenshotShelfSurfaceStyle.liquidGlass.localizationKey
-                                    )
-                                )
-                                .tag(ScreenshotShelfSurfaceStyle.liquidGlass)
+                            ForEach(ScreenshotShelfSurfaceStyle.selectableCases, id: \.self) { style in
+                                Text(LocalizedStringKey(style.localizationKey)).tag(style)
                             }
-                            Text(
-                                LocalizedStringKey(
-                                    ScreenshotShelfSurfaceStyle.menuBar.localizationKey
-                                )
-                            )
-                            .tag(ScreenshotShelfSurfaceStyle.menuBar)
                         }
                         .pickerStyle(.segmented)
                         .disabled(
@@ -275,6 +319,21 @@ struct CapturePreferencesView: View {
                                 usesTongueSurface: usesTongueSurface
                             )
                         )
+
+                        if ScreenshotShelfSettingsPolicy.showsMaterial(
+                            style: screenshotShelfSurfaceStyle.wrappedValue,
+                            usesTongueSurface: usesTongueSurface
+                        ) {
+                            Picker("Glass engine", selection: screenshotShelfGlassEngine) {
+                                ForEach(ScreenshotShelfGlassEngine.allCases, id: \.self) { engine in
+                                    Text(LocalizedStringKey(engine.localizationKey)).tag(engine)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .disabled(!screenshotShelfEnabled)
+
+                            glassEngineStatus
+                        }
 
                         if ScreenshotShelfSettingsPolicy.showsShadow(
                             style: screenshotShelfSurfaceStyle.wrappedValue,
@@ -346,10 +405,9 @@ struct CapturePreferencesView: View {
                         ShelfLivePreview(
                             idleAppearance: screenshotShelfIdleAppearance.wrappedValue,
                             material: screenshotShelfMaterial.wrappedValue,
-                            surfaceStyle: screenshotShelfSurfaceStyle.wrappedValue,
-                            castsShadow: screenshotShelfShadow,
+                            engine: previewSurfacePlan.engine,
                             blurRadius: screenshotShelfBlurRadius,
-                            shadowStrength: screenshotShelfShadowStrength,
+                            shadow: previewSurfacePlan.shadow,
                             cardHeight: screenshotShelfCardHeight,
                             imageOpacity: screenshotShelfImageOpacity,
                             isExpanded: $shelfPreviewExpanded

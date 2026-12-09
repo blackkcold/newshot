@@ -184,6 +184,12 @@
 "Shelf surface: glass" = "玻璃";
 "Shelf surface: liquid glass" = "液态玻璃";
 "Shelf surface: menu bar" = "菜单栏";
+"Glass engine" = "玻璃引擎";
+"Glass engine: automatic" = "自动";
+"Glass engine: custom" = "自定义";
+"Current: system Liquid Glass. Adjusting Frost switches to the custom glass." = "当前：系统液态玻璃。调整磨砂会切换到自定义玻璃。";
+"Current: custom glass. Material, Frost, and shadow are adjustable." = "当前：自定义玻璃。材质、磨砂与投影均可调。";
+"Current: custom glass. System Liquid Glass requires macOS 26." = "当前：自定义玻璃。系统液态玻璃需要 macOS 26。";
 "Surface applies to the tongue appearance." = "表面样式只作用于舌形外观。";
 "Surface, material, frost, and shadow apply to the tongue appearance." = "表面、材质、Frost 与阴影只作用于舌形外观。";
 "Menu Bar uses a fixed blur and no shadow." = "菜单栏使用固定模糊度，且不投射阴影。";
@@ -199,8 +205,8 @@
 "Frost controls how much the wallpaper is blurred." = "磨砂控制壁纸的模糊强度。";
 "Solid uses the system HUD material." = "实色使用系统 HUD 材质。";
 "Glass: automatic" = "自动";
-"Glass: clear" = "浅色";
-"Glass: solid" = "深色";
+"Glass: clear" = "清透";
+"Glass: solid" = "实色";
 "Clear glass takes the colour behind it; solid keeps the light board." = "清透玻璃会吸收背后的颜色；实色保留原来的浅色板。";
 "When off, the shelf stays open and hides when you click outside it." = "关闭后截图架会保持展开，点击它以外的区域才会隐藏。";
 "The side positions always use the tongue shape." = "左右两侧位置始终使用舌形外观。";

@@ -25,12 +25,13 @@ struct TongueSurface: View {
     var edge: ScreenshotShelfEdge = .top
     let isActive: Bool
     var material: ScreenshotShelfMaterial = .auto
-    var surfaceStyle: ScreenshotShelfSurfaceStyle = .glass
+    /// The renderer the plan selected for this style and material.
+    var engine: ScreenshotShelfSurfacePlan.Engine = .custom
     var shadow: ScreenshotShelfShadow = .expanded
     /// Frost: the glass blur radius in points, `0...32`.
     var blurRadius: CGFloat = 16
-    /// The shared scene for the wallpaper-only Menu Bar surface.
-    let menuBarScene: SurfaceScene
+    /// The scene for the wallpaper-only Menu Bar surface; nil for the glass engines.
+    let menuBarScene: SurfaceScene?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
@@ -38,95 +39,88 @@ struct TongueSurface: View {
     var body: some View {
         let shape = TongueShape(tongue: tongue, edge: edge)
         ZStack {
-            // The vibrancy view is hosted by AppKit outside SwiftUI's display list, so a
-            // `.shadow` on the compositing group only sees the sub-1 % veil and paints an almost
-            // invisible shadow. Draw the silhouette itself instead: it is pure SwiftUI, always
-            // participates in rendering, and stays independent of what hosts the glass.
-            TongueShadow(shape: shape, shadow: shadow)
+            // The custom vibrancy view is hosted by AppKit outside SwiftUI's display list, so a
+            // `.shadow` on the compositing group only sees the sub-1 % veil. Draw the silhouette
+            // itself for that engine; the system glass is pure SwiftUI and takes a real modifier.
+            if engine == .custom, !reduceTransparency {
+                TongueShadow(shape: shape, shadow: shadow)
+            }
 
             Group {
                 if reduceTransparency {
                     shape.fill(Color(nsColor: .windowBackgroundColor))
-                } else if surfaceStyle == .liquidGlass {
-                    liquidGlass(shape)
-                } else if surfaceStyle == .menuBar {
-                    SurfaceHostView(
-                        renderer: ScreenshotShelfSurfaceScene.renderer,
-                        scene: menuBarScene
-                    )
-                    .allowsHitTesting(false)
+                } else if engine == .system {
+                    systemGlass(shape)
+                } else if engine == .menuBar {
+                    if let menuBarScene {
+                        SurfaceHostView(
+                            renderer: ScreenshotShelfSurfaceScene.renderer,
+                            scene: menuBarScene
+                        )
+                        .allowsHitTesting(false)
+                    } else {
+                        shape.fill(Color(nsColor: .windowBackgroundColor))
+                    }
                 } else {
-                    ShelfMaterialView(
-                        edge: edge,
-                        tongue: tongue,
-                        material: material,
-                        surfaceStyle: .glass,
-                        blurRadius: blurRadius
-                    )
-                    // The veil is a rounding aid, not a tint: it stays below 1 % so the backdrop's
-                    // own structure survives. A real tint here is what turned the glass into a slab.
-                    shape.fill(Color.white.opacity(veilOpacity))
+                    customGlass(shape)
                 }
             }
             .clipShape(shape)
             .overlay {
-                // Liquid Glass brings its own rim and specular highlight; a second seam light
-                // would read as a drawn-on edge, so it only belongs to the clear glass. The
-                // pre-26 fallback is the clear glass, so it keeps the seam.
+                // The system material brings its own rim and specular highlight; a second seam
+                // light would read as a drawn-on edge, so only the custom glass keeps it.
                 if showsSideSeamLight, edge != .top {
                     TongueSeam(edge: edge)
                         .clipShape(shape)
                         .allowsHitTesting(false)
                 }
             }
+            .shadow(
+                color: usesShadowModifier ? .black.opacity(shadow.opacity) : .clear,
+                radius: usesShadowModifier ? shadow.radius : 0,
+                x: 0,
+                y: usesShadowModifier ? shadow.offsetY : 0
+            )
         }
     }
 
-    /// Whether the system Liquid Glass is actually drawing the surface on this machine.
-    ///
-    /// The configured style alone is not enough: on macOS 13–25 the same style falls back to the
-    /// clear glass, which still needs its own seam light.
-    private var usesLiquidGlass: Bool {
-        guard surfaceStyle == .liquidGlass else { return false }
-        #if compiler(>=6.2)
-            if #available(macOS 26.0, *) { return true }
-        #endif
-        return false
+    /// The system glass is drawn by SwiftUI and can cast its own shadow; the custom glass uses
+    /// the silhouette above because its AppKit host never reaches the compositing group.
+    private var usesShadowModifier: Bool {
+        reduceTransparency || engine == .system
     }
 
     /// Whether the side seam light belongs to the current surface.
     ///
-    /// The clear glass needs it because the screen edge has no menu-bar shadow. Liquid Glass has
-    /// its own rim; the Menu Bar surface reads as wallpaper and must not acquire a drawn line.
+    /// The custom glass needs it because the screen edge has no menu-bar shadow. The system
+    /// material has its own rim; the Menu Bar surface reads as wallpaper and must not acquire a
+    /// drawn line.
     private var showsSideSeamLight: Bool {
-        switch surfaceStyle {
-        case .glass: true
-        case .liquidGlass: !usesLiquidGlass
-        case .menuBar: false
-        }
+        engine == .custom
     }
 
-    /// The system's Liquid Glass on macOS 26 and later, with the clear glass as the fallback.
+    /// The system's Liquid Glass, with the custom glass as the fallback.
     ///
     /// `glassEffect` only exists in the macOS 26 SDK, so the compiler guard is as necessary as the
     /// availability check: an older SDK does not even have the symbol.
     @ViewBuilder
-    private func liquidGlass(_ shape: TongueShape) -> some View {
+    private func systemGlass(_ shape: TongueShape) -> some View {
         #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
+                let variant: Glass = material == .clear ? .clear : .regular
                 shape
                     .fill(.clear)
-                    .glassEffect(.regular, in: shape)
+                    .glassEffect(variant, in: shape)
             } else {
-                glassFallback(shape)
+                customGlass(shape)
             }
         #else
-            glassFallback(shape)
+            customGlass(shape)
         #endif
     }
 
     @ViewBuilder
-    private func glassFallback(_ shape: TongueShape) -> some View {
+    private func customGlass(_ shape: TongueShape) -> some View {
         ShelfMaterialView(
             edge: edge,
             tongue: tongue,
