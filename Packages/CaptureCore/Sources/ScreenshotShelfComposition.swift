@@ -76,10 +76,13 @@ public enum ScreenshotShelfComposer {
         surfaceStyle: ScreenshotShelfSurfaceStyle = .glass
     ) -> ScreenshotShelfComposition? {
         let appearance: ScreenshotShelfIdleAppearance = anchor.isVertical ? .tongue : idleAppearance
-        let metrics =
-            surfaceStyle == .menuBar
-            ? ScreenshotShelfMetrics.menuBar
-            : ScreenshotShelfMetrics.preset(for: appearance)
+        // The surface treatment may not choose the layout family: the view paints the rail or the
+        // tongue from `appearance`. Menu Bar only describes the tongue's glass; applying its tight
+        // window to the rail anchors the rail to the menu bar and clips its hangers.
+        let metrics = ScreenshotShelfMetrics.preset(
+            for: appearance,
+            surfaceStyle: surfaceStyle
+        )
         let naturalWidths = cardAspects.map { cardHeight * $0 }
         let fitted = ScreenshotShelfGeometry.fittedCardWidths(
             naturalWidths: naturalWidths,

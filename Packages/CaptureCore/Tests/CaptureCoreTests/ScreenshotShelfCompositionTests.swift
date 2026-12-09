@@ -65,6 +65,92 @@ struct ScreenshotShelfCompositionTests {
         #expect(abs(composition.tongueFrame.height - ScreenshotShelfMetrics.collapsedHandleHeight) < 0.001)
     }
 
+    @Test func railShelfIgnoresTheMenuBarSurfaceStyle() throws {
+        // The Menu Bar treatment describes the tongue's glass, not a second layout family. A rail
+        // is a hairline with its own shadow room and action menu, so selecting the style while
+        // the tongue is active and then switching the idle appearance back to the rail must not
+        // drag the rail up to the menu bar or clip its hangers.
+        let composition = try #require(
+            compose(
+                anchor: .top,
+                mode: .expanded,
+                appearance: .rail,
+                surfaceStyle: .menuBar
+            )
+        )
+
+        #expect(composition.metrics.appearance == .rail)
+        #expect(composition.idleAppearance == .rail)
+        #expect(abs(composition.panelFrame.width - (300 + 24 + 28 + 32)) < 0.001)
+        #expect(abs(composition.panelFrame.height - (30 + 90 + 24)) < 0.001)
+        #expect(abs(composition.panelFrame.maxY - (visibleFrame.maxY - 8)) < 0.001)
+        #expect(abs(composition.tongueFrame.width - ScreenshotShelfMetrics.collapsedHandleWidth) < 0.001)
+        #expect(abs(composition.tongueFrame.height - ScreenshotShelfMetrics.collapsedHandleHeight) < 0.001)
+    }
+
+    @Test func menuBarPresetAppliesOnlyToTheTongue() {
+        #expect(ScreenshotShelfMetrics.preset(for: .rail, surfaceStyle: .menuBar) == .rail)
+        #expect(ScreenshotShelfMetrics.preset(for: .tongue, surfaceStyle: .menuBar) == .menuBar)
+        #expect(ScreenshotShelfMetrics.preset(for: .rail, surfaceStyle: .glass) == .rail)
+        #expect(ScreenshotShelfMetrics.preset(for: .tongue, surfaceStyle: .glass) == .tongue)
+        #expect(ScreenshotShelfMetrics.preset(for: .rail, surfaceStyle: .liquidGlass) == .rail)
+        #expect(ScreenshotShelfMetrics.preset(for: .tongue, surfaceStyle: .liquidGlass) == .tongue)
+    }
+
+    @Test func compositionMetricsAlwaysMatchThePaintedAppearance() throws {
+        // The view paints rail or tongue from `idleAppearance` alone. If the metrics come from the
+        // other family, the rail is laid out in a tongue window: its line lands on the menu bar,
+        // the hangers are clipped, the cards sit about 22 pt too high, and the idle handle grows
+        // from 56 × 14 to the 209 × 24 tongue window.
+        let anchors: [ScreenshotShelfAnchor] = [
+            .top, .topLeading, .topTrailing, .leading, .trailing,
+        ]
+        for mode in [ScreenshotShelfMode.expanded, .collapsed] {
+            let modeLabel = mode == .collapsed ? "collapsed" : "expanded"
+            for appearance in ScreenshotShelfIdleAppearance.allCases {
+                for style in ScreenshotShelfSurfaceStyle.allCases {
+                    for anchor in anchors {
+                        let composition = try #require(
+                            ScreenshotShelfComposer.compose(
+                                cardAspects: aspects,
+                                cardHeight: 90,
+                                visibleFrame: visibleFrame,
+                                anchor: anchor,
+                                mode: mode,
+                                idleAppearance: appearance,
+                                surfaceStyle: style
+                            )
+                        )
+                        let label =
+                            "\(modeLabel) + \(appearance.rawValue) + \(style.rawValue) + \(anchor.rawValue)"
+                        #expect(
+                            composition.metrics.appearance == composition.idleAppearance,
+                            "\(label)"
+                        )
+                        guard mode == .collapsed else { continue }
+                        #expect(composition.panelFrame == composition.tongueFrame, "\(label)")
+                        if composition.idleAppearance == .rail {
+                            #expect(
+                                abs(
+                                    composition.panelFrame.width
+                                        - ScreenshotShelfMetrics.collapsedHandleWidth
+                                ) < 0.001,
+                                "\(label)"
+                            )
+                            #expect(
+                                abs(
+                                    composition.panelFrame.height
+                                        - ScreenshotShelfMetrics.collapsedHandleHeight
+                                ) < 0.001,
+                                "\(label)"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test func leadingShelfStacksCardsIntoAColumn() throws {
         let composition = try #require(compose(anchor: .leading, mode: .expanded, appearance: .rail))
 
