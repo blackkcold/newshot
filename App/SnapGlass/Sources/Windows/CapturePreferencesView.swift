@@ -434,15 +434,10 @@ struct CapturePreferencesView: View {
                 )
                 PreferencesCardCaption(text: "Menu Bar requires Screen Recording.")
                 PreferencesCardCaption(text: "Menu Bar uses a fixed blur and no shadow.")
-            } else if screenshotShelfSurfaceStyle.wrappedValue == .liquidGlass {
-                PreferencesCardCaption(
-                    text: "Liquid Glass uses the system's material; frost and shadow do not apply."
-                )
-                PreferencesCardCaption(text: "Liquid Glass requires macOS 26.")
-                PreferencesCardCaption(
-                    text: "Liquid Glass uses its rim and edge highlight instead of a drop shadow."
-                )
             } else {
+                PreferencesCardCaption(
+                    text: "The glass preview is approximate; the live shelf samples the desktop behind it."
+                )
                 PreferencesCardCaption(
                     text: screenshotShelfMaterial.wrappedValue == .solid
                         ? "Solid uses the system HUD material."

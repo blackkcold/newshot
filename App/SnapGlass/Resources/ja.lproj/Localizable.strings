@@ -190,6 +190,7 @@
 "Current: system Liquid Glass. Adjusting Frost switches to the custom glass." = "現在：システムの Liquid Glass。フロストを調整するとカスタムガラスに切り替わります。";
 "Current: custom glass. Material, Frost, and shadow are adjustable." = "現在：カスタムガラス。マテリアル・フロスト・シャドウを調整できます。";
 "Current: custom glass. System Liquid Glass requires macOS 26." = "現在：カスタムガラス。システムの Liquid Glass には macOS 26 が必要です。";
+"The glass preview is approximate; the live shelf samples the desktop behind it." = "ガラスのプレビューは近似です。実際のシェルフは背後のデスクトップをサンプリングします。";
 "Surface applies to the tongue appearance." = "表面は舌の外観にのみ適用されます。";
 "Surface, material, frost, and shadow apply to the tongue appearance." = "表面・マテリアル・Frost・シャドウは舌の外観にのみ適用されます。";
 "Menu Bar uses a fixed blur and no shadow." = "メニューバーは固定のぼかしを使用し、シャドウはありません。";

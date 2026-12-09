@@ -412,7 +412,9 @@ private final class ShelfVibrancyView: NSVisualEffectView {
             // `.clear` is the pure window-server blur: remove the material's tint first.
             backdrop.backgroundColor = nil
             backdrop.filters = [blur]
-            hiddenTintLayers = Self.hideTintSiblings(of: backdrop)
+            // Append: a radius change re-runs this path while the layers are already hidden,
+            // and replacing the array would lose the references needed to restore them.
+            hiddenTintLayers.append(contentsOf: Self.hideTintSiblings(of: backdrop))
         }
         // `.auto` keeps the system material's tint; both materials share the adjustable radius.
         _ = FogMenuSetValue(blur, "inputRadius", NSNumber(value: Double(blurRadius)))
