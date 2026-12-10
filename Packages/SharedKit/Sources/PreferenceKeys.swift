@@ -18,6 +18,14 @@ public enum PreferenceKeys {
     public static let appLanguage = "general_appLanguage"
     /// Light/dark appearance override; `system` follows the macOS appearance.
     public static let appearanceMode = "appearance_mode"
+    /// Whether the Settings "Get started" strip was dismissed for good.
+    public static let preferencesGuideChecklistDismissed = "preferences_guideChecklistDismissed"
+    /// Comma-separated section raw values already ticked in that strip.
+    public static let preferencesGuideChecklistCompleted = "preferences_guideChecklistCompleted"
+    /// Whether the first-enable Quick Menu demonstration was dismissed.
+    public static let preferencesQuickMenuIntroSeen = "preferences_quickMenuIntroSeen"
+    /// Whether the first-enable screenshot-shelf explanation was dismissed.
+    public static let preferencesShelfIntroSeen = "preferences_shelfIntroSeen"
 
     /// Whether a finished capture opens in the editor window.
     public static let captureOpenEditor = "capture_openEditor"
@@ -177,6 +185,14 @@ public enum PreferenceKeys {
 public enum PreferenceDefaults {
     /// Preserve Return-to-submit as the default text editing behavior.
     public static let editorEnterInsertsNewline = false
+    /// Show the "Get started" strip until the user dismisses it.
+    public static let preferencesGuideChecklistDismissed = false
+    /// No checklist item is ticked by default.
+    public static let preferencesGuideChecklistCompleted = ""
+    /// The Quick Menu introduction is due the first time the feature is on.
+    public static let preferencesQuickMenuIntroSeen = false
+    /// The shelf introduction is due the first time the shelf is on.
+    public static let preferencesShelfIntroSeen = false
     /// Show the annotation inspector by default.
     public static let editorInspectorVisible = true
     /// Draw share appearance live on the editor canvas.

@@ -46,7 +46,7 @@
 "Live screen" = "실시간 화면";
 "Static snapshot" = "정적 스냅샷";
 "Static snapshot freezes the screen when selection starts; selection is canceled if a screen cannot be captured." = "정적 스냅샷은 선택을 시작할 때 화면을 고정하며, 어느 화면이든 캡처할 수 없으면 캡처가 취소됩니다.";
-"Static snapshot failed. Try again or switch to Live screen in Preferences." = "정적 스냅샷을 캡처하지 못했습니다. 다시 시도하거나 설정에서 실시간 화면으로 전환하세요.";
+"Static snapshot failed. Try again or switch to Live screen in Settings." = "정적 스냅샷을 캡처하지 못했습니다. 다시 시도하거나 설정에서 실시간 화면으로 전환하세요.";
 "Saved image format" = "저장 형식";
 "PNG (lossless)" = "PNG(무손실)";
 "JPEG (smaller)" = "JPEG(더 작은 용량)";
@@ -753,7 +753,7 @@
 "The selected display changed size; the recording is being finalized." = "선택한 디스플레이 크기가 변경되어 녹화를 마무리하는 중입니다.";
 "The selected display is no longer available." = "선택한 디스플레이를 더 이상 사용할 수 없습니다.";
 "The selected display was disconnected; the recording is being finalized." = "선택한 디스플레이의 연결이 끊겨 녹화를 마무리하는 중입니다.";
-"The selected recording folder is unavailable. Choose it again in Preferences." = "선택한 녹화 폴더를 사용할 수 없습니다. 설정에서 다시 선택하세요.";
+"The selected recording folder is unavailable. Choose it again in Settings." = "선택한 녹화 폴더를 사용할 수 없습니다. 설정에서 다시 선택하세요.";
 "The selected window changed size or display; the recording is being finalized." = "선택한 윈도우의 크기나 디스플레이가 변경되어 녹화를 마무리하는 중입니다.";
 "The selected window is no longer available; the recording is being finalized." = "선택한 윈도우를 더 이상 사용할 수 없어 녹화를 마무리하는 중입니다.";
 "Unable to start recording: %@" = "녹화를 시작할 수 없습니다: %@";
@@ -1196,7 +1196,7 @@
 "List" = "목록";
 "Default view" = "기본 보기";
 "History Window" = "기록 창";
-"Used when the History window opens. A view switch inside the window only lasts for that window." = "기록 창을 열 때 사용됩니다. 창 안에서 전환한 보기는 해당 창에서만 유지됩니다.";
+"Used when the Library window opens. A view switch inside the window only lasts for that window." = "라이브러리 윈도우를 열 때 사용됩니다. 윈도우 안에서 전환한 보기는 해당 윈도우에서만 유지됩니다.";
 "Show Details" = "세부 정보 보기";
 "Search titles, apps, windows and tags" = "제목, 앱, 창 및 태그 검색";
 "Search titles, apps, windows, tags and OCR text" = "제목, 앱, 창, 태그 및 OCR 텍스트 검색";
@@ -1315,7 +1315,7 @@
 "Keep NewShot in the Dock" = "NewShot를 Dock에 유지";
 "The Dock icon shows whether the app is running." = "Dock 아이콘으로 앱이 실행 중인지 알 수 있습니다.";
 "Pick your shortcuts." = "단축키를 선택하세요.";
-"These work from any app. You can change them later in Preferences." = "어떤 앱에서나 사용할 수 있으며, 나중에 설정에서 변경할 수 있습니다.";
+"These work from any app. You can change them later in Settings." = "어떤 앱에서나 사용할 수 있으며, 나중에 설정에서 변경할 수 있습니다.";
 "If another app already uses a combination, the shortcut may not reach NewShot." = "다른 앱이 같은 조합을 사용 중이면 단축키가 NewShot에 전달되지 않을 수 있습니다.";
 "Every capture waits in the shelf." = "모든 캡처는 선반에 보관됩니다.";
 "Nothing is lost, and nothing opens on top of your work." = "잃어버리는 것도, 작업 중인 화면 위에 창이 뜨는 일도 없습니다.";
@@ -1376,7 +1376,7 @@
 "Audio Recording Source" = "오디오 녹음 소스";
 "Default for Next Audio Recording" = "다음 오디오 녹음 기본값";
 "This Audio Recording" = "현재 오디오 녹음";
-"Screenshot shelf is off in Preferences." = "스크린샷 선반이 설정에서 꺼져 있습니다.";
+"Screenshot shelf is off in Settings." = "스크린샷 선반이 설정에서 꺼져 있습니다.";
 "No screenshots in the shelf yet." = "아직 선반에 스크린샷이 없습니다.";
 "Hidden while recording." = "녹음/녹화 중에는 숨겨집니다.";
 
@@ -1445,5 +1445,40 @@
 "Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "녹음 폴더에 있지만 라이브러리에 표시되지 않는 오디오 및 비디오 파일입니다. 이동하거나 삭제하지 않습니다.";
 "No loose media files were found." = "미등록 미디어 파일을 찾지 못했습니다.";
 "Reveal" = "보기";
-"Missing old items? Check Settings → History → Advanced → Library health." = "이전 항목이 보이지 않나요? 설정 → 기록 → 고급 → 라이브러리 상태를 확인하세요.";
+"Missing old items? Check Settings → Library → More Library Settings → Library health." = "이전 항목이 보이지 않나요? '설정 → 라이브러리 → 추가 라이브러리 설정 → 라이브러리 상태'를 확인하세요.";
 "Open Settings" = "설정 열기";
+
+"Selection" = "선택";
+"Text Entry" = "텍스트 입력";
+"Image & Output Details" = "이미지 및 출력 세부사항";
+"More Library Settings" = "라이브러리 추가 설정";
+
+"Settings…" = "설정…";
+"Library Storage" = "라이브러리 저장 공간";
+"%lld items" = "%lld개 항목";
+"Last checked %@" = "마지막 확인 %@";
+
+"total on this Mac" = "이 Mac의 전체 사용량";
+"Some folders could not be read" = "일부 폴더를 읽을 수 없습니다";
+"Cache" = "캐시";
+"Open Library" = "라이브러리 열기";
+"Nothing saved yet." = "아직 저장된 항목이 없습니다.";
+"Screenshot storage limit" = "스크린샷 저장 한도";
+"Applies to the screenshot history only. Audio and video recordings are kept in their own folders and are never deleted by this limit." = "스크린샷 기록에만 적용됩니다. 오디오 및 비디오 녹화는 각자의 폴더에 보관되며 이 한도로 삭제되지 않습니다.";
+"Storage statistics unavailable." = "저장 공간 통계를 사용할 수 없습니다.";
+"Loading storage statistics…" = "저장 공간 통계를 불러오는 중…";
+"Settings" = "설정";
+"Library Window" = "라이브러리 윈도우";
+"Set a shortcut" = "단축키 설정";
+"Press the shortcut, then move to an action in the ring." = "단축키를 누른 다음 링의 동작으로 이동하세요.";
+"Replay" = "다시 재생";
+"How the Quick Menu works" = "빠른 메뉴 사용 방법";
+"Press the shortcut, then move to an action. The menu appears at the pointer, so the next click is the action you choose." = "단축키를 누른 다음 동작으로 이동하세요. 메뉴가 포인터 위치에 나타나며, 다음 클릭이 선택한 동작입니다.";
+"How the screenshot shelf works" = "스크린샷 선반 사용 방법";
+"After a capture the screenshot lands in the shelf. Drag it into any app, or click it to edit." = "캡처 후 스크린샷이 선반에 들어갑니다. 아무 앱으로나 드래그하거나 클릭하여 편집하세요.";
+
+"Number of screenshots" = "스크린샷 수";
+"OCR Engine" = "OCR 엔진";
+"Language Priority" = "언어 우선순위";
+
+"Codec" = "코덱";

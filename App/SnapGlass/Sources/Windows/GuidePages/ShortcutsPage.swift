@@ -17,7 +17,7 @@ struct ShortcutsPage: View {
         VStack(alignment: .leading, spacing: DS.Space.s16) {
             GuidePageHeader(
                 title: "Pick your shortcuts.",
-                subtitle: "These work from any app. You can change them later in Preferences."
+                subtitle: "These work from any app. You can change them later in Settings."
             )
 
             VStack(spacing: DS.Space.s10) {

@@ -34,12 +34,12 @@ struct PreferencesSearchTests {
     @Test func chineseShelfQueryFindsTheSameEntries() {
         let english = Set(
             PreferencesSearch.results(for: "shelf")
-                .filter { $0.section == .capture }
+                .filter { $0.section == .shelf }
                 .map(\.id)
         )
         let chinese = Set(
             PreferencesSearch.results(for: "截图架")
-                .filter { $0.section == .capture }
+                .filter { $0.section == .shelf }
                 .map(\.id)
         )
 
@@ -52,7 +52,7 @@ struct PreferencesSearchTests {
 
         #expect(!results.isEmpty)
         #expect(results.contains { $0.title == "Shelf material" })
-        #expect(results.contains { $0.section == .capture })
+        #expect(results.contains { $0.section == .shelf })
     }
 
     @Test func menuBarQueryFindsTheSurfaceSetting() {

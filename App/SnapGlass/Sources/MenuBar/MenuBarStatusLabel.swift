@@ -29,25 +29,35 @@ struct MenuBarStatusLabel: View {
     }
 
     var body: some View {
-        HStack(spacing: 3) {
-            statusImage
-
-            if indicator.showsRecordingDot {
-                recordingDot
-            } else if hasUpdate {
-                updateDot
-            } else {
-                // Keep the slot reserved so the status item does not shift when a recording
-                // starts or stops.
-                Color.clear
-                    .frame(width: 5, height: 5)
+        statusImage
+            .frame(width: 16, height: 16)
+            // The badge rides on the icon instead of taking a slot beside it: the
+            // item keeps one width in every state, and the idle mark is centred
+            // rather than pushed left by an empty spacer.
+            .overlay(alignment: .topTrailing) {
+                badge
+                    .offset(x: 2, y: -1)
             }
+            .frame(width: 20, height: 18)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("NewShot"))
+            .accessibilityValue(accessibilityValue)
+    }
+
+    /// Recording, update and failure all reuse one corner, in priority order, so a
+    /// second indicator can never widen the item.
+    @ViewBuilder
+    private var badge: some View {
+        if indicator.showsRecordingDot {
+            recordingDot
+        } else if indicator == .failed {
+            Circle()
+                .fill(.orange)
+                .frame(width: 4.5, height: 4.5)
+                .accessibilityHidden(true)
+        } else if hasUpdate {
+            updateDot
         }
-        .frame(minWidth: 28)
-        .frame(height: 18)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("NewShot"))
-        .accessibilityValue(accessibilityValue)
     }
 
     @ViewBuilder
@@ -59,8 +69,11 @@ struct MenuBarStatusLabel: View {
                 .interpolation(.high)
                 .frame(width: 16, height: 16)
         } else {
+            // Same optical size and weight as the mark: switching state must not
+            // read as switching app.
             Image(systemName: indicator.systemImage)
-                .font(.system(size: 14, weight: .regular))
+                .font(.system(size: 16, weight: .regular))
+                .frame(width: 16, height: 16)
         }
     }
 
@@ -77,6 +90,10 @@ struct MenuBarStatusLabel: View {
     }()
 
     private var accessibilityValue: Text {
+        // Same priority as the badge: recording, then failure, then update.
+        if indicator == .failed {
+            return Text("Recording failed")
+        }
         if hasUpdate && !indicator.showsRecordingDot {
             return Text("Update available")
         }

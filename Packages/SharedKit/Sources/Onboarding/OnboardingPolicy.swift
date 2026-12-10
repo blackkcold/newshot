@@ -16,20 +16,22 @@ public enum OnboardingPolicy {
     ///
     /// Order is priority:
     /// 1. Never interrupt a capture or recording.
-    /// 2. Unfinished onboarding always wins, so a new user is never left with
-    ///    nothing on screen — unless the user closed the guide in this process;
-    ///    it then stays closed until the next launch instead of reopening in a
-    ///    loop.
-    /// 3. Only after step 2: a new content version re-shows the guide, with the
-    ///    same dismissal exception. Reversing these would report a fresh install
-    ///    as `.contentUpdate`, because a new install also has
-    ///    `contentVersion == 0`.
-    /// 4. The coach follows any guide dismissal, including the red close button.
-    ///    A user who closed the window is exactly the user who now wonders where
-    ///    the app went.
-    /// 5. The tutorial is chained; no step is skipped.
-    /// 6. Tips are the last resort and stay silent until the tutorial is done,
-    ///    because stacking hints on an unfinished tutorial is noise.
+    /// 2. A Mac that already holds the user's work adopts onboarding silently:
+    ///    saved screenshots, library metadata or recordings are proof the app has
+    ///    been used, and a guide on top of that is the "new install" greeting a
+    ///    returning user should never see again.
+    /// 3. When the evidence cannot be read, show nothing. Guessing "new user"
+    ///    nags a returning user; guessing "returning" hides the guide from a
+    ///    genuine new one. Quiet is the only honest branch.
+    /// 4. A guide the user closed stays closed across launches. Closing is a
+    ///    decision, and re-opening it on the next update is the loop that made
+    ///    updates feel like a reset.
+    /// 5. A new content version re-shows the guide only when no saved work
+    ///    exists. Users with work get new features from their release notes and
+    ///    the menu's replay row, not from a repeat of the welcome flow.
+    /// 6. The coach follows any guide dismissal, including the red close button.
+    /// 7. The tutorial is chained; no step is skipped.
+    /// 8. Tips are the last resort and stay silent until the tutorial is done.
     ///
     /// - Parameters:
     ///   - state: Persisted onboarding state.
@@ -40,19 +42,8 @@ public enum OnboardingPolicy {
             return .none
         }
 
-        // A guide the user closed during this process stays closed: reopening it
-        // in the same session is a visible loop, and `dismissGuideWithoutCompleting`
-        // promises the guide resumes on the next launch. The coach still follows
-        // the dismissal, because the window is gone and the icon is the only clue.
-        if state.welcomeCompletedAt == nil {
-            if !context.welcomeJustDismissed {
-                let reason: WelcomeReason = context.isTranslocated ? .translocated : .firstRun
-                return .showGuide(reason, resumeAt: GuidePage.clamped(state.guidePage.rawValue))
-            }
-        } else if state.contentVersion < currentContentVersion {
-            if !context.welcomeJustDismissed {
-                return .showGuide(.contentUpdate, resumeAt: .location)
-            }
+        if let welcome = welcomeAction(for: state, context: context) {
+            return welcome
         }
 
         if context.welcomeJustDismissed, !state.menubarCoachShown {
@@ -61,8 +52,13 @@ public enum OnboardingPolicy {
 
         if context.welcomeJustDismissed, state.welcomeCompletedAt == nil {
             // Unfinished onboarding that the user closed this launch: stop here
-            // rather than start a tutorial the guide never introduced. The guide
-            // resumes next launch.
+            // rather than start a tutorial the guide never introduced.
+            return .none
+        }
+
+        if state.welcomeCompletedAt == nil, state.welcomeDismissedAt != nil {
+            // A dismissed guide must not turn into a tutorial on the next launch:
+            // the user asked for quiet, not for a different hint.
             return .none
         }
 
@@ -77,6 +73,44 @@ public enum OnboardingPolicy {
         }
 
         return .none
+    }
+
+    /// The guide decision, or `nil` when the welcome step owes nothing.
+    ///
+    /// Kept separate so `action` stays a readable priority list: the welcome
+    /// branch has the most conditions and is the one that must never be reordered
+    /// by accident.
+    private static func welcomeAction(
+        for state: OnboardingState,
+        context: OnboardingContext
+    ) -> OnboardingAction? {
+        if state.welcomeCompletedAt == nil {
+            switch context.usageEvidence {
+            case .found:
+                // Existing work turns the guide into a lie. Finish onboarding
+                // without a window so the tutorial and the coach stay quiet too.
+                return .adoptExistingUser
+            case .unknown:
+                // Explicitly box `.none` as the action: a bare `.none` here would
+                // read as `Optional.none` and fall through to the tutorial.
+                return OnboardingAction.none
+            case .none:
+                break
+            }
+
+            let wasDismissed = state.welcomeDismissedAt != nil || context.welcomeJustDismissed
+            guard !wasDismissed else { return nil }
+            let reason: WelcomeReason = context.isTranslocated ? .translocated : .firstRun
+            return .showGuide(reason, resumeAt: GuidePage.clamped(state.guidePage.rawValue))
+        }
+
+        if state.contentVersion < currentContentVersion, context.usageEvidence != .found,
+            !context.welcomeJustDismissed
+        {
+            return .showGuide(.contentUpdate, resumeAt: .location)
+        }
+
+        return nil
     }
 
     /// The tutorial step to present, or `nil` when the tutorial owes nothing.

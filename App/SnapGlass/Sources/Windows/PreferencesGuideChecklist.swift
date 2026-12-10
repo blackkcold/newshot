@@ -1,23 +1,30 @@
+import SharedKit
 import SwiftUI
 
-/// A one-line checklist naming the three settings worth opening first.
+/// A one-line checklist naming the settings worth opening first.
 ///
-/// It is a shortcut, not a tutorial: each item jumps to its page and ticks
-/// itself off, three ticks (or `Dismiss`) put the strip away for this window,
-/// and nothing underneath is blocked. The strip is intentionally short — one
-/// line of caption text with dot separators — so it never pushes a page down.
+/// It is a shortcut, not a tutorial: each item jumps to its page and ticks itself
+/// off, and `Dismiss` puts the strip away. Both the ticks and the dismissal are
+/// persisted, so reopening Settings — or installing an update — does not resurrect
+/// a strip the user already dealt with.
 struct PreferencesGuideChecklist: View {
     /// Called with the page the item points at.
     let onSelect: (PreferencesSection) -> Void
 
-    @State private var completed: Set<PreferencesSection> = []
-    @State private var isDismissed = false
+    @AppStorage(PreferenceKeys.preferencesGuideChecklistDismissed)
+    private var isDismissed = PreferenceDefaults.preferencesGuideChecklistDismissed
+    @AppStorage(PreferenceKeys.preferencesGuideChecklistCompleted)
+    private var completedRaw = PreferenceDefaults.preferencesGuideChecklistCompleted
 
     private static let steps: [(section: PreferencesSection, title: LocalizedStringKey)] = [
-        (.appearance, "Choose a theme"),
-        (.capture, "Place the screenshot shelf"),
+        (.general, "Choose a theme"),
+        (.shelf, "Place the screenshot shelf"),
         (.shortcuts, "Set your shortcuts"),
     ]
+
+    private var completed: Set<String> {
+        Set(completedRaw.split(separator: ",").map(String.init))
+    }
 
     var body: some View {
         if !isDismissed, completed.count < Self.steps.count {
@@ -99,11 +106,11 @@ struct PreferencesGuideChecklist: View {
     }
 
     private func stepButton(_ step: (section: PreferencesSection, title: LocalizedStringKey)) -> some View {
-        let isDone = completed.contains(step.section)
+        let isDone = completed.contains(step.section.rawValue)
 
         return Button {
             onSelect(step.section)
-            completed.insert(step.section)
+            markCompleted(step.section)
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
@@ -120,5 +127,14 @@ struct PreferencesGuideChecklist: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isDone ? [.isSelected] : [])
+    }
+
+    /// Adds one section to the persisted set without rewriting the whole list into
+    /// a new type; the stored value stays a plain comma-separated string so an
+    /// older build can still read it.
+    private func markCompleted(_ section: PreferencesSection) {
+        var values = completed
+        guard values.insert(section.rawValue).inserted else { return }
+        completedRaw = values.sorted().joined(separator: ",")
     }
 }

@@ -46,7 +46,7 @@
 "Live screen" = "ライブ画面";
 "Static snapshot" = "静止スナップショット";
 "Static snapshot freezes the screen when selection starts; selection is canceled if a screen cannot be captured." = "静止スナップショットは選択開始時に画面を固定します。いずれかの画面を取得できない場合、撮影はキャンセルされます。";
-"Static snapshot failed. Try again or switch to Live screen in Preferences." = "静止スナップショットに失敗しました。再試行するか、設定でライブ画面に切り替えてください。";
+"Static snapshot failed. Try again or switch to Live screen in Settings." = "静止スナップショットに失敗しました。再試行するか、設定でライブ画面に切り替えてください。";
 "Saved image format" = "保存形式";
 "PNG (lossless)" = "PNG（ロスレス）";
 "JPEG (smaller)" = "JPEG（より小さい）";
@@ -753,7 +753,7 @@
 "The selected display changed size; the recording is being finalized." = "選択したディスプレイのサイズが変わりました。収録を確定しています。";
 "The selected display is no longer available." = "選択したディスプレイを利用できなくなりました。";
 "The selected display was disconnected; the recording is being finalized." = "選択したディスプレイが切断されました。収録を確定しています。";
-"The selected recording folder is unavailable. Choose it again in Preferences." = "選択した収録フォルダを利用できません。「設定」で選び直してください。";
+"The selected recording folder is unavailable. Choose it again in Settings." = "選択した収録フォルダを利用できません。「設定」で選び直してください。";
 "The selected window changed size or display; the recording is being finalized." = "選択したウインドウのサイズまたはディスプレイが変わりました。収録を確定しています。";
 "The selected window is no longer available; the recording is being finalized." = "選択したウインドウを利用できなくなりました。収録を確定しています。";
 "Unable to start recording: %@" = "収録を開始できません：%@";
@@ -1196,7 +1196,7 @@
 "List" = "リスト";
 "Default view" = "デフォルト表示";
 "History Window" = "履歴ウインドウ";
-"Used when the History window opens. A view switch inside the window only lasts for that window." = "履歴ウインドウを開くときに使用します。ウインドウ内での表示切り替えは、そのウインドウ内だけに適用されます。";
+"Used when the Library window opens. A view switch inside the window only lasts for that window." = "ライブラリウインドウを開くときに使用します。ウインドウ内での表示切り替えは、そのウインドウ内だけに適用されます。";
 "Show Details" = "詳細を表示";
 "Search titles, apps, windows and tags" = "タイトル、アプリ、ウインドウ、タグを検索";
 "Search titles, apps, windows, tags and OCR text" = "タイトル、アプリ、ウインドウ、タグ、OCR テキストを検索";
@@ -1315,7 +1315,7 @@
 "Keep NewShot in the Dock" = "NewShot を Dock に残す";
 "The Dock icon shows whether the app is running." = "Dock アイコンでアプリが起動中かどうかが分かります。";
 "Pick your shortcuts." = "ショートカットを選びましょう。";
-"These work from any app. You can change them later in Preferences." = "どのアプリからでも使えます。後で環境設定で変更できます。";
+"These work from any app. You can change them later in Settings." = "どのアプリからでも使えます。後で設定で変更できます。";
 "If another app already uses a combination, the shortcut may not reach NewShot." = "他のアプリが同じ組み合わせを使っていると、ショートカットが NewShot に届かないことがあります。";
 "Every capture waits in the shelf." = "撮影したものはすべてシェルフに残ります。";
 "Nothing is lost, and nothing opens on top of your work." = "失われるものはなく、作業中の画面に窓が重なることもありません。";
@@ -1376,7 +1376,7 @@
 "Audio Recording Source" = "音声録音のソース";
 "Default for Next Audio Recording" = "次回の音声録音のデフォルト";
 "This Audio Recording" = "今回の音声録音";
-"Screenshot shelf is off in Preferences." = "スクリーンショットシェルフは設定でオフになっています。";
+"Screenshot shelf is off in Settings." = "スクリーンショットシェルフは設定でオフになっています。";
 "No screenshots in the shelf yet." = "シェルフにはまだスクリーンショットがありません。";
 "Hidden while recording." = "録画・録音中は非表示です。";
 
@@ -1445,5 +1445,40 @@
 "Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "録音フォルダ内でライブラリに表示されていない音声・動画ファイルです。移動や削除は行いません。";
 "No loose media files were found." = "未登録のメディアファイルは見つかりませんでした。";
 "Reveal" = "表示";
-"Missing old items? Check Settings → History → Advanced → Library health." = "以前の項目が見つかりませんか？「設定 → 履歴 → 詳細 → ライブラリの状態」を確認してください。";
+"Missing old items? Check Settings → Library → More Library Settings → Library health." = "以前の項目が見つかりませんか？「設定 → ライブラリ → 詳細なライブラリ設定 → ライブラリの状態」を確認してください。";
 "Open Settings" = "設定を開く";
+
+"Selection" = "選択";
+"Text Entry" = "テキスト入力";
+"Image & Output Details" = "画像と出力の詳細";
+"More Library Settings" = "ライブラリの詳細設定";
+
+"Settings…" = "設定…";
+"Library Storage" = "ライブラリのストレージ";
+"%lld items" = "%lld 項目";
+"Last checked %@" = "最終確認 %@";
+
+"total on this Mac" = "このMacの合計";
+"Some folders could not be read" = "一部のフォルダを読み取れませんでした";
+"Cache" = "キャッシュ";
+"Open Library" = "ライブラリを開く";
+"Nothing saved yet." = "まだ保存された項目はありません。";
+"Screenshot storage limit" = "スクリーンショットの保存上限";
+"Applies to the screenshot history only. Audio and video recordings are kept in their own folders and are never deleted by this limit." = "スクリーンショット履歴にのみ適用されます。音声と動画の録画はそれぞれのフォルダに保存され、この上限では削除されません。";
+"Storage statistics unavailable." = "ストレージ統計を利用できません。";
+"Loading storage statistics…" = "ストレージ統計を読み込み中…";
+"Settings" = "設定";
+"Library Window" = "ライブラリウインドウ";
+"Set a shortcut" = "ショートカットを設定";
+"Press the shortcut, then move to an action in the ring." = "ショートカットを押して、リング上のアクションへ移動します。";
+"Replay" = "もう一度再生";
+"How the Quick Menu works" = "クイックメニューの使い方";
+"Press the shortcut, then move to an action. The menu appears at the pointer, so the next click is the action you choose." = "ショートカットを押してアクションへ移動します。メニューはポインタの位置に表示され、次のクリックが選択したアクションになります。";
+"How the screenshot shelf works" = "スクリーンショットシェルフの使い方";
+"After a capture the screenshot lands in the shelf. Drag it into any app, or click it to edit." = "撮影後、スクリーンショットはシェルフに入ります。任意のアプリへドラッグするか、クリックして編集します。";
+
+"Number of screenshots" = "スクリーンショット数";
+"OCR Engine" = "OCRエンジン";
+"Language Priority" = "言語の優先順位";
+
+"Codec" = "コーデック";

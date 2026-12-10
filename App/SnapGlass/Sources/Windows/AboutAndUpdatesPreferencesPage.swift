@@ -43,5 +43,14 @@ struct AboutAndUpdatesPreferencesPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear { consumeJumpRequest() }
+        .onChange(of: router.jumpRequest) { _ in consumeJumpRequest() }
+    }
+
+    /// The page is short and switches to the right segment in the router; it only
+    /// has to retire the request so a later navigation does not replay it.
+    private func consumeJumpRequest() {
+        guard router.jumpRequest?.section == .aboutAndUpdates else { return }
+        router.jumpRequest = nil
     }
 }

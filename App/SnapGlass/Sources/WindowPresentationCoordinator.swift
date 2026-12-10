@@ -13,10 +13,13 @@ final class WindowPresentationCoordinator {
             // default static provider here would pin the app to `.whileWindowsOpen`
             // forever and make the setting a no-op.
             dockIconPolicy: PreferencesDockIconPolicyProvider {
-                // First run is unfinished while the completion marker is absent. Read
-                // defaults directly: this provider is built before the onboarding
-                // objects exist, and the store writes exactly this key.
-                UserDefaults.standard.double(forKey: PreferenceKeys.onboardingWelcomeCompletedAt) == 0
+                // First run is unfinished while neither the completion nor the
+                // dismissal marker exists. Read defaults directly: this provider
+                // is built before the onboarding objects exist, and the store
+                // writes exactly these keys.
+                let defaults = UserDefaults.standard
+                return defaults.double(forKey: PreferenceKeys.onboardingWelcomeCompletedAt) == 0
+                    && defaults.double(forKey: PreferenceKeys.onboardingWelcomeDismissedAt) == 0
             }
         )
     }()

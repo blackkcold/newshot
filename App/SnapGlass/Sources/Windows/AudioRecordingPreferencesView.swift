@@ -185,7 +185,7 @@ struct AudioRecordingPreferencesView: View {
             case .locationUnavailable:
                 Group {
                     if hasCustomDestination {
-                        Text("The selected recording folder is unavailable. Choose it again in Preferences.")
+                        Text("The selected recording folder is unavailable. Choose it again in Settings.")
                     } else {
                         Text("The default recording folder is unavailable.")
                     }

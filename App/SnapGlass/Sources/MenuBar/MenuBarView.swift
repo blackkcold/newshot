@@ -117,14 +117,14 @@ struct MenuBarView: View {
 
         Divider()
 
-        Button("History") {
+        Button("Library") {
             AppWindowPresenter.present(id: "history") {
                 openWindow(id: "history")
             }
         }
         .keyboardShortcut("h", modifiers: [.command, .shift])
 
-        Button("Preferences...") {
+        Button("Settings…") {
             AppWindowPresenter.present(id: "preferences") {
                 openWindow(id: "preferences")
             }
@@ -293,7 +293,7 @@ struct MenuBarView: View {
     private var screenshotShelfUnavailableReason: String? {
         guard !viewModel.canToggleScreenshotShelf else { return nil }
         if !viewModel.isScreenshotShelfEnabled {
-            return AppLocalization.string("Screenshot shelf is off in Preferences.")
+            return AppLocalization.string("Screenshot shelf is off in Settings.")
         }
         if !viewModel.hasScreenshotShelfItems {
             return AppLocalization.string("No screenshots in the shelf yet.")

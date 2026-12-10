@@ -22,13 +22,19 @@ extension ScreenshotShelfManager {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
+                    guard let self else { return }
                     // A Space switch changes the context under a parked pointer; do not let a
                     // pending dwell pop the shelf open on the new Space.
-                    self?.cancelDwellTask()
-                    self?.refreshFullScreenSuppression()
+                    self.cancelDwellTask()
+                    self.refreshFullScreenSuppression()
                     // macOS wallpapers are per-Space. The shelf joins every Space, so a switch
                     // without activating another app must refresh the wallpaper snapshot.
-                    self?.refreshWallpaperIfNeeded(force: true)
+                    self.refreshWallpaperIfNeeded(force: true)
+                    // A Space can come back with a different menu bar or a different display
+                    // height. Only a visible shelf needs a geometry pass.
+                    if self.phase == .visible {
+                        self.scheduleGeometryRecheck(delay: 0.2)
+                    }
                 }
             })
         notificationObservers.append(
@@ -38,11 +44,23 @@ extension ScreenshotShelfManager {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.cancelDwellTask()
-                    self?.refreshFullScreenSuppression()
+                    guard let self else { return }
+                    self.cancelDwellTask()
+                    self.refreshFullScreenSuppression()
                     // A Space can switch to a different wallpaper even when the display did not
                     // change. The wallpaper-only surface follows it; the other styles ignore it.
-                    self?.refreshWallpaperIfNeeded(force: true)
+                    self.refreshWallpaperIfNeeded(force: true)
+                    // Activation changes the full-screen state; only a frame that no longer
+                    // matches the resolver needs a recheck. Doing this on every activation
+                    // would move the shelf for no reason, and the synchronous `makeLayout`
+                    // below must not run while a drag or a morph owns the panel.
+                    if self.phase == .visible,
+                        self.canRecheckGeometryNow,
+                        let screen = self.displayScreen,
+                        self.geometryRecheckNeeded(for: screen)
+                    {
+                        self.scheduleGeometryRecheck(delay: 0.2)
+                    }
                 }
             })
         notificationObservers.append(
@@ -52,7 +70,12 @@ extension ScreenshotShelfManager {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.refreshWallpaperIfNeeded(force: true)
+                    guard let self else { return }
+                    // The display wakes with the bar still parked offscreen; the cache from
+                    // before sleep is not trustworthy.
+                    MenuBarGeometry.invalidate()
+                    self.refreshWallpaperIfNeeded(force: true)
+                    self.scheduleGeometryRecheck(delay: 0.3)
                 }
             })
     }
@@ -73,18 +96,7 @@ extension ScreenshotShelfManager {
                 queue: .main
             ) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    MenuBarGeometry.invalidate()
-                    if let activeDisplayID = self.activeDisplayID,
-                        ScreenshotShelfScreenResolver.screen(for: activeDisplayID) == nil
-                    {
-                        self.activeDisplayID = ScreenshotShelfScreenResolver.displayID(
-                            underMouse: NSEvent.mouseLocation
-                        )
-                    }
-                    self.finishHideImmediately()
-                    self.refreshPresentation(immediate: true)
-                    self.refreshWallpaperIfNeeded(force: true)
+                    self?.handleScreenParametersChanged()
                 }
             })
     }
@@ -334,6 +346,169 @@ extension ScreenshotShelfManager {
             pendingWallpaperRefresh = false
             refreshWallpaperIfNeeded(force: true)
         }
+        replayPendingGeometryRecheck()
+    }
+
+    // MARK: - Menu-bar geometry recheck
+
+    /// Replaces the panel only after a display or menu bar change has settled.
+    ///
+    /// `visibleFrame` can still report the pre-change frame inside the notification callback.
+    /// Showing immediately would either place the shelf under the bar or flash the old frame and
+    /// then jump. When the new layout differs, hide once, wait for the system to settle, and show
+    /// once with the settled frame.
+    func handleScreenParametersChanged() {
+        MenuBarGeometry.invalidate()
+        if let activeDisplayID,
+            ScreenshotShelfScreenResolver.screen(for: activeDisplayID) == nil
+        {
+            self.activeDisplayID = ScreenshotShelfScreenResolver.displayID(
+                underMouse: NSEvent.mouseLocation
+            )
+        }
+
+        cancelPendingGeometryWork()
+        let expectedFrame = (displayScreen ?? NSScreen.screens.first).flatMap { screen -> CGRect? in
+            let layout = makeLayout(for: screen)
+            return layout.panelFrame.width > 0 && layout.panelFrame.height > 0
+                ? layout.panelFrame
+                : nil
+        }
+        let needsDebounce = phase == .visible && expectedFrame != panel?.frame
+
+        finishHideImmediately()
+        guard needsDebounce else {
+            refreshPresentation(immediate: true)
+            refreshWallpaperIfNeeded(force: true)
+            // The first layout used the sample read before the system settled; recheck once
+            // more after the show so the expected frame is compared against fresh geometry.
+            scheduleGeometryRecheck(delay: 0.25)
+            return
+        }
+        screenParameterShowTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard let self, !Task.isCancelled else { return }
+            self.screenParameterShowTask = nil
+            // The 250 ms wait is not a guarantee that `visibleFrame` and the WindowServer list
+            // are final; invalidate again so this show does not reuse the pre-change cache.
+            MenuBarGeometry.invalidate()
+            self.refreshPresentation(immediate: true)
+            self.refreshWallpaperIfNeeded(force: true)
+            self.scheduleGeometryRecheck(delay: 0.25)
+        }
+    }
+
+    /// Schedules one coalesced menu-bar geometry recheck.
+    ///
+    /// A recheck that arrives during a transition, handoff, or drag is remembered instead of
+    /// being dropped; the transition completion or drag replay runs it.
+    ///
+    /// - Parameter delay: Seconds to wait before reading the system again.
+    func scheduleGeometryRecheck(delay: TimeInterval = 0.35) {
+        cancelGeometryRecheck()
+        guard phase == .visible, canRecheckGeometryNow else {
+            pendingGeometryRecheck = true
+            return
+        }
+        let nanoseconds = UInt64(max(0, delay) * 1_000_000_000)
+        geometryRecheckTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard let self, !Task.isCancelled else { return }
+            self.runGeometryRecheck()
+        }
+    }
+
+    /// Whether the panel may be moved by a geometry recheck right now.
+    var canRecheckGeometryNow: Bool {
+        !isPresentationTransitioning
+            && !isDisplayHandoff
+            && !viewModel.isCardDragActive
+            && !dragOutController.isNativeDragSessionActive
+    }
+
+    /// Runs the coalesced recheck, or remembers it for the transition/drag that owns the panel.
+    func runGeometryRecheck() {
+        cancelGeometryRecheck()
+        guard phase == .visible, canRecheckGeometryNow else {
+            pendingGeometryRecheck = true
+            return
+        }
+        pendingGeometryRecheck = false
+        // The cached sample may predate the bar move that caused this recheck.
+        MenuBarGeometry.invalidate()
+        guard let screen = displayScreen ?? NSScreen.screens.first else { return }
+        guard geometryRecheckNeeded(for: screen) else { return }
+        refreshPresentation()
+        refreshWallpaperIfNeeded(force: true)
+    }
+
+    /// Whether the panel frame differs from the layout the shipping resolver would produce.
+    ///
+    /// Comparing the whole frame, not `panel.maxY > topLimit`, matters: the tongue window always
+    /// sits two points above its seam, so the top-only test would recheck forever.
+    ///
+    /// - Parameter screen: The display the shelf is committed to.
+    /// - Returns: `true` when a fresh layout would move the panel.
+    func geometryRecheckNeeded(for screen: NSScreen) -> Bool {
+        guard let panel else { return false }
+        let layout = makeLayout(for: screen)
+        guard layout.panelFrame.width > 0, layout.panelFrame.height > 0 else { return false }
+        return layout.panelFrame != panel.frame
+    }
+
+    /// Replays a recheck deferred by a transition or drag.
+    func replayPendingGeometryRecheck() {
+        guard pendingGeometryRecheck, phase == .visible else { return }
+        pendingGeometryRecheck = false
+        scheduleGeometryRecheck(delay: 0)
+    }
+
+    /// Cancels every pending geometry task. Used when a fresh show or hide replaces the panel.
+    func cancelPendingGeometryWork() {
+        cancelGeometryRecheck()
+        cancelScreenParameterShow()
+        pendingGeometryRecheck = false
+    }
+
+    /// Cancels only the delayed recheck; a replay may still be pending.
+    func cancelGeometryRecheck() {
+        geometryRecheckTask?.cancel()
+        geometryRecheckTask = nil
+    }
+
+    /// Cancels the debounced show that follows a display or menu bar change.
+    func cancelScreenParameterShow() {
+        screenParameterShowTask?.cancel()
+        screenParameterShowTask = nil
+    }
+
+    // MARK: - Transition ownership
+
+    /// Marks a crossfade or tongue morph as the owner of the panel frame.
+    ///
+    /// - Returns: A token that only this transition may end.
+    func beginPresentationTransition() -> UInt64 {
+        cancelGeometryRecheck()
+        presentationTransitionID &+= 1
+        isPresentationTransitioning = true
+        return presentationTransitionID
+    }
+
+    /// Ends the transition that owns the panel and replays a deferred recheck.
+    ///
+    /// An older completion must not clear the flag a newer transition set.
+    ///
+    /// - Parameter token: The token returned by ``beginPresentationTransition()``.
+    func endPresentationTransition(_ token: UInt64) {
+        guard token == presentationTransitionID else { return }
+        isPresentationTransitioning = false
+        replayPendingGeometryRecheck()
+    }
+
+    /// Drops transition ownership without replaying it. A new show or hide replaces the panel.
+    func cancelPresentationTransition() {
+        presentationTransitionID &+= 1
+        isPresentationTransitioning = false
     }
 
 }

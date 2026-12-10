@@ -99,9 +99,9 @@ private struct SnapGlassMainScene: Scene {
             }
         }
 
-        Window("Preferences", id: "preferences") {
+        Window("Settings", id: "preferences") {
             PreferencesView()
-                .navigationTitle(Text("Preferences"))
+                .navigationTitle(Text("Settings"))
                 .environmentObject(router)
                 .toast(message: $viewModel.toastMessage, edge: .bottom)
                 .environmentObject(viewModel)
@@ -120,7 +120,7 @@ private struct SnapGlassMainScene: Scene {
             }
 
             CommandGroup(replacing: .appSettings) {
-                Button(AppLocalization.string("Preferences...")) {
+                Button(AppLocalization.string("Settings…")) {
                     router.presentSettings()
                 }
                 .keyboardShortcut(",", modifiers: .command)
@@ -141,7 +141,7 @@ private struct SnapGlassMainScene: Scene {
             }
         }
 
-        Window("History", id: "history") {
+        Window("Library", id: "history") {
             Group {
                 if LibraryFeature.isEnabled {
                     LibraryView()
@@ -149,7 +149,7 @@ private struct SnapGlassMainScene: Scene {
                     HistoryView()
                 }
             }
-            .navigationTitle(Text("History"))
+            .navigationTitle(Text("Library"))
             .environmentObject(viewModel)
             .environmentObject(router)
             // 历史窗口自己的 toast 在底部；截图级提示放顶部，两者不重叠。
@@ -275,6 +275,10 @@ private struct AppLifecycleBridge: View {
                 guard !didInitialize else { return }
                 didInitialize = true
                 updater.start()
+                // Adoption must land before both the permission prompt and the Dock
+                // policy read the onboarding markers; otherwise a returning user is
+                // treated as a new install for one run.
+                onboarding.prepareLaunch()
                 // A first run must not open the permission window: the guide has a page
                 // for it, and two windows appearing at once on launch is exactly the
                 // "what is happening" confusion this work exists to remove. Returning

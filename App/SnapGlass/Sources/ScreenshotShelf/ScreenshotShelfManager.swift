@@ -62,6 +62,25 @@ final class ScreenshotShelfManager {
     var presentationGeneration: UInt64 = 0
     var pendingLayout: ScreenshotShelfLayout?
     var presentationUpdateScheduled = false
+    /// Supplies the WindowServer menu bar sample for a display. Tests replace it; production
+    /// reads the cached value in `MenuBarGeometry`.
+    var menuBarSample: (NSScreen) -> ScreenshotShelfMenuBarSample? = {
+        MenuBarGeometry.sample(for: $0)
+    }
+    /// A coalesced menu-bar/geometry recheck. It is independent of `presentationGeneration`:
+    /// a recheck can outlive the presentation that scheduled it and must not be cancelled by an
+    /// unrelated morph.
+    var geometryRecheckTask: Task<Void, Never>?
+    /// Set when a recheck arrives while a transition, handoff, or drag owns the panel.
+    var pendingGeometryRecheck = false
+    /// True while a crossfade or tongue morph owns the panel frame.
+    var isPresentationTransitioning = false
+    /// Identifies the transition that owns the panel, so an older completion cannot clear a
+    /// newer transition's flag.
+    var presentationTransitionID: UInt64 = 0
+    /// Debounces the screen-parameter re-show so a transient full-frame `visibleFrame` cannot
+    /// place the shelf under the menu bar for one frame.
+    var screenParameterShowTask: Task<Void, Never>?
     var globalMouseMonitor: Any?
     var modeState = ScreenshotShelfModeState()
     var collapseTask: Task<Void, Never>?
@@ -252,6 +271,7 @@ final class ScreenshotShelfManager {
     ) -> UUID? {
         refreshPreferences()
         guard isEnabled else { return nil }
+        cancelPendingGeometryWork()
 
         if modeState.mode == .collapsed {
             modeState.expand()

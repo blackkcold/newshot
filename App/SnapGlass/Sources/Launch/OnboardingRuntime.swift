@@ -19,6 +19,15 @@ final class OnboardingRuntime: ObservableObject {
     var permissionProbe: @MainActor () async -> Bool = { false }
     var captureStateProbe: @MainActor () -> Bool = { false }
     var shelfStateProbe: @MainActor () -> Bool = { false }
+    /// Reads saved work once per launch so an existing library never meets the
+    /// first-run guide. Injectable so tests can pin the answer.
+    var usageEvidenceProbe: @MainActor () -> OnboardingUsageEvidence = {
+        OnboardingUsageEvidenceProbe.current()
+    }
+    /// One directory sweep per launch. Activation and capture events re-evaluate
+    /// onboarding many times; repeating the scan is wasted IO, and a stale
+    /// network mount would make it worse.
+    private var cachedUsageEvidence: OnboardingUsageEvidence?
 
     /// Runs the state machine.
     ///
@@ -31,7 +40,8 @@ final class OnboardingRuntime: ObservableObject {
         coach: coach,
         permissionProbe: { [weak self] in await self?.permissionProbe() ?? false },
         captureStateProbe: { [weak self] in self?.captureStateProbe() ?? false },
-        shelfStateProbe: { [weak self] in self?.shelfStateProbe() ?? false }
+        shelfStateProbe: { [weak self] in self?.shelfStateProbe() ?? false },
+        usageEvidenceProbe: { [weak self] in self?.resolvedUsageEvidence() ?? .unknown }
     )
 
     /// Creates the runtime.
@@ -154,8 +164,31 @@ final class OnboardingRuntime: ObservableObject {
 
     /// Runs the first evaluation for this launch.
     func start() async {
-        coordinator.recordLaunch()
         await coordinator.evaluate()
+    }
+
+    /// Prepares the launch before any window decision is made.
+    ///
+    /// Synchronous by design: `isFirstRun` gates both the Dock icon override and
+    /// the automatic permission prompt, so a user with saved work has to be adopted
+    /// before either runs. The probe lists a few folders and never decrypts.
+    func prepareLaunch() {
+        coordinator.recordLaunch()
+        let state = store.state
+        guard state.welcomeCompletedAt == nil else { return }
+        if resolvedUsageEvidence() == .found {
+            store.adoptExistingUser()
+        }
+    }
+
+    /// The launch's single evidence answer, computed on first use.
+    private func resolvedUsageEvidence() -> OnboardingUsageEvidence {
+        if let cachedUsageEvidence {
+            return cachedUsageEvidence
+        }
+        let evidence = usageEvidenceProbe()
+        cachedUsageEvidence = evidence
+        return evidence
     }
 
     /// Re-evaluates when the app becomes active again.

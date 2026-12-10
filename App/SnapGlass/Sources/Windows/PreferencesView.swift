@@ -1,5 +1,3 @@
-import HistoryCore
-import KeyboardShortcuts
 import ServiceManagement
 import SharedKit
 import SwiftUI
@@ -50,6 +48,10 @@ struct PreferencesView: View {
         .background { windowSizeReader }
         .background { searchShortcut }
         .environment(\.usesFlatPreferencesSurfaces, true)
+        // One accent for the whole window: system controls (toggles, sliders,
+        // pickers) previously followed the system accent while selection used
+        // Orbit, so the same page could show two different accent colours.
+        .tint(DS.Semantic.orbitAccent)
         .containerShape(
             RoundedRectangle(
                 cornerRadius: PreferencesSpacing.resolvedWindowCornerRadius(forWidth: windowWidth)
@@ -178,6 +180,7 @@ struct PreferencesView: View {
                     collapsed: isSidebarCollapsed
                 ) {
                     highlightedEntry = nil
+                    router.jumpRequest = nil
                     router.selectedSection = section
                 }
             }
@@ -209,16 +212,17 @@ struct PreferencesView: View {
         .padding(6)
     }
 
-    /// Selects the result's page and shows the card name that was matched, so a
-    /// result on a long page still says where to look.
+    /// Selects the result's page and asks it to reveal the matched card: the
+    /// page expands the advanced group it lives in, scrolls to it, and outlines
+    /// it for a moment. The banner only names it while it is highlighted.
     private func jump(to entry: PreferencesSearchEntry) {
-        router.selectedSection = entry.section
         searchText = ""
         isSearchFocused = false
         highlightToken = UUID()
         withAnimation(.easeInOut(duration: 0.2)) {
             highlightedEntry = entry
         }
+        router.jump(to: entry.section, cardTitle: entry.cardTitle)
     }
 
     private var content: some View {
@@ -229,6 +233,7 @@ struct PreferencesView: View {
 
             PreferencesGuideChecklist { section in
                 highlightedEntry = nil
+                router.jumpRequest = nil
                 router.selectedSection = section
             }
 
@@ -239,8 +244,8 @@ struct PreferencesView: View {
             Group {
                 switch router.selectedSection {
                 case .general: GeneralPreferencesView()
-                case .appearance: AppearancePreferencesView()
                 case .capture: CapturePreferencesView()
+                case .shelf: ShelfPreferencesView()
                 case .recording: RecordingPreferencesPage()
                 case .ocr: OCRPreferencesView()
                 case .shortcuts: ShortcutsPreferencesView()
@@ -261,7 +266,7 @@ struct PreferencesView: View {
             Image(systemName: "magnifyingglass")
                 .accessibilityHidden(true)
 
-            Text("Showing: \(entry.cardTitle)")
+            Text("Showing: \(Text(LocalizedStringKey(entry.cardTitle)))")
                 .lineLimit(1)
 
             Spacer(minLength: 0)
@@ -381,23 +386,98 @@ struct GeneralPreferencesView: View {
     private var appLanguage = PreferenceDefaults.appLanguage
     @AppStorage(PreferenceKeys.dockIconMode)
     private var dockIconMode = PreferenceDefaults.dockIconMode
+    @AppStorage(PreferenceKeys.appearanceMode)
+    private var appearanceMode = PreferenceDefaults.appearanceMode
+    @EnvironmentObject private var router: PreferencesRouter
+    @State private var highlightedCard: String?
+    @State private var lastHandledJumpID: UUID?
+    @StateObject private var jumpScroll = PreferencesDeferredScroll()
+
+    private enum Card {
+        static let theme = "Theme"
+        static let language = "Language"
+        static let startup = "Startup"
+        static let dock = "Dock"
+        static let developer = "Developer"
+    }
 
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                languageCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                PreferencesCardGrid {
+                    themeCard
+                        .id(Card.theme)
+                        .preferencesSearchHighlight(highlightedCard == Card.theme)
 
-                startupCard
+                    languageCard
+                        .id(Card.language)
+                        .preferencesSearchHighlight(highlightedCard == Card.language)
 
-                dockCard
+                    startupCard
+                        .id(Card.startup)
+                        .preferencesSearchHighlight(highlightedCard == Card.startup)
 
-                // Only a switch: the Developer page itself carries the controls.
-                DeveloperEntryCard()
+                    dockCard
+                        .id(Card.dock)
+                        .preferencesSearchHighlight(highlightedCard == Card.dock)
+
+                    // Only a switch: the Developer page itself carries the controls.
+                    DeveloperEntryCard()
+                        .id(Card.developer)
+                        .preferencesSearchHighlight(highlightedCard == Card.developer)
+                }
+            }
+            .onAppear { applyJumpIfNeeded(proxy: proxy) }
+            .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
+            .task(id: highlightedCard) {
+                guard highlightedCard != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    highlightedCard = nil
+                }
             }
         }
         .task {
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+
+    private func applyJumpIfNeeded(proxy: ScrollViewProxy) {
+        guard let request = router.jumpRequest,
+            request.section == .general,
+            request.id != lastHandledJumpID
+        else { return }
+
+        lastHandledJumpID = request.id
+        highlightedCard = request.cardTitle
+        jumpScroll.schedule {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(request.cardTitle, anchor: .center)
+            }
+            router.jumpRequest = nil
+        }
+    }
+
+    /// The theme picker used to be its own sidebar page; it is a single visible
+    /// choice, so it belongs at the top of General instead.
+    private var themeCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "paintpalette", title: "Theme")
+
+            ThemePreviewCard(selection: appearanceSelection)
+
+            PreferencesCardCaption(text: "Changes apply immediately to every NewShot window.")
+        }
+    }
+
+    /// The stored raw value stays the source of truth; the thumbnails only speak
+    /// in `AppearanceMode`, so an unknown or empty value falls back to System.
+    private var appearanceSelection: Binding<AppearanceMode> {
+        Binding(
+            get: { AppearanceMode(rawValue: appearanceMode) ?? .system },
+            set: { appearanceMode = $0.rawValue }
+        )
     }
 
     private var languageCard: some View {
@@ -500,17 +580,58 @@ struct OCRPreferencesView: View {
     @AppStorage(PreferenceKeys.ocrEngine)
     private var engine = PreferenceDefaults.ocrEngine
     @State private var showsLanguageDetails = false
+    @EnvironmentObject private var router: PreferencesRouter
+    @State private var highlightedCard: String?
+    @State private var lastHandledJumpID: UUID?
+    @StateObject private var jumpScroll = PreferencesDeferredScroll()
+
+    private enum Card {
+        static let recognition = "Recognition"
+        static let quality = "Quality"
+    }
 
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                recognitionCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                PreferencesCardGrid {
+                    recognitionCard
+                        .id(Card.recognition)
+                        .preferencesSearchHighlight(highlightedCard == Card.recognition)
 
-                qualityCard
+                    qualityCard
+                        .id(Card.quality)
+                        .preferencesSearchHighlight(highlightedCard == Card.quality)
+                }
+            }
+            .onAppear { applyJumpIfNeeded(proxy: proxy) }
+            .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
+            .task(id: highlightedCard) {
+                guard highlightedCard != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    highlightedCard = nil
+                }
             }
         }
         .onAppear {
             enabledLanguages = OCRLanguagePreferences.enabledLanguages()
+        }
+    }
+
+    private func applyJumpIfNeeded(proxy: ScrollViewProxy) {
+        guard let request = router.jumpRequest,
+            request.section == .ocr,
+            request.id != lastHandledJumpID
+        else { return }
+
+        lastHandledJumpID = request.id
+        highlightedCard = request.cardTitle
+        jumpScroll.schedule {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(request.cardTitle, anchor: .center)
+            }
+            router.jumpRequest = nil
         }
     }
 
@@ -615,160 +736,5 @@ struct OCRPreferencesView: View {
                 Slider(value: $confidenceThreshold, in: 0...1, step: 0.05)
             }
         }
-    }
-}
-
-struct ShortcutsPreferencesView: View {
-    @State private var pinShortcut = PinSelectionShortcut.current
-
-    var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                globalShortcutsCard
-
-                PreferencesAdvancedSection(count: quickMenuControlCount) {
-                    VStack(spacing: PreferencesSpacing.cardGap) {
-                        QuickMenuPreferencesCard()
-                        areaSelectionCard
-                    }
-                }
-            }
-        }
-    }
-
-    /// Enable, shortcut, action count and order, ring size, blur toggle and
-    /// amount, material, plus the area-selection pin key.
-    private var quickMenuControlCount: Int { 9 }
-
-    private var globalShortcutsCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "keyboard", title: "Global Shortcuts") {
-                Button("Reset All") {
-                    KeyboardShortcuts.reset(.captureArea)
-                    KeyboardShortcuts.reset(.captureWindow)
-                    KeyboardShortcuts.reset(.captureFullscreen)
-                    KeyboardShortcuts.reset(.ocrFromClipboard)
-                    KeyboardShortcuts.reset(.screenshotShelf)
-                    KeyboardShortcuts.reset(.screenRecording)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-
-            VStack(spacing: 0) {
-                shortcutRow(
-                    title: "Area Capture",
-                    systemImage: "viewfinder",
-                    name: .captureArea
-                )
-                Divider()
-
-                shortcutRow(
-                    title: "Window Capture",
-                    systemImage: "macwindow",
-                    name: .captureWindow
-                )
-                Divider()
-
-                shortcutRow(
-                    title: "Fullscreen Capture",
-                    systemImage: "rectangle.inset.filled",
-                    name: .captureFullscreen
-                )
-                Divider()
-
-                shortcutRow(
-                    title: "OCR from Clipboard",
-                    systemImage: "text.viewfinder",
-                    name: .ocrFromClipboard
-                )
-                Divider()
-
-                shortcutRow(
-                    title: "Toggle Screenshot Shelf",
-                    systemImage: "rectangle.stack",
-                    name: .screenshotShelf
-                )
-                Divider()
-
-                shortcutRow(
-                    title: "Start Screen Recording",
-                    systemImage: "record.circle",
-                    name: .screenRecording
-                )
-            }
-        }
-    }
-
-    private var areaSelectionCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "viewfinder.circle", title: "During Area Selection") {
-                Button("Reset") {
-                    PinSelectionShortcut.resetToDefault()
-                    pinShortcut = PinSelectionShortcut.current
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
-
-            HStack(spacing: 12) {
-                Label {
-                    Text("Pin Image")
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                } icon: {
-                    Image(systemName: "pin")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Color.secondary)
-                        .frame(width: 18)
-                }
-                .frame(width: 200, alignment: .leading)
-
-                Spacer(minLength: 0)
-
-                ShortcutRecorderView(
-                    shortcut: pinShortcut,
-                    onRecord: { shortcut in
-                        PinSelectionShortcut.set(shortcut)
-                        pinShortcut = shortcut
-                    },
-                    onClear: {
-                        PinSelectionShortcut.clear()
-                        pinShortcut = nil
-                    }
-                )
-                .fixedSize()
-            }
-            .padding(.vertical, 6)
-
-            PreferencesCardCaption(
-                text: "Only applies while the area-selection overlay is active.")
-        }
-    }
-
-    private func shortcutRow(
-        title: String,
-        systemImage: String,
-        name: KeyboardShortcuts.Name
-    ) -> some View {
-        HStack(spacing: 12) {
-            Label {
-                Text(title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-            } icon: {
-                Image(systemName: systemImage)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.secondary)
-                    .frame(width: 18)
-            }
-            .frame(width: 200, alignment: .leading)
-
-            Spacer(minLength: 0)
-
-            KeyboardShortcuts.Recorder(for: name)
-                .fixedSize()
-        }
-        .padding(.vertical, 6)
     }
 }

@@ -188,7 +188,7 @@ enum AppLocalization {
         case .capacityUnreadable(_)?:
             return localize("Could not check free space in the recording folder.")
         case .locationUnavailable(_, _)?:
-            return localize("The selected recording folder is unavailable. Choose it again in Preferences.")
+            return localize("The selected recording folder is unavailable. Choose it again in Settings.")
         case .none:
             return localize("At least 1 GB of free space is required to start recording.")
         }

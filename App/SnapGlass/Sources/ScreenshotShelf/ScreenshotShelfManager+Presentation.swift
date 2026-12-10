@@ -89,11 +89,13 @@ extension ScreenshotShelfManager {
         fadeInDuration: TimeInterval = 0.12,
         settleOffset: CGFloat = 0
     ) {
+        let transition = beginPresentationTransition()
         guard phase == .visible, let panel else {
             isDisplayHandoff = false
             showCardRowImmediately()
             updateViewModel(layout)
             applyFrame(layout.panelFrame)
+            endPresentationTransition(transition)
             return
         }
         dragOverlayController.cancel()
@@ -110,6 +112,7 @@ extension ScreenshotShelfManager {
                     generation == self.presentationGeneration
                 else {
                     self?.isDisplayHandoff = false
+                    if let self { self.endPresentationTransition(transition) }
                     return
                 }
                 panel.setFrame(layout.panelFrame, display: true)
@@ -143,6 +146,7 @@ extension ScreenshotShelfManager {
                         // `applyFrame` refuses to run during a handoff, so the input state is
                         // reconciled here once the new display's frame is fully in place.
                         self.reconcileShelfInput()
+                        self.endPresentationTransition(transition)
                     }
                 }
             }
@@ -159,10 +163,12 @@ extension ScreenshotShelfManager {
     ///
     /// - Parameter layout: The layout to commit.
     func morphTongue(to layout: ScreenshotShelfLayout) {
+        let transition = beginPresentationTransition()
         guard let panel else {
             showCardRowImmediately()
             updateViewModel(layout)
             applyFrame(layout.panelFrame)
+            endPresentationTransition(transition)
             return
         }
         dragOverlayController.cancel()
@@ -179,6 +185,7 @@ extension ScreenshotShelfManager {
             panel.prepareForDisplay()
             viewModel.layout = layout
             reconcileShelfInput()
+            endPresentationTransition(transition)
             return
         }
 
@@ -194,6 +201,7 @@ extension ScreenshotShelfManager {
                 viewModel.layout = layout
             }
             reconcileShelfInput()
+            endPresentationTransition(transition)
             return
         }
 
@@ -213,6 +221,7 @@ extension ScreenshotShelfManager {
             panel.assertSharingType()
             panel.prepareForDisplay()
             self.reconcileShelfInput()
+            self.endPresentationTransition(transition)
         }
     }
 
@@ -302,6 +311,7 @@ extension ScreenshotShelfManager {
             isDisplayHandoff = false
             reconcileShelfInput()
             refreshWallpaperIfNeeded(force: true)
+            scheduleGeometryRecheck(delay: 0.25)
             return
         }
 
@@ -315,6 +325,7 @@ extension ScreenshotShelfManager {
             isDisplayHandoff = false
             reconcileShelfInput()
             refreshWallpaperIfNeeded(force: true)
+            scheduleGeometryRecheck(delay: 0.25)
             return
         }
 
@@ -327,6 +338,9 @@ extension ScreenshotShelfManager {
             settleOffset: isCollapsed ? 0 : 4
         )
         refreshWallpaperIfNeeded(force: true)
+        // The crossfade owns the frame now; this recheck becomes pending and is replayed by
+        // `endPresentationTransition` once the target display's 30/33 pt bar has settled.
+        scheduleGeometryRecheck(delay: 0.25)
     }
 
     func makeLayout(
@@ -342,17 +356,30 @@ extension ScreenshotShelfManager {
             }
             return card.imagePixelSize.width / card.imagePixelSize.height
         }
-        let visible = ScreenshotShelfGeometry.effectiveVisibleFrame(
+        let fullVisible = ScreenshotShelfGeometry.effectiveVisibleFrame(
             visibleFrame: screen.visibleFrame,
             screenFrame: screen.frame,
             reservingMenuBarReveal: false
         )
-        // The tongue must start on the bar's real bottom, not merely on `visibleFrame.maxY`.
-        // Side shelves keep their existing screen-edge seam.
+        // Top-attached surfaces share one seam: the real menu bar bottom when a sample can be
+        // read, or the reserved reveal band while the bar is hidden on the main display. The
+        // rail hangs from this value directly and the tongue's visible top starts on it. Only
+        // changing the tongue's seam would leave its window overflowing the bottom of the
+        // shrunken usable frame, so the height is shrunk first.
         let seamBottom: CGFloat? =
             anchor.edge == .top
-            ? (MenuBarGeometry.bottom(for: screen) ?? screen.visibleFrame.maxY)
+            ? ScreenshotShelfGeometry.shelfTopLimit(
+                visibleFrame: screen.visibleFrame,
+                screenFrame: screen.frame,
+                menuBar: menuBarSample(screen),
+                isMainDisplay: screen.frame.origin == .zero,
+                fallbackRevealHeight: screen.safeAreaInsets.top + 1
+            )
             : nil
+        var visible = fullVisible
+        if let seamBottom {
+            visible.size.height = max(0, min(visible.height, seamBottom - visible.minY))
+        }
         // Use the manager's refreshed value rather than re-reading defaults here: a half-applied
         // external write must not pair a new surface style with the cached material/shadow fields.
         let style = shelfSurfaceStyle
@@ -395,6 +422,8 @@ extension ScreenshotShelfManager {
     }
 
     func showPanel(layout: ScreenshotShelfLayout, immediate: Bool) {
+        cancelPendingGeometryWork()
+        cancelPresentationTransition()
         let panel = self.panel ?? ScreenshotShelfPanel(contentRect: layout.panelFrame, model: viewModel)
         self.panel = panel
         attachControllers(to: panel)
@@ -421,6 +450,7 @@ extension ScreenshotShelfManager {
             reconcileShelfInput()
             scheduleCollapseIfNeeded()
             startDisplayFollower()
+            replayPendingGeometryRecheck()
             return
         }
 
@@ -466,12 +496,17 @@ extension ScreenshotShelfManager {
                 if self.modeState.mode == .collapsed {
                     self.scheduleDwellIfNeeded()
                 }
+                // A recheck that arrived while the panel was appearing was deferred; the frame
+                // is visible now, so it can run instead of being lost with the show.
+                self.replayPendingGeometryRecheck()
                 self.publishState()
             }
         }
     }
 
     func hidePanel(immediate: Bool) {
+        cancelPendingGeometryWork()
+        cancelPresentationTransition()
         cancelCollapseTasks()
         modeState.cancelInteraction()
         keyboardController.exit()
@@ -529,6 +564,8 @@ extension ScreenshotShelfManager {
     }
 
     func finishHideImmediately() {
+        cancelPendingGeometryWork()
+        cancelPresentationTransition()
         presentationGeneration &+= 1
         cancelCollapseTasks()
         modeState.cancelInteraction()

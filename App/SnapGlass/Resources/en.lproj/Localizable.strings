@@ -46,7 +46,7 @@
 "Live screen" = "Live screen";
 "Static snapshot" = "Static snapshot";
 "Static snapshot freezes the screen when selection starts; selection is canceled if a screen cannot be captured." = "Static snapshot freezes the screen when selection starts; selection is canceled if a screen cannot be captured.";
-"Static snapshot failed. Try again or switch to Live screen in Preferences." = "Static snapshot failed. Try again or switch to Live screen in Preferences.";
+"Static snapshot failed. Try again or switch to Live screen in Settings." = "Static snapshot failed. Try again or switch to Live screen in Settings.";
 "Saved image format" = "Saved image format";
 "PNG (lossless)" = "PNG (lossless)";
 "JPEG (smaller)" = "JPEG (smaller)";
@@ -753,7 +753,7 @@
 "The selected display changed size; the recording is being finalized." = "The selected display changed size; the recording is being finalized.";
 "The selected display is no longer available." = "The selected display is no longer available.";
 "The selected display was disconnected; the recording is being finalized." = "The selected display was disconnected; the recording is being finalized.";
-"The selected recording folder is unavailable. Choose it again in Preferences." = "The selected recording folder is unavailable. Choose it again in Preferences.";
+"The selected recording folder is unavailable. Choose it again in Settings." = "The selected recording folder is unavailable. Choose it again in Settings.";
 "The selected window changed size or display; the recording is being finalized." = "The selected window changed size or display; the recording is being finalized.";
 "The selected window is no longer available; the recording is being finalized." = "The selected window is no longer available; the recording is being finalized.";
 "Unable to start recording: %@" = "Unable to start recording: %@";
@@ -1196,7 +1196,7 @@
 "List" = "List";
 "Default view" = "Default view";
 "History Window" = "History Window";
-"Used when the History window opens. A view switch inside the window only lasts for that window." = "Used when the History window opens. A view switch inside the window only lasts for that window.";
+"Used when the Library window opens. A view switch inside the window only lasts for that window." = "Used when the Library window opens. A view switch inside the window only lasts for that window.";
 "Show Details" = "Show Details";
 "Search titles, apps, windows and tags" = "Search titles, apps, windows and tags";
 "Search titles, apps, windows, tags and OCR text" = "Search titles, apps, windows, tags and OCR text";
@@ -1315,7 +1315,7 @@
 "Keep NewShot in the Dock" = "Keep NewShot in the Dock";
 "The Dock icon shows whether the app is running." = "The Dock icon shows whether the app is running.";
 "Pick your shortcuts." = "Pick your shortcuts.";
-"These work from any app. You can change them later in Preferences." = "These work from any app. You can change them later in Preferences.";
+"These work from any app. You can change them later in Settings." = "These work from any app. You can change them later in Settings.";
 "If another app already uses a combination, the shortcut may not reach NewShot." = "If another app already uses a combination, the shortcut may not reach NewShot.";
 "Every capture waits in the shelf." = "Every capture waits in the shelf.";
 "Nothing is lost, and nothing opens on top of your work." = "Nothing is lost, and nothing opens on top of your work.";
@@ -1376,7 +1376,7 @@
 "Audio Recording Source" = "Audio Recording Source";
 "Default for Next Audio Recording" = "Default for Next Audio Recording";
 "This Audio Recording" = "This Audio Recording";
-"Screenshot shelf is off in Preferences." = "Screenshot shelf is off in Preferences.";
+"Screenshot shelf is off in Settings." = "Screenshot shelf is off in Settings.";
 "No screenshots in the shelf yet." = "No screenshots in the shelf yet.";
 "Hidden while recording." = "Hidden while recording.";
 
@@ -1445,5 +1445,40 @@
 "Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted." = "Audio and video files under the recording folders that the library does not list. Nothing is moved or deleted.";
 "No loose media files were found." = "No loose media files were found.";
 "Reveal" = "Reveal";
-"Missing old items? Check Settings → History → Advanced → Library health." = "Missing old items? Check Settings → History → Advanced → Library health.";
+"Missing old items? Check Settings → Library → More Library Settings → Library health." = "Missing old items? Check Settings → Library → More Library Settings → Library health.";
 "Open Settings" = "Open Settings";
+
+"Selection" = "Selection";
+"Text Entry" = "Text Entry";
+"Image & Output Details" = "Image & Output Details";
+"More Library Settings" = "More Library Settings";
+
+"Settings…" = "Settings…";
+"Library Storage" = "Library Storage";
+"%lld items" = "%lld items";
+"Last checked %@" = "Last checked %@";
+
+"total on this Mac" = "this Mac's total";
+"Some folders could not be read" = "Some folders could not be read";
+"Cache" = "Cache";
+"Open Library" = "Open Library";
+"Nothing saved yet." = "Nothing saved yet.";
+"Screenshot storage limit" = "Screenshot storage limit";
+"Applies to the screenshot history only. Audio and video recordings are kept in their own folders and are never deleted by this limit." = "Applies to the screenshot history only. Audio and video recordings are kept in their own folders and are never deleted by this limit.";
+"Storage statistics unavailable." = "Storage statistics unavailable.";
+"Loading storage statistics…" = "Loading storage statistics…";
+"Settings" = "Settings";
+"Library Window" = "Library Window";
+"Set a shortcut" = "Set a shortcut";
+"Press the shortcut, then move to an action in the ring." = "Press the shortcut, then move to an action in the ring.";
+"Replay" = "Replay";
+"How the Quick Menu works" = "How the Quick Menu works";
+"Press the shortcut, then move to an action. The menu appears at the pointer, so the next click is the action you choose." = "Press the shortcut, then move to an action. The menu appears at the pointer, so the next click is the action you choose.";
+"How the screenshot shelf works" = "How the screenshot shelf works";
+"After a capture the screenshot lands in the shelf. Drag it into any app, or click it to edit." = "After a capture the screenshot lands in the shelf. Drag it into any app, or click it to edit.";
+
+"Number of screenshots" = "Number of screenshots";
+"OCR Engine" = "OCR Engine";
+"Language Priority" = "Language Priority";
+
+"Codec" = "Codec";

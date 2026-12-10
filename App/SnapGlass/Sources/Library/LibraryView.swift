@@ -95,6 +95,7 @@ struct LibraryView: View {
             }
             .padding(DS.Space.s12)
             .frame(minWidth: 720, minHeight: 520)
+            .tint(DS.Semantic.orbitAccent)
             .background {
                 if reduceTransparency {
                     Color(nsColor: .windowBackgroundColor)
@@ -217,7 +218,7 @@ private struct LibraryHealthHintBanner: View {
         HStack(spacing: DS.Space.s8) {
             Image(systemName: "questionmark.circle")
                 .foregroundStyle(.secondary)
-            Text("Missing old items? Check Settings → History → Advanced → Library health.")
+            Text("Missing old items? Check Settings → Library → More Library Settings → Library health.")
                 .font(DS.Typography.caption)
                 .foregroundStyle(.secondary)
             Spacer(minLength: DS.Space.s8)

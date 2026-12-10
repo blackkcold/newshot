@@ -10,11 +10,16 @@ struct RecordingExportRoot: Sendable, Hashable {
     let kind: RecordingKind
     let root: URL
     let indexURL: URL
+    /// Whether this is the folder new recordings are written to, as opposed to a
+    /// previously used folder kept for discovery. Storage reporting only warns
+    /// about a missing folder that is actually configured now.
+    let isCurrent: Bool
 
-    init(kind: RecordingKind, root: URL, indexURL: URL? = nil) {
+    init(kind: RecordingKind, root: URL, indexURL: URL? = nil, isCurrent: Bool = true) {
         let standardizedRoot = root.standardizedFileURL
         self.kind = kind
         self.root = standardizedRoot
+        self.isCurrent = isCurrent
         self.indexURL =
             indexURL?.standardizedFileURL
             ?? standardizedRoot
@@ -44,11 +49,11 @@ enum RecordingExportRoots {
         var roots: [RecordingExportRoot] = []
         var seenPaths = Set<String>()
 
-        func append(kind: RecordingKind, directory: URL?) {
+        func append(kind: RecordingKind, directory: URL?, isCurrent: Bool = true) {
             guard let directory else { return }
             let standardized = directory.standardizedFileURL
             guard seenPaths.insert(standardized.path).inserted else { return }
-            roots.append(RecordingExportRoot(kind: kind, root: standardized))
+            roots.append(RecordingExportRoot(kind: kind, root: standardized, isCurrent: isCurrent))
         }
 
         // Screen first so a shared folder keeps the plan's single `.screen` label.
@@ -69,7 +74,7 @@ enum RecordingExportRoots {
             )
         )
         for directory in RecordingDestinationPreferences.knownDirectories(in: defaults) {
-            append(kind: .screen, directory: directory)
+            append(kind: .screen, directory: directory, isCurrent: false)
         }
 
         if roots.isEmpty {

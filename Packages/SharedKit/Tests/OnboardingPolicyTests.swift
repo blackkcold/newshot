@@ -99,17 +99,54 @@ struct OnboardingPolicyTests {
         #expect(OnboardingPolicy.action(for: state, context: context) == .showMenuBarCoach)
     }
 
-    @Test func dismissedGuideResumesOnTheNextLaunch() {
-        // The dismissal flag is process-scoped. A fresh context without it shows
-        // the unfinished guide again, which is what the close button promises.
+    @Test func dismissedGuideStaysClosedOnTheNextLaunch() {
+        // Closing the guide is a decision. A fresh launch must not reopen it:
+        // that loop is what made every update look like a fresh install.
         var state = OnboardingState()
         state.contentVersion = OnboardingPolicy.currentContentVersion
         var context = OnboardingContext(now: Date(timeIntervalSince1970: 10_000))
         context.welcomeJustDismissed = true
         #expect(OnboardingPolicy.action(for: state, context: context) == .showMenuBarCoach)
 
+        // Persisted dismissal, next launch.
+        state.welcomeDismissedAt = Date(timeIntervalSince1970: 9_000)
         context.welcomeJustDismissed = false
-        #expect(OnboardingPolicy.action(for: state, context: context) == .showGuide(.firstRun, resumeAt: .location))
+        #expect(OnboardingPolicy.action(for: state, context: context) == .none)
+    }
+
+    @Test func savedWorkAdoptsOnboardingWithoutAGuide() {
+        // A returning user whose completion marker was lost (an upgrade from an
+        // older build) is recognized by the work on disk, not by a launch counter.
+        let state = OnboardingState()
+        let context = OnboardingContext(
+            usageEvidence: .found,
+            now: Date(timeIntervalSince1970: 10_000)
+        )
+        #expect(OnboardingPolicy.action(for: state, context: context) == .adoptExistingUser)
+    }
+
+    @Test func unreadableEvidenceNeitherGuidesNorAdopts() {
+        // Guessing "new user" nags a returning user; guessing "returning" hides
+        // the guide from a genuine one. Quiet is the only honest branch — and it
+        // must stop before the tutorial, not fall through to it.
+        var state = OnboardingState()
+        state.launchCount = 2
+        let context = OnboardingContext(
+            screenPermissionGranted: true,
+            usageEvidence: .unknown,
+            now: Date(timeIntervalSince1970: 10_000)
+        )
+        #expect(OnboardingPolicy.action(for: state, context: context) == .none)
+    }
+
+    @Test func contentUpdateDoesNotReplayForUsersWithSavedWork() {
+        var state = completed()
+        state.contentVersion = OnboardingPolicy.currentContentVersion - 1
+        let context = OnboardingContext(
+            usageEvidence: .found,
+            now: Date(timeIntervalSince1970: 10_000)
+        )
+        #expect(OnboardingPolicy.action(for: state, context: context) == .none)
     }
 
     @Test func dismissedContentUpdateGuideDoesNotReopen() {

@@ -42,10 +42,13 @@ enum PreferencesSearch {
             ["developer", "debug", "developer mode", "开发者", "开发者模式", "调试"]
         ),
 
-        // MARK: Appearance
+        // MARK: General — Theme
         entry(
-            "appearance.theme", .appearance, "Theme", "Theme",
-            ["appearance", "dark", "light", "system", "主题", "外观", "深色", "浅色", "跟随系统"]
+            "general.theme", .general, "Theme", "Theme",
+            [
+                "appearance", "dark", "light", "system", "theme",
+                "主题", "外观", "深色", "浅色", "跟随系统",
+            ]
         ),
 
         // MARK: Capture — After Capture
@@ -67,55 +70,55 @@ enum PreferencesSearch {
             ["ocr", "clipboard", "recognized text", "识别文本", "剪贴板", "替换"]
         ),
         entry(
-            "capture.after.enterNewline", .capture, "After Capture",
+            "capture.after.enterNewline", .capture, "Text Entry",
             "Enter inserts a newline in text annotations",
             ["enter", "newline", "return", "text", "text entry", "回车", "换行", "文本"]
         ),
 
         // MARK: Capture — Screenshot Shelf
         entry(
-            "capture.shelf.enable", .capture, "Screenshot Shelf", "Enable screenshot shelf",
+            "capture.shelf.enable", .shelf, "Screenshot Shelf", "Enable screenshot shelf",
             ["shelf", "screenshot shelf", "enable", "截图架", "截图架开关", "开启"]
         ),
         entry(
-            "capture.shelf.count", .capture, "Screenshot Shelf", "Number of screenshots",
+            "capture.shelf.count", .shelf, "Screenshot Shelf", "Number of screenshots",
             ["shelf", "count", "items", "number", "截图架", "数量", "张数", "截图数量"]
         ),
         entry(
-            "capture.shelf.collapse", .capture, "Screenshot Shelf", "Collapse to rail when idle",
+            "capture.shelf.collapse", .shelf, "Screenshot Shelf", "Collapse to rail when idle",
             [
                 "shelf", "collapse", "rail", "idle", "hide", "截图架",
                 "收起", "停靠条", "空闲", "待机", "折叠",
             ]
         ),
         entry(
-            "capture.shelf.position", .capture, "Position", "Position",
+            "capture.shelf.position", .shelf, "Position", "Position",
             [
                 "shelf", "position", "anchor", "top", "left", "right", "edge", "截图架",
                 "位置", "锚点", "顶部", "左侧", "右侧", "截图架位置",
             ]
         ),
         entry(
-            "capture.shelf.cardHeight", .capture, "Appearance", "Card height",
+            "capture.shelf.cardHeight", .shelf, "Appearance", "Card height",
             ["shelf", "height", "card", "size", "截图架", "卡片高度", "高度", "尺寸"]
         ),
         entry(
-            "capture.shelf.imageOpacity", .capture, "Appearance", "Image opacity",
+            "capture.shelf.imageOpacity", .shelf, "Appearance", "Image opacity",
             ["shelf", "opacity", "transparent", "截图架", "透明度", "不透明度", "图片"]
         ),
         entry(
-            "capture.shelf.idleAppearance", .capture, "Appearance", "Idle appearance",
+            "capture.shelf.idleAppearance", .shelf, "Appearance", "Idle appearance",
             ["shelf", "idle", "rail", "tongue", "截图架", "待机外观", "待机", "外观", "停靠条", "舌头"]
         ),
         entry(
-            "capture.shelf.material", .capture, "Appearance", "Shelf material",
+            "capture.shelf.material", .shelf, "Appearance", "Shelf material",
             [
                 "shelf", "material", "glass", "solid", "clear", "截图架",
                 "截图架材质", "材质", "玻璃", "实色", "透明",
             ]
         ),
         entry(
-            "capture.shelf.surface", .capture, "Appearance", "Surface",
+            "capture.shelf.surface", .shelf, "Appearance", "Surface",
             [
                 "shelf", "surface", "menu bar", "menubar", "wallpaper", "window",
                 "liquid glass", "liquidglass", "截图架", "表面", "菜单栏", "壁纸",
@@ -123,25 +126,25 @@ enum PreferencesSearch {
             ]
         ),
         entry(
-            "capture.shelf.engine", .capture, "Appearance", "Glass engine",
+            "capture.shelf.engine", .shelf, "Appearance", "Glass engine",
             [
                 "shelf", "glass", "engine", "system", "custom", "liquid glass",
                 "截图架", "玻璃", "引擎", "系统", "自定义", "液态玻璃",
             ]
         ),
         entry(
-            "capture.shelf.shadow", .capture, "Appearance", "Shelf shadow",
+            "capture.shelf.shadow", .shelf, "Appearance", "Shelf shadow",
             ["shelf", "shadow", "elevation", "截图架", "截图架投影", "投影", "阴影"]
         ),
         entry(
-            "capture.shelf.frost", .capture, "Appearance", "Frost",
+            "capture.shelf.frost", .shelf, "Appearance", "Frost",
             [
                 "shelf", "frost", "blur", "blur radius", "radius", "glass", "截图架",
                 "磨砂", "磨砂度", "模糊", "模糊度", "模糊半径", "玻璃",
             ]
         ),
         entry(
-            "capture.shelf.shadowStrength", .capture, "Appearance", "Shadow strength",
+            "capture.shelf.shadowStrength", .shelf, "Appearance", "Shadow strength",
             [
                 "shelf", "shadow", "strength", "opacity", "截图架",
                 "阴影", "阴影强度", "投影", "强度",
@@ -150,8 +153,11 @@ enum PreferencesSearch {
 
         // MARK: Capture — Image
         entry(
-            "capture.image.pointer", .capture, "Image", "Include pointer",
-            ["pointer", "cursor", "mouse", "鼠标", "指针", "光标"]
+            "capture.image.pointer", .capture, "Selection", "Include pointer",
+            [
+                "pointer", "cursor", "mouse", "include pointer", "selection preview",
+                "鼠标", "指针", "光标", "包含指针",
+            ]
         ),
         entry(
             "capture.image.retina", .capture, "Image", "Native Retina resolution",
@@ -166,8 +172,11 @@ enum PreferencesSearch {
             ["selection", "rectangle", "freeform", "lasso", "选区", "矩形", "自由选择"]
         ),
         entry(
-            "capture.image.overlayPreview", .capture, "Image", "Overlay preview",
-            ["overlay", "snapshot", "live screen", "预览", "快照", "实时"]
+            "capture.image.overlayPreview", .capture, "Selection", "Overlay preview",
+            [
+                "overlay", "snapshot", "live screen", "selection preview", "preview",
+                "预览", "快照", "实时", "选区预览",
+            ]
         ),
 
         // MARK: Capture — Saved file
@@ -191,7 +200,7 @@ enum PreferencesSearch {
             ["share", "mockup", "background", "padding", "美化", "分享", "背景", "内边距"]
         ),
         entry(
-            "capture.share.template", .capture, "Template", "Template",
+            "capture.share.template", .capture, "Share-ready look", "Template",
             ["template", "preset", "style", "模板", "样式"]
         ),
 
@@ -343,14 +352,21 @@ enum PreferencesSearch {
             ["pin", "pin image", "selection", "钉住", "贴图", "固定图片"]
         ),
 
-        // MARK: History
+        // MARK: Library
         entry(
-            "history.storage.maximum", .history, "Storage Overview", "Maximum storage",
-            ["history storage", "storage", "space", "limit", "历史存储", "存储空间", "上限"]
+            "history.storage.maximum", .history, "Library Storage", "Screenshot storage limit",
+            [
+                "history storage", "library storage", "storage", "space", "limit",
+                "maximum storage", "audio", "video", "cache", "storage breakdown",
+                "历史存储", "资料库存储", "存储空间", "上限", "音频", "视频", "缓存",
+            ]
         ),
         entry(
             "history.retention.maxItems", .history, "Screenshot Retention", "Maximum screenshots",
-            ["retention", "maximum", "items", "history", "保留数量", "保留", "上限", "截图数量"]
+            [
+                "retention", "maximum", "items", "history", "library",
+                "保留数量", "保留", "上限", "截图数量", "历史", "资料库",
+            ]
         ),
         entry(
             "history.retention.period", .history, "Screenshot Retention", "Retention period",
@@ -361,7 +377,7 @@ enum PreferencesSearch {
             ["retention", "forever", "indefinite", "永久保留", "永久", "不过期"]
         ),
         entry(
-            "history.window.defaultView", .history, "History Window", "Default view",
+            "history.window.defaultView", .history, "Library Window", "Default view",
             ["view", "gallery", "list", "视图", "画廊", "列表"]
         ),
         entry(
@@ -369,8 +385,11 @@ enum PreferencesSearch {
             ["color", "color history", "picker", "颜色", "取色", "颜色历史"]
         ),
         entry(
-            "history.autoSave.enable", .history, "Auto-save", "Auto-save captures to history",
-            ["auto save", "history", "automatic", "自动保存", "历史", "保存到历史"]
+            "history.autoSave.enable", .history, "Save", "Auto-save captures to history",
+            [
+                "auto save", "auto-save", "history", "library", "automatic",
+                "自动保存", "历史", "资料库", "保存到历史",
+            ]
         ),
 
         // MARK: About & Updates

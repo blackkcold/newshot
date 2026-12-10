@@ -9,6 +9,8 @@
     "anchor": "top",
     "cardHeight": 96,
     "mode": "collapsed",
-    "appearance": "tongue"
+    "appearance": "tongue",
+    "menuBarHeight": 30,
+    "topLimit": 870
   }
 }

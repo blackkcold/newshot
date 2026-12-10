@@ -10,6 +10,13 @@ public struct OnboardingState: Equatable, Sendable {
     public var contentVersion: Int
     /// When the guide was completed. `nil` means onboarding never finished.
     public var welcomeCompletedAt: Date?
+    /// When the user closed the guide on purpose.
+    ///
+    /// A closed guide is a decision, not an accident: reopening it on every launch
+    /// is the loop that made updates feel like a fresh install. Kept separate from
+    /// `welcomeCompletedAt` so the menu can still tell "never seen" from "seen and
+    /// dismissed", and so a replay never changes what the user decided.
+    public var welcomeDismissedAt: Date?
     /// Whether the menu-bar coach has been shown ever.
     public var menubarCoachShown: Bool
     /// Identifiers of tips already presented.
@@ -29,6 +36,7 @@ public struct OnboardingState: Equatable, Sendable {
     public init(
         contentVersion: Int = 0,
         welcomeCompletedAt: Date? = nil,
+        welcomeDismissedAt: Date? = nil,
         menubarCoachShown: Bool = false,
         tipsShown: Set<String> = [],
         launchCount: Int = 0,
@@ -39,6 +47,7 @@ public struct OnboardingState: Equatable, Sendable {
     ) {
         self.contentVersion = contentVersion
         self.welcomeCompletedAt = welcomeCompletedAt
+        self.welcomeDismissedAt = welcomeDismissedAt
         self.menubarCoachShown = menubarCoachShown
         self.tipsShown = tipsShown
         self.launchCount = launchCount
@@ -59,6 +68,24 @@ public enum WelcomeReason: String, Sendable {
     case translocated
     /// The user asked for the guide from the menu.
     case userRequested
+}
+
+/// What the Mac already knows about this user's work.
+///
+/// A launch counter says the app opened; it does not say the app was used. Only
+/// real output — saved screenshots, library metadata, recordings — separates a
+/// returning user from someone opening NewShot for the first time.
+public enum OnboardingUsageEvidence: Sendable {
+    /// No saved work and no library content were found.
+    case none
+    /// Saved work exists; this Mac has been used before.
+    case found
+    /// The check could not complete (permissions, an offline volume, an error).
+    ///
+    /// Treated as "do not guess": nagging a returning user is worse than staying
+    /// quiet, and writing a completion marker here would hide the guide from a
+    /// genuine new user.
+    case unknown
 }
 
 /// The four pages of the guide, in order.
@@ -120,6 +147,8 @@ public enum TutorialStep: Int, Equatable, Sendable {
 public enum OnboardingAction: Equatable, Sendable {
     /// Present the guide window.
     case showGuide(WelcomeReason, resumeAt: GuidePage)
+    /// The Mac already holds the user's work: finish onboarding silently.
+    case adoptExistingUser
     /// Present the menu-bar coach panel.
     case showMenuBarCoach
     /// Advance the post-permission tutorial.
@@ -152,6 +181,8 @@ public struct OnboardingContext: Sendable {
     public var shelfVisible: Bool
     /// The coach was already shown in this process.
     public var alreadyShowedCoachThisLaunch: Bool
+    /// What saved work exists on this Mac, when the caller could check.
+    public var usageEvidence: OnboardingUsageEvidence
     /// Current time, injected so the throttle is testable.
     public var now: Date
 
@@ -165,6 +196,7 @@ public struct OnboardingContext: Sendable {
         screenPermissionGranted: Bool = false,
         shelfVisible: Bool = false,
         alreadyShowedCoachThisLaunch: Bool = false,
+        usageEvidence: OnboardingUsageEvidence = .none,
         now: Date = Date()
     ) {
         self.isCapturingOrRecording = isCapturingOrRecording
@@ -175,6 +207,7 @@ public struct OnboardingContext: Sendable {
         self.screenPermissionGranted = screenPermissionGranted
         self.shelfVisible = shelfVisible
         self.alreadyShowedCoachThisLaunch = alreadyShowedCoachThisLaunch
+        self.usageEvidence = usageEvidence
         self.now = now
     }
 }

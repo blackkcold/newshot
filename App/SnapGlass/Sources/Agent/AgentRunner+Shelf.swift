@@ -138,11 +138,11 @@ enum AgentShelfProbe {
         return ScreenshotShelfComposer.compose(
             cardAspects: cardAspects,
             cardHeight: CGFloat(spec.cardHeight),
-            visibleFrame: spec.screen.rect,
+            visibleFrame: spec.resolvedVisibleFrame,
             anchor: anchor,
             mode: mode,
             idleAppearance: spec.resolvedAppearance ?? .rail,
-            seamBottom: spec.screen.rect.maxY
+            seamBottom: anchor.edge == .top ? spec.resolvedTopLimit : nil
         ) ?? .zero
     }
 
@@ -197,7 +197,7 @@ enum AgentShelfProbe {
             checks: [],
             hitSamples: []
         )
-        let screen = spec.screen.rect
+        let screen = spec.resolvedVisibleFrame
         report.checks = [
             seamCheck(
                 panel: panel,
@@ -274,10 +274,11 @@ enum AgentShelfProbe {
             let composition = ScreenshotShelfComposer.compose(
                 cardAspects: cardAspects,
                 cardHeight: CGFloat(spec.cardHeight),
-                visibleFrame: spec.screen.rect,
+                visibleFrame: spec.resolvedVisibleFrame,
                 anchor: anchor,
                 mode: mode,
-                idleAppearance: spec.resolvedAppearance ?? .rail
+                idleAppearance: spec.resolvedAppearance ?? .rail,
+                seamBottom: anchor.edge == .top ? spec.resolvedTopLimit : nil
             )
         else {
             let failure = AgentShelfCheck(
@@ -586,12 +587,5 @@ enum AgentShelfProbe {
     private static func frameText(_ rect: CGRect) -> String {
         "(\(text(Double(rect.minX))), \(text(Double(rect.minY))), "
             + "\(text(Double(rect.width)))x\(text(Double(rect.height))))"
-    }
-}
-
-extension AgentShelfScreen {
-    /// The screen frame as Core Graphics geometry.
-    var rect: CGRect {
-        CGRect(x: originX, y: originY, width: width, height: height)
     }
 }
