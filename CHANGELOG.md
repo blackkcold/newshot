@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.17.0] - 2026-12-10
+## [1.16.3] - 2026-12-10
 
 > 本版重组设置页：截图架与快捷菜单独立成页，资料库存储概览上线，并修复截图架顶部被菜单栏遮挡的问题。
 
@@ -992,8 +992,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 移除 GUI App 的 Automation 窗口、`snapglass://` URL Scheme、App Intents 产品依赖和 CLI 构建目标
 - 移除临时构建产物目录 `output/`，统一收敛到 `release/`
 
-[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.17.0...HEAD
-[1.17.0]: https://github.com/blackkcold/newshot/compare/v1.16.2...v1.17.0
+[Unreleased]: https://github.com/blackkcold/newshot/compare/v1.16.3...HEAD
+[1.16.3]: https://github.com/blackkcold/newshot/compare/v1.16.2...v1.16.3
 [1.15.1]: https://github.com/blackkcold/newshot/compare/v1.14.0...v1.15.1
 [1.9.2]: https://github.com/blackkcold/snapocr/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/blackkcold/snapocr/compare/v1.9.0...v1.9.1
