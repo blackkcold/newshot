@@ -29,7 +29,7 @@ public actor ColorHistoryStore {
         ColorHistorySharedProvider.shared.reset()
     }
 
-    private let fileURL: URL
+    let fileURL: URL
     private let cryptoService: CryptoService
     private let logger = Logger(category: "colorHistory")
     private var entries: [ColorHistoryEntry] = []

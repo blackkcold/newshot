@@ -402,16 +402,17 @@ struct ScreenshotShelfGeometryTests {
         #expect(effective.maxY == 972)
     }
 
-    @Test func shelfKeepsItsSeamAtTheScreenTopWhenTheMenuBarAutoHides() {
+    @Test func effectiveVisibleFrameWithoutTheReservationKeepsTheFullHeight() {
         let screen = CGRect(x: 0, y: 0, width: 1_000, height: 1_000)
-        // The shelf must not inherit the 28 pt menu-bar reveal band: that band is for panels that
-        // float inside the screen, and it used to push the tongue to 27.5 pt below the edge.
-        let seam = ScreenshotShelfGeometry.effectiveVisibleFrame(
+        // The primitive still exists for callers that own their seam (the shelf's top limit is
+        // resolved separately by `shelfTopLimit`); this pins the raw frame, not the shelf's
+        // placement. The 28 pt band is covered by the test above.
+        let unreserved = ScreenshotShelfGeometry.effectiveVisibleFrame(
             visibleFrame: screen,
             screenFrame: screen,
             reservingMenuBarReveal: false
         )
-        #expect(seam.maxY == 1_000)
+        #expect(unreserved.maxY == 1_000)
         #expect(
             ScreenshotShelfGeometry.effectiveVisibleFrame(
                 visibleFrame: screen,
@@ -431,4 +432,5 @@ struct ScreenshotShelfGeometryTests {
             ) == visible
         )
     }
+
 }

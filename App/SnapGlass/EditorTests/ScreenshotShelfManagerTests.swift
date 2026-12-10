@@ -255,6 +255,250 @@ struct ScreenshotShelfManagerTests {
         #expect(calls == 1)
     }
 
+    // MARK: - Menu bar matcher
+
+    @Test func menuBarMatcherPrefersTheOnScreenWindowForTheSameSpan() {
+        let screen = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let onScreen = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+            layer: 24,
+            isOnScreen: true
+        )
+        let hidden = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: -30, width: 1_920, height: 30),
+            layer: 24,
+            isOnScreen: false
+        )
+        let sample = MenuBarGeometry.match(
+            windows: [hidden, onScreen],
+            screenFrame: screen,
+            mainScreenMaxY: 1_080
+        )
+        #expect(sample?.isOnScreen == true)
+        #expect(sample?.height == 30)
+        #expect(sample?.bottom == 1_050)
+    }
+
+    @Test func menuBarMatcherReadsTheHiddenBarHeightAboveTheScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1_440, height: 900)
+        let hidden = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: -33, width: 1_440, height: 33),
+            layer: 24,
+            isOnScreen: false
+        )
+        let sample = MenuBarGeometry.match(
+            windows: [hidden],
+            screenFrame: screen,
+            mainScreenMaxY: 900
+        )
+        #expect(sample?.isOnScreen == false)
+        #expect(sample?.height == 33)
+        // A hidden bar's converted bottom is the screen top; the height is the usable value.
+        #expect(sample?.bottom == 900)
+    }
+
+    @Test func menuBarMatcherUsesTheVerticalPositionForStackedEqualWidths() {
+        let lower = CGRect(x: 0, y: -1_080, width: 1_920, height: 1_080)
+        let windows = [
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+                layer: 24,
+                isOnScreen: true
+            ),
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: 0, y: 1_080, width: 1_920, height: 30),
+                layer: 24,
+                isOnScreen: true
+            ),
+        ]
+        let sample = MenuBarGeometry.match(
+            windows: windows,
+            screenFrame: lower,
+            mainScreenMaxY: 1_080
+        )
+        #expect(sample?.isOnScreen == true)
+        #expect(sample?.bottom == -30)
+    }
+
+    @Test func menuBarMatcherKeepsTheTallerDuplicate() {
+        let screen = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let short = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 1),
+            layer: 24,
+            isOnScreen: true
+        )
+        let real = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+            layer: 24,
+            isOnScreen: true
+        )
+        let sample = MenuBarGeometry.match(
+            windows: [short, real],
+            screenFrame: screen,
+            mainScreenMaxY: 1_080
+        )
+        #expect(sample?.height == 30)
+        #expect(sample?.isOnScreen == true)
+    }
+
+    @Test func menuBarMatcherReturnsNilForADisplayWithoutABar() {
+        let lower = CGRect(x: 0, y: -1_080, width: 1_920, height: 1_080)
+        let mainBar = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+            layer: 24,
+            isOnScreen: true
+        )
+        #expect(
+            MenuBarGeometry.match(
+                windows: [mainBar],
+                screenFrame: lower,
+                mainScreenMaxY: 1_080
+            ) == nil
+        )
+    }
+
+    @Test func menuBarMatcherRejectsInvalidBounds() {
+        let screen = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let invalid = [
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: 0, y: 0, width: 1_920, height: 0),
+                layer: 24,
+                isOnScreen: true
+            ),
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: 0, y: 0, width: 1_920, height: 65),
+                layer: 24,
+                isOnScreen: true
+            ),
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: CGFloat.nan, y: 0, width: 1_920, height: 30),
+                layer: 24,
+                isOnScreen: true
+            ),
+            MenuBarGeometry.Window(
+                bounds: CGRect(x: 0, y: 0, width: 1_000, height: 30),
+                layer: 24,
+                isOnScreen: true
+            ),
+        ]
+        #expect(
+            MenuBarGeometry.match(
+                windows: invalid,
+                screenFrame: screen,
+                mainScreenMaxY: 1_080
+            ) == nil
+        )
+    }
+
+    @Test func menuBarMatcherRejectsAWrongLayerAndAHiddenTopEdgeDuplicate() {
+        let screen = CGRect(x: 0, y: 0, width: 1_920, height: 1_080)
+        let wrongLayer = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+            layer: 23,
+            isOnScreen: true
+        )
+        // A hidden copy parked at the top edge has the on-screen position but not the flag; it
+        // must not shadow the real bar.
+        let hiddenAtTop = MenuBarGeometry.Window(
+            bounds: CGRect(x: 0, y: 0, width: 1_920, height: 30),
+            layer: 24,
+            isOnScreen: false
+        )
+        #expect(
+            MenuBarGeometry.match(
+                windows: [wrongLayer, hiddenAtTop],
+                screenFrame: screen,
+                mainScreenMaxY: 1_080
+            ) == nil
+        )
+    }
+
+    // MARK: - Injected menu bar sample
+
+    @Test func makeLayoutMovesTheRailTopToTheInjectedSample() throws {
+        let manager = try makeManager()
+        _ = try #require(manager.captureCompleted(try makeImage()))
+        guard let screen = NSScreen.screens.first else { return }
+        let visibleMaxY = screen.visibleFrame.maxY
+        manager.menuBarSample = { _ in
+            ScreenshotShelfMenuBarSample(
+                bottom: visibleMaxY - 12,
+                height: 30,
+                isOnScreen: true
+            )
+        }
+        let layout = manager.makeLayout(for: screen)
+        #expect(layout.anchor.edge == .top)
+        #expect(layout.panelFrame.maxY == visibleMaxY - 20)
+    }
+
+    @Test func makeLayoutMovesTheTongueGlassToTheInjectedSample() throws {
+        let manager = try makeManager()
+        _ = try #require(manager.captureCompleted(try makeImage()))
+        manager.idleAppearance = .tongue
+        guard let screen = NSScreen.screens.first else { return }
+        let visibleMaxY = screen.visibleFrame.maxY
+        manager.menuBarSample = { _ in
+            ScreenshotShelfMenuBarSample(
+                bottom: visibleMaxY - 12,
+                height: 30,
+                isOnScreen: true
+            )
+        }
+        let layout = manager.makeLayout(for: screen)
+        #expect(layout.usesTongueSurface)
+        #expect(layout.panelFrame.maxY - layout.glassRect.minY == visibleMaxY - 12)
+    }
+
+    @Test func makeLayoutKeepsTheFullFrameForSideAnchors() throws {
+        let manager = try makeManager()
+        _ = try #require(manager.captureCompleted(try makeImage()))
+        manager.anchor = .leading
+        guard let screen = NSScreen.screens.first else { return }
+        manager.menuBarSample = { _ in
+            ScreenshotShelfMenuBarSample(
+                bottom: screen.visibleFrame.maxY - 12,
+                height: 30,
+                isOnScreen: true
+            )
+        }
+        let layout = manager.makeLayout(for: screen)
+        #expect(layout.anchor.edge == .leading)
+        #expect(layout.panelFrame.midY == screen.visibleFrame.midY)
+    }
+
+    @Test func mutableMenuBarSampleChangesTheNextLayout() throws {
+        let manager = try makeManager()
+        _ = try #require(manager.captureCompleted(try makeImage()))
+        guard let screen = NSScreen.screens.first else { return }
+        var bottom = screen.visibleFrame.maxY
+        manager.menuBarSample = { _ in
+            ScreenshotShelfMenuBarSample(bottom: bottom, height: 30, isOnScreen: true)
+        }
+        let first = manager.makeLayout(for: screen)
+        bottom -= 20
+        let second = manager.makeLayout(for: screen)
+        #expect(second.panelFrame.maxY == first.panelFrame.maxY - 20)
+    }
+
+    @Test func geometryRecheckDefersDuringATransitionAndReplays() async throws {
+        let manager = try makeManager()
+        manager.phase = .visible
+        manager.isPresentationTransitioning = true
+        manager.scheduleGeometryRecheck(delay: 0)
+        #expect(manager.pendingGeometryRecheck)
+        #expect(manager.geometryRecheckTask == nil)
+
+        manager.isPresentationTransitioning = false
+        manager.replayPendingGeometryRecheck()
+        #expect(!manager.pendingGeometryRecheck)
+
+        // The replayed task runs without a panel: it invalidates the sample and finds no frame
+        // to move, then clears its handle. Waiting proves the pending flag was not dropped.
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        #expect(manager.geometryRecheckTask == nil)
+    }
+
     private func makeManager() throws -> ScreenshotShelfManager {
         let suiteName = "ScreenshotShelfManagerTests-\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {

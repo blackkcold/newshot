@@ -31,6 +31,7 @@ final class OnboardingStore {
         OnboardingState(
             contentVersion: defaults.integer(forKey: PreferenceKeys.onboardingContentVersion),
             welcomeCompletedAt: date(forKey: PreferenceKeys.onboardingWelcomeCompletedAt),
+            welcomeDismissedAt: date(forKey: PreferenceKeys.onboardingWelcomeDismissedAt),
             menubarCoachShown: defaults.bool(forKey: PreferenceKeys.onboardingMenubarCoachShown),
             tipsShown: Set(defaults.stringArray(forKey: PreferenceKeys.onboardingTipsShown) ?? []),
             launchCount: defaults.integer(forKey: PreferenceKeys.onboardingLaunchCount),
@@ -41,9 +42,15 @@ final class OnboardingStore {
         )
     }
 
-    /// Whether onboarding has never been finished.
+    /// Whether onboarding has never been finished or dismissed.
+    ///
+    /// A dismissed guide is not a first run: the Dock override, the automatic
+    /// permission prompt and the reopen route all read this one answer. Leaving
+    /// it tied to the completion marker alone made a closed guide behave like a
+    /// new install forever.
     var isFirstRun: Bool {
-        state.welcomeCompletedAt == nil
+        let current = state
+        return current.welcomeCompletedAt == nil && current.welcomeDismissedAt == nil
     }
 
     /// Increments the launch counter exactly once per process.
@@ -60,8 +67,34 @@ final class OnboardingStore {
     func completeWelcome(at page: GuidePage = .record) {
         let now = Date()
         defaults.set(now.timeIntervalSince1970, forKey: PreferenceKeys.onboardingWelcomeCompletedAt)
+        defaults.removeObject(forKey: PreferenceKeys.onboardingWelcomeDismissedAt)
         defaults.set(OnboardingPolicy.currentContentVersion, forKey: PreferenceKeys.onboardingContentVersion)
         defaults.set(page.rawValue, forKey: PreferenceKeys.onboardingGuidePage)
+    }
+
+    /// Finishes onboarding without a window because saved work already exists.
+    ///
+    /// Also completes the tutorial: a user with history is not a learner. Writing
+    /// the same markers a finished guide would means the state is indistinguishable
+    /// from a normal completion on every later launch.
+    func adoptExistingUser() {
+        let now = Date()
+        defaults.set(now.timeIntervalSince1970, forKey: PreferenceKeys.onboardingWelcomeCompletedAt)
+        defaults.set(now.timeIntervalSince1970, forKey: PreferenceKeys.onboardingUsageAdoptedAt)
+        defaults.removeObject(forKey: PreferenceKeys.onboardingWelcomeDismissedAt)
+        defaults.set(OnboardingPolicy.currentContentVersion, forKey: PreferenceKeys.onboardingContentVersion)
+        defaults.set(now.timeIntervalSince1970, forKey: PreferenceKeys.onboardingTutorialCompletedAt)
+        defaults.set(TutorialStep.shelfDrag.rawValue, forKey: PreferenceKeys.onboardingTutorialStep)
+    }
+
+    /// Records that the user closed the guide on purpose.
+    ///
+    /// Unlike a per-process flag, this survives relaunches: the guide does not
+    /// come back on the next update. The completion marker stays unset so the
+    /// menu's replay row can still tell this apart from a finished guide.
+    func dismissWelcomePersistently() {
+        let now = Date()
+        defaults.set(now.timeIntervalSince1970, forKey: PreferenceKeys.onboardingWelcomeDismissedAt)
     }
 
     /// Remembers the page the guide was on, so a closed window resumes there.

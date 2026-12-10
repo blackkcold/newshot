@@ -6,6 +6,10 @@ extension PreferenceKeys {
     public static let onboardingContentVersion = "onboarding_contentVersion"
     /// When the guide was completed; absent means onboarding never finished.
     public static let onboardingWelcomeCompletedAt = "onboarding_welcomeCompletedAt"
+    /// When the user closed the guide on purpose; suppresses the automatic guide.
+    public static let onboardingWelcomeDismissedAt = "onboarding_welcomeDismissedAt"
+    /// When saved work was found and onboarding completed without a window.
+    public static let onboardingUsageAdoptedAt = "onboarding_usageAdoptedAt"
     /// Whether the menu-bar coach has been shown.
     public static let onboardingMenubarCoachShown = "onboarding_menubarCoachShown"
     /// Tip identifiers already presented, stored as an array of strings.
@@ -29,6 +33,10 @@ extension PreferenceDefaults {
     public static let onboardingContentVersion = 0
     /// No completion time by default.
     public static let onboardingWelcomeCompletedAt: Double = 0
+    /// The guide has not been dismissed by default.
+    public static let onboardingWelcomeDismissedAt: Double = 0
+    /// No usage-based adoption by default.
+    public static let onboardingUsageAdoptedAt: Double = 0
     /// The coach has not been shown by default.
     public static let onboardingMenubarCoachShown = false
     /// No tips shown by default.

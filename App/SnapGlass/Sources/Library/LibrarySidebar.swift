@@ -57,23 +57,13 @@ struct LibrarySidebar: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack {
-                    Text("Storage")
+                    Text("Recording Storage")
                     Spacer()
                     Text(librarySize(viewModel.recordingGroups.reduce(Int64(0)) { $0 + $1.byteSize }))
                         .monospacedDigit()
                 }
                 .font(DS.Typography.caption)
                 .foregroundStyle(.secondary)
-
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.secondary.opacity(0.14))
-                        Capsule()
-                            .fill(Color.accentColor)
-                            .frame(width: max(4, geo.size.width * storageFraction))
-                    }
-                }
-                .frame(height: 4)
 
                 Text("\(viewModel.recordingSessionCount) recordings")
                     .font(DS.Typography.caption)
@@ -84,7 +74,7 @@ struct LibrarySidebar: View {
                 }
                 .font(DS.Typography.caption)
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(DS.Semantic.orbitAccent)
             }
             .padding(.horizontal, DS.Space.s8)
             .padding(.bottom, DS.Space.s6)
@@ -97,12 +87,6 @@ struct LibrarySidebar: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
         }
-    }
-
-    private var storageFraction: Double {
-        let used = Double(viewModel.recordingGroups.reduce(Int64(0)) { $0 + $1.byteSize })
-        let cap = 10.0 * 1_024 * 1_024 * 1_024
-        return min(1, used / cap)
     }
 
     private func sidebarSection(_ title: LocalizedStringKey) -> some View {

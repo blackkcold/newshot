@@ -1,74 +1,287 @@
 import HistoryCore
+import SharedKit
 import SwiftUI
 
+/// One read-only summary of everything the library keeps on this Mac.
+///
+/// Screenshots, audio, video, colours, deleted items and rebuildable caches are
+/// measured from the same folders the app reads. The capacity slider below the
+/// figures is the screenshot history's limit, and it says so: the previous copy
+/// called it "Maximum storage" while recordings were never covered by it.
 struct HistoryStorageDashboard: View {
     @Binding var storageSizeGB: Double
     let onCapacityCommit: () -> Void
 
-    @State private var stats: HistoryStats?
-    @State private var colorCount: Int?
+    @Environment(\.openWindow) private var openWindow
+    @State private var breakdown: LibraryStorageBreakdown?
     @State private var isLoading = true
+    /// Debounces capacity commits from dragging or keyboard nudges.
+    @State private var commitTask: Task<Void, Never>?
 
     private let history = HistoryActor.shared
     private let colorHistory = ColorHistoryStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Image(systemName: "chart.pie.fill")
-                    .foregroundStyle(.secondary)
-                Text("Storage Overview")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    Task { await refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-            }
+        VStack(alignment: .leading, spacing: DS.Space.s14) {
+            header
 
-            capacityControl
+            if isLoading {
+                loading
+            } else if let breakdown {
+                storageContent(breakdown)
+            } else {
+                unavailable
+            }
 
             Divider()
 
-            if isLoading {
-                HStack {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Loading history statistics…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.vertical, 24)
-            } else if let stats {
-                statsContent(stats)
-            } else {
-                Text("History statistics unavailable.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 24)
-            }
+            capacityControl
         }
         .padding(DS.Space.s14)
         .flatPreferencesSurface(cornerRadius: DS.Corner.c14)
         .task { await refresh() }
     }
 
-    /// The capacity limit lives beside the usage figures instead of in a second
-    /// card that repeated the same number. It stays available while statistics
-    /// are loading or unavailable.
+    private var header: some View {
+        HStack(spacing: DS.Space.s8) {
+            Image(systemName: "internaldrive")
+                .foregroundStyle(DS.Semantic.orbitAccent)
+                .accessibilityHidden(true)
+            Text("Library Storage")
+                .font(.headline)
+            Spacer(minLength: 0)
+            Button {
+                Task { await refresh() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(isLoading)
+        }
+    }
+
+    private var loading: some View {
+        HStack(spacing: DS.Space.s8) {
+            ProgressView()
+                .controlSize(.small)
+            Text("Loading storage statistics…")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.vertical, DS.Space.s24)
+    }
+
+    private var unavailable: some View {
+        Text("Storage statistics unavailable.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.vertical, DS.Space.s24)
+    }
+
+    // MARK: - Figures
+
+    private func storageContent(_ breakdown: LibraryStorageBreakdown) -> some View {
+        VStack(alignment: .leading, spacing: DS.Space.s12) {
+            totalRow(breakdown)
+            categoryBar(breakdown)
+            categoryRows(breakdown)
+            footerRow(breakdown)
+        }
+    }
+
+    private func totalRow(_ breakdown: LibraryStorageBreakdown) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: DS.Space.s8) {
+            Text(Self.bytes(breakdown.totalBytes))
+                .font(.system(size: DS.Typography.t24, weight: .semibold))
+                .monospacedDigit()
+            Text("total on this Mac")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            if breakdown.isPartial {
+                Label("Some folders could not be read", systemImage: "exclamationmark.triangle")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+                    .labelStyle(.titleAndIcon)
+            }
+        }
+    }
+
+    private func categoryRows(_ breakdown: LibraryStorageBreakdown) -> some View {
+        VStack(spacing: 0) {
+            row(
+                symbol: "photo.on.rectangle",
+                title: "Screenshots",
+                detail: AppLocalization.string("%lld items", breakdown.screenshotCount),
+                bytes: breakdown.screenshotsBytes,
+                color: Self.screenshotColor
+            )
+            Divider()
+            row(
+                symbol: "waveform",
+                title: "Audio",
+                detail: nil,
+                bytes: breakdown.audioBytes,
+                color: Self.audioColor
+            )
+            Divider()
+            row(
+                symbol: "film",
+                title: "Video",
+                detail: nil,
+                bytes: breakdown.videoBytes,
+                color: Self.videoColor
+            )
+            Divider()
+            row(
+                symbol: "eyedropper",
+                title: "Colors",
+                detail: AppLocalization.string("%lld items", breakdown.colorCount),
+                bytes: breakdown.colorBytes,
+                color: Self.colorColor
+            )
+            Divider()
+            row(
+                symbol: "trash",
+                title: "Recently Deleted",
+                detail: AppLocalization.string("%lld items", breakdown.trashCount),
+                bytes: breakdown.trashBytes,
+                color: Self.trashColor
+            )
+            Divider()
+            row(
+                symbol: "square.stack.3d.up",
+                title: "Cache",
+                detail: nil,
+                bytes: breakdown.cacheBytes + breakdown.metadataBytes,
+                color: Self.cacheColor
+            )
+        }
+    }
+
+    private func footerRow(_ breakdown: LibraryStorageBreakdown) -> some View {
+        HStack(spacing: DS.Space.s8) {
+            Button("Open Library") {
+                AppWindowPresenter.present(id: "history") {
+                    openWindow(id: "history")
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+
+            if LibraryFeature.isEnabled {
+                Button("Manage Storage…") {
+                    LibraryDeepLink.shared.send(sessionID: nil, action: .storage)
+                    AppWindowPresenter.present(id: "history") {
+                        openWindow(id: "history")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            if breakdown.isEmpty {
+                Text("Nothing saved yet.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 0)
+
+            Text(
+                AppLocalization.string(
+                    "Last checked %@",
+                    breakdown.scannedAt.formatted(date: .omitted, time: .shortened)
+                )
+            )
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+        }
+    }
+
+    /// A single proportional bar; every segment also has a labelled row below, so
+    /// the bar is an overview, never the only way to read a number.
+    private func categoryBar(_ breakdown: LibraryStorageBreakdown) -> some View {
+        let segments: [(bytes: UInt64, color: Color)] = [
+            (breakdown.screenshotsBytes, Self.screenshotColor),
+            (breakdown.audioBytes, Self.audioColor),
+            (breakdown.videoBytes, Self.videoColor),
+            (breakdown.colorBytes, Self.colorColor),
+            (breakdown.trashBytes, Self.trashColor),
+            (breakdown.cacheBytes + breakdown.metadataBytes, Self.cacheColor),
+        ]
+        let total = max(breakdown.totalBytes, 1)
+
+        return GeometryReader { proxy in
+            HStack(spacing: 1) {
+                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                    if segment.bytes > 0 {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(segment.color)
+                            .frame(
+                                width: max(
+                                    2,
+                                    proxy.size.width * CGFloat(Double(segment.bytes) / Double(total))
+                                )
+                            )
+                    }
+                }
+            }
+            .frame(height: 8)
+            .clipShape(Capsule())
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+
+    private func row(
+        symbol: String,
+        title: LocalizedStringKey,
+        detail: String?,
+        bytes: UInt64,
+        color: Color
+    ) -> some View {
+        HStack(spacing: DS.Space.s8) {
+            Image(systemName: symbol)
+                .font(.system(size: DS.Typography.t12, weight: .medium))
+                .foregroundStyle(color)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+
+            Text(title)
+                .font(.callout)
+
+            if let detail {
+                Text(verbatim: "· \(detail)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: DS.Space.s8)
+
+            Text(Self.bytes(bytes))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, DS.Space.s6)
+    }
+
+    // MARK: - Capacity
+
+    /// The limit only governs screenshots; recordings are cleaned from the library
+    /// itself. Saying so here is cheaper than a support thread about a 5 GB limit
+    /// and a 20 GB folder.
     private var capacityControl: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LabeledContent("Maximum storage") {
+        VStack(alignment: .leading, spacing: DS.Space.s6) {
+            LabeledContent("Screenshot storage limit") {
                 HStack(spacing: 2) {
                     Text(storageSizeGB, format: .number.precision(.fractionLength(1)))
                         .font(.body.weight(.semibold))
                         .monospacedDigit()
-                    Text(" GB")
+                    Text(verbatim: " GB")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -76,174 +289,55 @@ struct HistoryStorageDashboard: View {
             Slider(
                 value: $storageSizeGB,
                 in: 0.1...10.0,
-                step: 0.1,
-                onEditingChanged: { isDragging in
-                    guard !isDragging else { return }
+                step: 0.1
+            )
+            .accessibilityLabel(Text("Screenshot storage limit"))
+            .onChange(of: storageSizeGB) { _ in
+                // Dragging and keyboard nudges both settle through this debounce,
+                // so the limit is committed even when the slider reports no
+                // editing-end event (keyboard, VoiceOver).
+                commitTask?.cancel()
+                commitTask = Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 600_000_000)
+                    guard !Task.isCancelled else { return }
                     onCapacityCommit()
                 }
-            )
-            .accessibilityLabel(Text("Maximum storage"))
-        }
-    }
-
-    @ViewBuilder
-    private func statsContent(_ stats: HistoryStats) -> some View {
-        let storageUsedGB = Double(stats.totalSizeBytes) / 1_073_741_824
-
-        VStack(alignment: .leading, spacing: 16) {
-            metricGrid(stats: stats, storageUsedGB: storageUsedGB)
-
-            Divider()
-
-            HStack(alignment: .top, spacing: 20) {
-                if !stats.captureModeDistribution.isEmpty {
-                    modeBars(stats.captureModeDistribution)
-                } else {
-                    Text("No captures yet.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 40)
-                }
-
-                usageRing(storageUsedGB: storageUsedGB, capGB: storageSizeGB)
             }
-        }
-    }
 
-    private func metricGrid(stats: HistoryStats, storageUsedGB: Double) -> some View {
-        LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 130, maximum: .infinity), spacing: 12)],
-            alignment: .leading,
-            spacing: 12
-        ) {
-            metricCard(
-                icon: "square.stack.3d.up",
-                title: "Entries",
-                value: "\(stats.totalCount)",
-                tint: .blue
-            )
-            metricCard(
-                icon: "star.fill",
-                title: "Favourites",
-                value: "\(stats.favouriteCount)",
-                tint: .yellow
-            )
-            metricCard(
-                icon: "eyedropper",
-                title: "Colors",
-                // 读取失败与「真的没有记录」必须区分：未知显示破折号，不冒充 0。
-                value: colorCount.map { String($0) } ?? "—",
-                tint: .orange
-            )
-            metricCard(
-                icon: "gauge.with.dots.needle.50percent",
-                title: "Avg. confidence",
-                value: stats.averageConfidence.formatted(.percent.precision(.fractionLength(0))),
-                tint: .green
-            )
-            metricCard(
-                icon: "internaldrive",
-                title: "Storage used",
-                value: "\(storageUsedGB.formatted(.number.precision(.fractionLength(2)))) GB",
-                tint: .purple
+            PreferencesCardCaption(
+                text: LocalizedStringKey(
+                    "Applies to the screenshot history only. Audio and video recordings are kept "
+                        + "in their own folders and are never deleted by this limit."
+                )
             )
         }
     }
 
-    private func metricCard(icon: String, title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 14))
-                .foregroundStyle(tint)
-            Text(value)
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func modeBars(_ distribution: [String: Int]) -> some View {
-        let total = max(distribution.values.reduce(0, +), 1)
-        let data =
-            distribution
-            .sorted { $0.value > $1.value }
-            .map { (mode: $0.key, count: $0.value) }
-
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Capture modes")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-
-            ForEach(data, id: \.mode) { item in
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(item.mode.capitalized)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(item.count)")
-                            .font(.caption.weight(.medium))
-                            .monospacedDigit()
-                    }
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                            Capsule()
-                                .fill(Color.accentColor.opacity(0.75))
-                                .frame(width: max(4, geo.size.width * CGFloat(item.count) / CGFloat(total)))
-                        }
-                    }
-                    .frame(height: 6)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private func usageRing(storageUsedGB: Double, capGB: Double) -> some View {
-        let ratio = capGB > 0 ? min(max(storageUsedGB / capGB, 0), 1) : 0
-
-        return VStack(spacing: 8) {
-            Gauge(value: ratio) {
-                EmptyView()
-            } currentValueLabel: {
-                Text(ratio.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.title2.weight(.semibold))
-                    .monospacedDigit()
-            }
-            .gaugeStyle(.accessoryCircularCapacity)
-            .tint(ratio > 0.85 ? .red : (ratio > 0.6 ? .orange : .green))
-            .frame(width: 90, height: 90)
-            .accessibilityLabel(Text("Storage used"))
-        }
-        .frame(maxWidth: .infinity)
-    }
+    // MARK: - Data
 
     private func refresh() async {
-        guard let history else {
-            stats = nil
-            isLoading = false
-            return
-        }
-        do {
-            stats = try await history.stats()
-        } catch {
-            stats = nil
-        }
-        if let colorHistory {
-            colorCount = await colorHistory.count()
-        } else {
-            colorCount = nil
-        }
+        isLoading = true
+        let roots = RecordingExportRoots.current()
+        breakdown = await LibraryStorageScanner.scan(
+            history: history,
+            colors: colorHistory,
+            roots: roots
+        )
         isLoading = false
     }
+
+    private static func bytes(_ value: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(min(value, UInt64(Int64.max))), countStyle: .file)
+    }
+
+    // MARK: - Category colours
+
+    // System colours follow light/dark and increase contrast; each is paired with
+    // an icon and a label, so colour is never the only signal.
+    private static let screenshotColor = DS.Semantic.orbitAccent
+    private static let audioColor = Color(nsColor: .systemTeal)
+    private static let videoColor = Color(nsColor: .systemBlue)
+    private static let colorColor = Color(nsColor: .systemPink)
+    private static let trashColor = Color(nsColor: .systemGray)
+    private static let cacheColor = Color(nsColor: .systemBrown)
 }

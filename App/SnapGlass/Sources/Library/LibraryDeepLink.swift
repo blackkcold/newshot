@@ -9,6 +9,8 @@ final class LibraryDeepLink: ObservableObject {
     enum Action: String, Sendable {
         case select
         case merge
+        /// Open the recording storage sheet in the library window.
+        case storage
     }
 
     struct Request: Equatable, Sendable, Identifiable {

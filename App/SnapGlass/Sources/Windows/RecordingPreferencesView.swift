@@ -42,18 +42,65 @@ struct RecordingPreferencesView: View {
     @State private var resolvedScreenAudioMode = PreferenceDefaults.recordingScreenAudioMode
     @State private var destinationCapacity: RecordingDestinationCapacity?
     @State private var capacityTask: Task<Void, Never>?
+    @EnvironmentObject private var router: PreferencesRouter
+    @State private var highlightedCard: String?
+    @State private var lastHandledJumpID: UUID?
+    @StateObject private var jumpScroll = PreferencesDeferredScroll()
+
+    private enum Card {
+        static let source = "Source & Quality"
+        static let storage = "Storage"
+        static let safety = "Segmentation & Safety"
+        static let panel = "Control panel"
+    }
 
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                screenCard
-                destinationCard
-                safetyCard
-                controlPanelCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                PreferencesCardGrid {
+                    screenCard
+                        .id(Card.source)
+                        .preferencesSearchHighlight(highlightedCard == Card.source)
+                    destinationCard
+                        .id(Card.storage)
+                        .preferencesSearchHighlight(highlightedCard == Card.storage)
+                    safetyCard
+                        .id(Card.safety)
+                        .preferencesSearchHighlight(highlightedCard == Card.safety)
+                    controlPanelCard
+                        .id(Card.panel)
+                        .preferencesSearchHighlight(highlightedCard == Card.panel)
+                }
+            }
+            .onAppear { applyJumpIfNeeded(proxy: proxy) }
+            .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
+            .task(id: highlightedCard) {
+                guard highlightedCard != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    highlightedCard = nil
+                }
             }
         }
         .onAppear(perform: preparePreferences)
         .onDisappear(perform: cancelCapacityRead)
+    }
+
+    private func applyJumpIfNeeded(proxy: ScrollViewProxy) {
+        guard let request = router.jumpRequest,
+            request.section == .recording,
+            request.id != lastHandledJumpID
+        else { return }
+
+        lastHandledJumpID = request.id
+        highlightedCard = request.cardTitle
+        jumpScroll.schedule {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(request.cardTitle, anchor: .center)
+            }
+            router.jumpRequest = nil
+        }
     }
 
     private var screenCard: some View {
@@ -263,7 +310,7 @@ struct RecordingPreferencesView: View {
             case .locationUnavailable:
                 Group {
                     if hasCustomDestination {
-                        Text("The selected recording folder is unavailable. Choose it again in Preferences.")
+                        Text("The selected recording folder is unavailable. Choose it again in Settings.")
                     } else {
                         Text("The default recording folder is unavailable.")
                     }

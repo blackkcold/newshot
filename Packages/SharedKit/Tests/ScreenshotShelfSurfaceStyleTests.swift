@@ -51,6 +51,16 @@ struct ScreenshotShelfSurfaceStyleTests {
         #expect(ScreenshotShelfSurfaceStyle.selectableCases == [.glass, .menuBar])
     }
 
+    /// The Settings picker must always have a selected tag without rewriting the stored raw
+    /// value: `.liquidGlass` and unknown strings read as Glass, and only Menu Bar stays distinct.
+    @Test func pickerDisplayKeepsMenuBarAndMapsLegacyAndUnknownValuesToGlass() {
+        #expect(ScreenshotShelfSurfaceStyle.displayStyle(forRawValue: "glass") == .glass)
+        #expect(ScreenshotShelfSurfaceStyle.displayStyle(forRawValue: "liquidGlass") == .glass)
+        #expect(ScreenshotShelfSurfaceStyle.displayStyle(forRawValue: "menuBar") == .menuBar)
+        #expect(ScreenshotShelfSurfaceStyle.displayStyle(forRawValue: "frosted") == .glass)
+        #expect(ScreenshotShelfSurfaceStyle.displayStyle(forRawValue: "") == .glass)
+    }
+
     @Test func glassEngineDefaultsToAutomaticAndRejectsUnknownValues() throws {
         let (defaults, suiteName) = try makeDefaults()
         defer { defaults.removePersistentDomain(forName: suiteName) }

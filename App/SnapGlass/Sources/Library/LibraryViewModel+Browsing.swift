@@ -58,6 +58,16 @@ extension LibraryViewModel {
     }
 
     func handleDeepLink(_ request: LibraryDeepLink.Request) {
+        if request.action == .storage {
+            pendingDeepLink = nil
+            isInspectorPresented = false
+            isShowingExportSheet = false
+            isShowingDeleteSheet = false
+            isShowingMergeSheet = false
+            isShowingRecoverableSheet = false
+            isShowingStorageSheet = true
+            return
+        }
         guard let sessionID = request.sessionID,
             let group = recordingGroups.first(where: { $0.sessionID == sessionID })
         else {
@@ -80,6 +90,8 @@ extension LibraryViewModel {
             // after the merge sheet closed would be a surprise.
             isInspectorPresented = false
             isShowingMergeSheet = true
+        case .storage:
+            break
         }
     }
 

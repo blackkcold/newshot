@@ -22,6 +22,7 @@ enum RecordingPreferencesSegment: String, CaseIterable, Identifiable {
 /// preference. Screen stays first so the page opens on the more common case.
 struct RecordingPreferencesPage: View {
     @State private var segment: RecordingPreferencesSegment = .screen
+    @EnvironmentObject private var router: PreferencesRouter
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,12 @@ struct RecordingPreferencesPage: View {
             .padding(.horizontal, PreferencesSpacing.pagePadding)
             .padding(.top, PreferencesSpacing.pagePadding)
             .padding(.bottom, 4)
+            .onChange(of: router.jumpRequest) { request in
+                // The search index only covers screen-recording cards; a jump
+                // must not leave the audio segment showing.
+                guard let request, request.section == .recording else { return }
+                segment = .screen
+            }
 
             Group {
                 switch segment {

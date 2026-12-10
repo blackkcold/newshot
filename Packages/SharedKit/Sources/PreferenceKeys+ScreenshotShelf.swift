@@ -275,3 +275,18 @@ extension ScreenshotShelfPreferences {
         return normalizedValue
     }
 }
+
+extension ScreenshotShelfSurfaceStyle {
+    /// The option the Settings picker shows for a stored raw value.
+    ///
+    /// `.liquidGlass` is a legacy raw value now served by the glass engine, and an unknown value
+    /// must never leave the picker without a selected tag: both display as Glass. The stored raw
+    /// value is not rewritten here, so a preference written on a newer system survives a downgrade.
+    ///
+    /// The Settings page reads this from its `@AppStorage` raw value rather than through
+    /// `ScreenshotShelfPreferences.surfaceStyle(in:)`: that reader goes to `UserDefaults` directly
+    /// and would not register the dependency the page needs to redraw.
+    public static func displayStyle(forRawValue rawValue: String) -> Self {
+        self.init(rawValue: rawValue) == .menuBar ? .menuBar : .glass
+    }
+}

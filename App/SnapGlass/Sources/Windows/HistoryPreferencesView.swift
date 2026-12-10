@@ -6,6 +6,9 @@ import SwiftUI
 
 // MARK: - History Preferences
 
+// The page is one long form over a single set of retention keys; its cards share
+// the same @AppStorage surface, so splitting the type would scatter the keys.
+// swiftlint:disable:next type_body_length
 struct HistoryPreferencesView: View {
     @AppStorage(PreferenceKeys.historyRetentionDays)
     private var storedRetentionDays = PreferenceDefaults.historyRetentionDays
@@ -23,6 +26,9 @@ struct HistoryPreferencesView: View {
     private var storedColorHistoryMaxItems = PreferenceDefaults.colorHistoryMaxItems
     @AppStorage(PreferenceKeys.historyDefaultViewMode)
     private var storedDefaultViewMode = PreferenceDefaults.historyDefaultViewMode
+
+    @EnvironmentObject private var router: PreferencesRouter
+    @ObservedObject private var expansion = PreferencesExpansionState.shared
 
     @State private var maxItems = PreferenceDefaults.historyMaxItems
     @State private var retentionDays = PreferenceDefaults.historyRetentionDays
@@ -46,40 +52,98 @@ struct HistoryPreferencesView: View {
     @State private var didFailMetadataRebuild = false
     @State private var metadataRebuildNotice: LocalizedStringKey?
 
+    /// The card a search result asked for, outlined until it fades.
+    @State private var highlightedCard: String?
+    @State private var lastHandledJumpID: UUID?
+    @StateObject private var jumpScroll = PreferencesDeferredScroll()
+
     private let logger = Logger(category: "preferences")
 
+    /// Card titles double as search anchors and as the highlight key.
+    private enum Card {
+        static let dashboard = "Library Storage"
+        static let retention = "Screenshot Retention"
+        static let colorHistory = "Color History"
+        static let save = "Save"
+        static let historyWindow = "Library Window"
+        static let libraryHealth = "Library health"
+    }
+
+    private enum Advanced {
+        static var title: LocalizedStringKey { "More Library Settings" }
+        static var key: String {
+            PreferencesExpansionState.key(
+                section: .history,
+                title: "More Library Settings"
+            )
+        }
+        /// Every card that only exists once the group is open.
+        static let cardTitles: Set<String> = [Card.historyWindow, Card.libraryHealth]
+    }
+
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                dashboardCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                PreferencesCardGrid {
+                    dashboardCard
+                        .id(Card.dashboard)
+                        .preferencesSearchHighlight(highlightedCard == Card.dashboard)
 
-                retentionCard
+                    retentionCard
+                        .id(Card.retention)
+                        .preferencesSearchHighlight(highlightedCard == Card.retention)
 
-                colorHistoryCard
+                    colorHistoryCard
+                        .id(Card.colorHistory)
+                        .preferencesSearchHighlight(highlightedCard == Card.colorHistory)
 
-                saveCard
+                    saveCard
+                        .id(Card.save)
+                        .preferencesSearchHighlight(highlightedCard == Card.save)
 
-                // Second-tier settings: the default view of the History window,
-                // the library health check, the colour-history limit and the OCR
-                // text switch stay on this page but out of the first screen.
-                PreferencesAdvancedSection(count: 4) {
-                    VStack(spacing: PreferencesSpacing.cardGap) {
-                        // The legacy history window is gallery-only, so the
-                        // default view setting would be a no-op there.
-                        if LibraryFeature.isEnabled {
-                            libraryCard
-                        }
+                    // Second-tier settings: the default view of the Library window,
+                    // the library health check, the colour-history limit and the OCR
+                    // text switch stay on this page but out of the first screen.
+                    PreferencesAdvancedSection(
+                        title: Advanced.title,
+                        isExpanded: expansion.binding(for: Advanced.key)
+                    ) {
+                        VStack(spacing: PreferencesSpacing.cardGap) {
+                            // The legacy history window is gallery-only, so the
+                            // default view setting would be a no-op there.
+                            if LibraryFeature.isEnabled {
+                                libraryCard
+                                    .id(Card.historyWindow)
+                                    .preferencesSearchHighlight(
+                                        highlightedCard == Card.historyWindow
+                                    )
+                            }
 
-                        libraryHealthCard
+                            libraryHealthCard
+                                .id(Card.libraryHealth)
+                                .preferencesSearchHighlight(
+                                    highlightedCard == Card.libraryHealth
+                                )
 
-                        if colorHistoryEnabled {
-                            colorEntryLimitCard
-                        }
+                            if colorHistoryEnabled {
+                                colorEntryLimitCard
+                            }
 
-                        if autoSave {
-                            saveFullTextCard
+                            if autoSave {
+                                saveFullTextCard
+                            }
                         }
                     }
+                }
+            }
+            .onAppear { applyJumpIfNeeded(proxy: proxy) }
+            .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
+            .task(id: highlightedCard) {
+                guard highlightedCard != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    highlightedCard = nil
                 }
             }
         }
@@ -111,6 +175,27 @@ struct HistoryPreferencesView: View {
         }
     }
 
+    private func applyJumpIfNeeded(proxy: ScrollViewProxy) {
+        guard let request = router.jumpRequest,
+            request.section == .history,
+            request.id != lastHandledJumpID
+        else { return }
+
+        lastHandledJumpID = request.id
+        highlightedCard = request.cardTitle
+
+        if Advanced.cardTitles.contains(request.cardTitle) {
+            expansion.setExpanded(true, for: Advanced.key)
+        }
+
+        jumpScroll.schedule {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(request.cardTitle, anchor: .center)
+            }
+            router.jumpRequest = nil
+        }
+    }
+
     private var dashboardCard: some View {
         HistoryStorageDashboard(storageSizeGB: $storageSize) {
             requestPolicyChange()
@@ -119,7 +204,7 @@ struct HistoryPreferencesView: View {
 
     private var libraryCard: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "square.grid.2x2", title: "History Window")
+            PreferencesCardHeader(systemImage: "square.grid.2x2", title: "Library Window")
 
             Picker("Default view", selection: defaultViewMode) {
                 Label("Gallery", systemImage: "square.grid.2x2")
@@ -131,7 +216,7 @@ struct HistoryPreferencesView: View {
 
             PreferencesCardCaption(
                 text:
-                    "Used when the History window opens. A view switch inside the window only lasts for that window."
+                    "Used when the Library window opens. A view switch inside the window only lasts for that window."
             )
         }
     }

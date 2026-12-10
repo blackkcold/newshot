@@ -160,6 +160,17 @@ struct AgentShelfScreen: Codable, Equatable, Sendable {
     }
 }
 
+extension AgentShelfScreen {
+    /// The screen frame as Core Graphics geometry.
+    ///
+    /// Lives with the type, not in the scenario runner: the window-lifecycle test target compiles
+    /// `AgentScenario.swift` without `AgentRunner+Shelf.swift`, and the scenario's resolved frame
+    /// must stay available there.
+    var rect: CGRect {
+        CGRect(x: originX, y: originY, width: width, height: height)
+    }
+}
+
 /// A pure-geometry shelf layout exercise: no window, no capture, no pixels.
 ///
 /// The scenario rebuilds the frames the production shelf would use for a screen and a set of
@@ -184,6 +195,14 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
     var mode: String
     /// `rail` or `tongue`; side anchors always use the tongue.
     var appearance: String
+    /// Hidden menu bar height for an auto-hide scenario, in points.
+    ///
+    /// The top limit is derived as `screen.maxY - menuBarHeight` when `topLimit` is absent.
+    var menuBarHeight: Double?
+    /// Explicit top seam for a scenario whose menu bar height is not a plain subtraction.
+    ///
+    /// Takes precedence over `menuBarHeight`; the drawn shelf must start on this value.
+    var topLimit: Double?
     /// Extra card rows to measure against the glass, besides `cards`.
     var cardRows: [CardSet]?
     /// Drives the collapse/expand state machine through one reopen cycle.
@@ -214,6 +233,8 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
         cardHeight: Double = PreferenceDefaults.screenshotShelfCardHeight,
         mode: String = ScreenshotShelfMode.expanded.rawValue,
         appearance: String = PreferenceDefaults.screenshotShelfIdleAppearance,
+        menuBarHeight: Double? = nil,
+        topLimit: Double? = nil,
         cardRows: [CardSet]? = nil,
         reopen: Reopen? = nil
     ) {
@@ -223,6 +244,8 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
         self.cardHeight = cardHeight
         self.mode = mode
         self.appearance = appearance
+        self.menuBarHeight = menuBarHeight
+        self.topLimit = topLimit
         self.cardRows = cardRows
         self.reopen = reopen
     }
@@ -234,6 +257,8 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
         case cardHeight
         case mode
         case appearance
+        case menuBarHeight
+        case topLimit
         case cardRows
         case reopen
     }
@@ -254,6 +279,8 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
         appearance =
             try values.decodeIfPresent(String.self, forKey: .appearance)
             ?? PreferenceDefaults.screenshotShelfIdleAppearance
+        menuBarHeight = try values.decodeIfPresent(Double.self, forKey: .menuBarHeight)
+        topLimit = try values.decodeIfPresent(Double.self, forKey: .topLimit)
         cardRows = try values.decodeIfPresent([CardSet].self, forKey: .cardRows)
         reopen = try values.decodeIfPresent(Reopen.self, forKey: .reopen)
     }
@@ -271,6 +298,33 @@ struct AgentShelfScenario: Codable, Equatable, Sendable {
     /// The parsed idle appearance, or `nil` when the scenario names an unknown one.
     var resolvedAppearance: ScreenshotShelfIdleAppearance? {
         ScreenshotShelfIdleAppearance(rawValue: appearance)
+    }
+
+    /// The menu bar seam the scenario's shelf must start on.
+    ///
+    /// An explicit `topLimit` wins; otherwise `menuBarHeight` describes an auto-hidden bar,
+    /// whose real bottom is `screen.maxY - menuBarHeight`. A scenario with neither keeps the old
+    /// behavior: the screen's own top edge is the seam.
+    var resolvedTopLimit: CGFloat {
+        if let topLimit, topLimit.isFinite {
+            return CGFloat(topLimit)
+        }
+        if let menuBarHeight, menuBarHeight.isFinite, menuBarHeight > 0 {
+            return screen.rect.maxY - CGFloat(menuBarHeight)
+        }
+        return screen.rect.maxY
+    }
+
+    /// The usable frame after the top seam has been applied.
+    ///
+    /// The height shrinks to the seam, mirroring the production manager, so a top-anchored panel
+    /// cannot overflow the bottom while its seam moves up. Side anchors keep the full frame.
+    var resolvedVisibleFrame: CGRect {
+        var rect = screen.rect
+        guard resolvedAnchor?.edge == .top else { return rect }
+        let limit = resolvedTopLimit
+        rect.size.height = max(0, min(rect.height, limit - rect.minY))
+        return rect
     }
 }
 

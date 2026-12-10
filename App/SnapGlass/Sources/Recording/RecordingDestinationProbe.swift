@@ -27,7 +27,7 @@ enum RecordingDestinationError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .customDirectoryUnavailable:
-            AppLocalization.string("The selected recording folder is unavailable. Choose it again in Preferences.")
+            AppLocalization.string("The selected recording folder is unavailable. Choose it again in Settings.")
         case .defaultDirectoryUnavailable:
             AppLocalization.string("The default recording folder is unavailable.")
         case .unavailableCapacity, .timedOut:

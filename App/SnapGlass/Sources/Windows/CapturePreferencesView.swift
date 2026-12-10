@@ -4,9 +4,7 @@ import SharedKit
 import SwiftUI
 
 // The preferences page is one long form; its cards share a single @AppStorage surface, so
-// splitting the struct would scatter the same keys across files. The shelf Appearance card is
-// the only large block and is deliberately kept next to the other shelf cards.
-// swiftlint:disable:next type_body_length
+// splitting the struct would scatter the same keys across files.
 struct CapturePreferencesView: View {
     @AppStorage(PreferenceKeys.captureOpenEditor)
     private var openEditor = PreferenceDefaults.captureOpenEditor
@@ -42,412 +40,116 @@ struct CapturePreferencesView: View {
     private var jpegQuality = PreferenceDefaults.captureJPEGQuality
     @AppStorage(PreferenceKeys.pickerDominantColorCount)
     private var pickerDominantColorCount = PreferenceDefaults.pickerDominantColorCount
-    @AppStorage(PreferenceKeys.screenshotShelfEnabled)
-    private var screenshotShelfEnabled = PreferenceDefaults.screenshotShelfEnabled
-    @AppStorage(PreferenceKeys.screenshotShelfCount)
-    private var screenshotShelfCount = PreferenceDefaults.screenshotShelfCount
-    @AppStorage(PreferenceKeys.screenshotShelfCardHeight)
-    private var screenshotShelfCardHeight = PreferenceDefaults.screenshotShelfCardHeight
-    @AppStorage(PreferenceKeys.screenshotShelfImageOpacity)
-    private var screenshotShelfImageOpacity = PreferenceDefaults.screenshotShelfImageOpacity
-    @AppStorage(PreferenceKeys.screenshotShelfAnchor)
-    private var screenshotShelfAnchorRaw = PreferenceDefaults.screenshotShelfAnchor
-    @AppStorage(PreferenceKeys.screenshotShelfCollapseToRail)
-    private var screenshotShelfCollapseToRail = PreferenceDefaults.screenshotShelfCollapseToRail
-    @AppStorage(PreferenceKeys.screenshotShelfShowsCountBadge)
-    private var screenshotShelfShowsCountBadge = PreferenceDefaults.screenshotShelfShowsCountBadge
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(PreferenceKeys.screenshotShelfIdleAppearance)
-    private var screenshotShelfIdleAppearanceRaw = PreferenceDefaults.screenshotShelfIdleAppearance
-    @AppStorage(PreferenceKeys.screenshotShelfShadow)
-    private var screenshotShelfShadow = PreferenceDefaults.screenshotShelfShadow
-    @AppStorage(PreferenceKeys.screenshotShelfBlurRadius)
-    private var screenshotShelfBlurRadius = PreferenceDefaults.screenshotShelfBlurRadius
-    @AppStorage(PreferenceKeys.screenshotShelfShadowStrength)
-    private var screenshotShelfShadowStrength = PreferenceDefaults.screenshotShelfShadowStrength
-    @AppStorage(PreferenceKeys.screenshotShelfMaterial)
-    private var screenshotShelfMaterialRaw = PreferenceDefaults.screenshotShelfMaterial
-    @AppStorage(PreferenceKeys.screenshotShelfSurfaceStyle)
-    private var screenshotShelfSurfaceStyleRaw = PreferenceDefaults.screenshotShelfSurfaceStyle
-    @AppStorage(PreferenceKeys.screenshotShelfGlassEngine)
-    private var screenshotShelfGlassEngineRaw = PreferenceDefaults.screenshotShelfGlassEngine
 
-    /// Preview-only state: the settings page opens on the idle tongue, and the user can inspect
-    /// the expanded silhouette without changing any shelf preference.
-    @State private var shelfPreviewExpanded = false
+    @EnvironmentObject private var router: PreferencesRouter
+    @ObservedObject private var expansion = PreferencesExpansionState.shared
 
-    private var screenshotShelfAnchor: Binding<ScreenshotShelfAnchor> {
-        Binding(
-            get: { ScreenshotShelfAnchor(rawValue: screenshotShelfAnchorRaw) ?? .top },
-            set: { screenshotShelfAnchorRaw = $0.rawValue }
-        )
-    }
-
-    private var screenshotShelfIdleAppearance: Binding<ScreenshotShelfIdleAppearance> {
-        Binding(
-            get: { ScreenshotShelfIdleAppearance(rawValue: screenshotShelfIdleAppearanceRaw) ?? .rail },
-            set: { screenshotShelfIdleAppearanceRaw = $0.rawValue }
-        )
-    }
-
-    private var screenshotShelfMaterial: Binding<ScreenshotShelfMaterial> {
-        Binding(
-            get: { ScreenshotShelfMaterial(rawValue: screenshotShelfMaterialRaw) ?? .auto },
-            set: { screenshotShelfMaterialRaw = $0.rawValue }
-        )
-    }
-
-    private var screenshotShelfSurfaceStyle: Binding<ScreenshotShelfSurfaceStyle> {
-        Binding(
-            // `.liquidGlass` is a legacy raw value now served by the glass engine. Show it as
-            // Glass so the picker always has a selected tag; writing Glass keeps the raw value
-            // stable until the user actually changes the surface.
-            get: {
-                let style = ScreenshotShelfPreferences.surfaceStyle(in: .standard)
-                return style == .liquidGlass ? .glass : style
-            },
-            set: { screenshotShelfSurfaceStyleRaw = $0.rawValue }
-        )
-    }
-
-    private var screenshotShelfGlassEngine: Binding<ScreenshotShelfGlassEngine> {
-        Binding(
-            get: {
-                ScreenshotShelfGlassEngine(rawValue: screenshotShelfGlassEngineRaw) ?? .auto
-            },
-            set: { screenshotShelfGlassEngineRaw = $0.rawValue }
-        )
-    }
-
-    /// The plan the preview and the engine status read.
-    ///
-    /// It deliberately uses the stored style instead of the picker's display value: a legacy
-    /// Liquid Glass preference keeps its system engine until the user changes the surface.
-    private var previewSurfacePlan: ScreenshotShelfSurfacePlan {
-        let style = ScreenshotShelfPreferences.surfaceStyle(in: .standard)
-        // The rail has no glass, so a stored Menu Bar style must not strip its preview shadow:
-        // the live rail never reads that style's shadow either.
-        let shadowStyle: ScreenshotShelfSurfaceStyle =
-            screenshotShelfIdleAppearance.wrappedValue == .rail ? .glass : style
-        let shadow = ScreenshotShelfShadow.resolve(
-            surfaceStyle: shadowStyle,
-            shadowEnabled: screenshotShelfShadow,
-            mode: shelfPreviewExpanded ? .expanded : .collapsed,
-            strength: screenshotShelfShadowStrength
-        )
-        return ScreenshotShelfSurfacePlan.make(
-            style: style,
-            material: screenshotShelfMaterial.wrappedValue,
-            blurRadius: CGFloat(screenshotShelfBlurRadius),
-            shadow: shadow,
-            requestedEngine: screenshotShelfGlassEngine.wrappedValue
-        )
-    }
-
-    @ViewBuilder
-    private var glassEngineStatus: some View {
-        if previewSurfacePlan.engine == .system {
-            PreferencesCardCaption(
-                text: "Current: system Liquid Glass. Adjusting Frost switches to the custom glass."
-            )
-        } else if ScreenshotShelfSurfacePlan.systemGlassAvailable {
-            PreferencesCardCaption(
-                text: "Current: custom glass. Material, Frost, and shadow are adjustable."
-            )
-        } else {
-            PreferencesCardCaption(
-                text: "Current: custom glass. System Liquid Glass requires macOS 26."
-            )
-        }
-    }
-
-    /// Whether the shelf draws the tongue/glass surface. A side-attached shelf always does.
-    private var usesTongueSurface: Bool {
-        ScreenshotShelfSettingsPolicy.usesTongueSurface(
-            anchor: screenshotShelfAnchor.wrappedValue,
-            idleAppearance: screenshotShelfIdleAppearance.wrappedValue
-        )
-    }
-
-    /// The rail idle appearance has no glass, so the appearance controls have nothing to apply
-    /// to until the tongue is selected.
-    private var usesRailIdleAppearance: Bool {
-        !usesTongueSurface
-    }
+    /// The card a search result asked for, outlined until it fades.
+    @State private var highlightedCard: String?
+    @State private var lastHandledJumpID: UUID?
+    @StateObject private var jumpScroll = PreferencesDeferredScroll()
 
     var body: some View {
-        ScrollView {
-            PreferencesCardGrid {
-                afterCaptureCard
-                shelfBehaviorCard
-                shelfPositionCard
-                savedFileCard
-                shareReadyCard
+        ScrollViewReader { proxy in
+            ScrollView {
+                PreferencesCardGrid {
+                    afterCaptureCard
+                        .id(Card.afterCapture)
+                        .preferencesSearchHighlight(highlightedCard == Card.afterCapture)
 
-                PreferencesAdvancedSection(count: advancedControlCount) {
-                    VStack(spacing: PreferencesSpacing.cardGap) {
-                        shelfAppearanceCard
-                        imageCard
-                        textEntryCard
-                        savedFileQualityCard
-                        shareTemplateCard
-                        displaysCard
+                    selectionCard
+                        .id(Card.selection)
+                        .preferencesSearchHighlight(highlightedCard == Card.selection)
+
+                    savedFileCard
+                        .id(Card.savedFile)
+                        .preferencesSearchHighlight(highlightedCard == Card.savedFile)
+
+                    shareReadyCard
+                        .id(Card.shareReady)
+                        .preferencesSearchHighlight(highlightedCard == Card.shareReady)
+
+                    PreferencesAdvancedSection(
+                        title: Advanced.title,
+                        isExpanded: expansion.binding(for: Advanced.key)
+                    ) {
+                        VStack(spacing: PreferencesSpacing.cardGap) {
+                            imageCard
+                                .id(Card.image)
+                                .preferencesSearchHighlight(highlightedCard == Card.image)
+
+                            textEntryCard
+                                .id(Card.textEntry)
+                                .preferencesSearchHighlight(highlightedCard == Card.textEntry)
+
+                            savedFileQualityCard
+                                .id(Card.quality)
+                                .preferencesSearchHighlight(highlightedCard == Card.quality)
+
+                            displaysCard
+                                .id(Card.displays)
+                                .preferencesSearchHighlight(highlightedCard == Card.displays)
+                        }
                     }
+                }
+            }
+            .onAppear { applyJumpIfNeeded(proxy: proxy) }
+            .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
+            .task(id: highlightedCard) {
+                guard highlightedCard != nil else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    highlightedCard = nil
                 }
             }
         }
     }
 
-    /// Shelf appearance (9), image (5), the text-entry key (1), saved-file
-    /// quality (2), the share template (1), and all displays (3).
-    private var advancedControlCount: Int { 19 }
-
-    /// The shelf's on/off switches stay on the first screen; the look of the
-    /// shelf is a second-tier choice and lives in the Advanced section.
-    private var shelfBehaviorCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "rectangle.stack", title: "Screenshot Shelf")
-
-            Toggle("Enable screenshot shelf", isOn: $screenshotShelfEnabled)
-
-            Stepper(
-                "Number of screenshots: \(screenshotShelfCount)",
-                value: $screenshotShelfCount,
-                in: 1...6
-            )
-            .disabled(!screenshotShelfEnabled)
-
-            VStack(alignment: .leading, spacing: DS.Space.s8) {
-                Toggle("Collapse to rail when idle", isOn: $screenshotShelfCollapseToRail)
-                    .disabled(!screenshotShelfEnabled)
-
-                if screenshotShelfCollapseToRail {
-                    Toggle("Show count when collapsed", isOn: $screenshotShelfShowsCountBadge)
-                        .disabled(!screenshotShelfEnabled)
-                        .padding(.leading, DS.Space.s16)
-                        .transition(.opacity)
-                }
-            }
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: DS.Motion.fast),
-                value: screenshotShelfCollapseToRail
-            )
-
-            PreferencesCardCaption(
-                text: "The rail stays visible; rest the pointer on it for a moment to expand the shelf."
-            )
-            PreferencesCardCaption(
-                text: "When off, the shelf stays open and hides when you click outside it."
-            )
-        }
+    /// Card titles double as search anchors and as the highlight key.
+    private enum Card {
+        static let afterCapture = "After Capture"
+        static let selection = "Selection"
+        static let savedFile = "Saved file"
+        static let shareReady = "Share-ready look"
+        static let image = "Image"
+        static let textEntry = "Text Entry"
+        static let quality = "Quality"
+        static let displays = "All displays"
     }
 
-    private var shelfPositionCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(
-                systemImage: "arrow.up.and.down.and.arrow.left.and.right",
-                title: "Position"
+    private enum Advanced {
+        static var title: LocalizedStringKey { "Image & Output Details" }
+        static var key: String {
+            PreferencesExpansionState.key(
+                section: .capture,
+                title: "Image & Output Details"
             )
-
-            ShelfPositionPicker(
-                selection: screenshotShelfAnchor,
-                appearance: screenshotShelfIdleAppearance
-            )
-            .disabled(!screenshotShelfEnabled)
-
-            PreferencesCardCaption(text: "The side positions always use the tongue shape.")
         }
+        /// Every card that only exists once the group is open.
+        static let cardTitles: Set<String> = [
+            Card.image, Card.textEntry, Card.quality, Card.displays,
+        ]
     }
 
-    private var shelfAppearanceCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "paintbrush", title: "Appearance")
+    private func applyJumpIfNeeded(proxy: ScrollViewProxy) {
+        guard let request = router.jumpRequest,
+            request.section == .capture,
+            request.id != lastHandledJumpID
+        else { return }
 
-            PreferencesPreviewCard(
-                controls: {
-                    VStack(alignment: .leading, spacing: PreferencesSpacing.rowGap) {
-                        VStack(alignment: .leading) {
-                            LabeledContent("Card height") {
-                                Text(screenshotShelfCardHeight, format: .number.precision(.fractionLength(0)))
-                                    .monospacedDigit()
-                            }
-                            Slider(value: $screenshotShelfCardHeight, in: 64...160, step: 4)
-                        }
-                        .disabled(!screenshotShelfEnabled)
+        lastHandledJumpID = request.id
+        highlightedCard = request.cardTitle
 
-                        VStack(alignment: .leading) {
-                            LabeledContent("Image opacity") {
-                                Text(screenshotShelfImageOpacity, format: .percent.precision(.fractionLength(0)))
-                                    .monospacedDigit()
-                            }
-                            Slider(value: $screenshotShelfImageOpacity, in: 0.2...1, step: 0.05)
-                        }
-                        .disabled(!screenshotShelfEnabled)
+        if Advanced.cardTitles.contains(request.cardTitle) {
+            expansion.setExpanded(true, for: Advanced.key)
+        }
 
-                        Picker("Idle appearance", selection: screenshotShelfIdleAppearance) {
-                            ForEach(ScreenshotShelfIdleAppearance.allCases, id: \.self) { appearance in
-                                Text(LocalizedStringKey(appearance.localizationKey)).tag(appearance)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .disabled(!screenshotShelfEnabled || screenshotShelfAnchor.wrappedValue.isVertical)
-
-                        if ScreenshotShelfSettingsPolicy.showsMaterial(
-                            style: screenshotShelfSurfaceStyle.wrappedValue,
-                            usesTongueSurface: usesTongueSurface
-                        ) {
-                            Picker("Shelf material", selection: screenshotShelfMaterial) {
-                                ForEach(ScreenshotShelfMaterial.allCases, id: \.self) { material in
-                                    Text(LocalizedStringKey(material.localizationKey)).tag(material)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .disabled(
-                                !ScreenshotShelfSettingsPolicy.isMaterialEnabled(
-                                    shelfEnabled: screenshotShelfEnabled,
-                                    style: screenshotShelfSurfaceStyle.wrappedValue,
-                                    usesTongueSurface: usesTongueSurface
-                                )
-                            )
-                        }
-
-                        Picker("Surface", selection: screenshotShelfSurfaceStyle) {
-                            ForEach(ScreenshotShelfSurfaceStyle.selectableCases, id: \.self) { style in
-                                Text(LocalizedStringKey(style.localizationKey)).tag(style)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .disabled(
-                            !ScreenshotShelfSettingsPolicy.isSurfaceEnabled(
-                                shelfEnabled: screenshotShelfEnabled,
-                                usesTongueSurface: usesTongueSurface
-                            )
-                        )
-
-                        if ScreenshotShelfSettingsPolicy.showsMaterial(
-                            style: screenshotShelfSurfaceStyle.wrappedValue,
-                            usesTongueSurface: usesTongueSurface
-                        ) {
-                            Picker("Glass engine", selection: screenshotShelfGlassEngine) {
-                                ForEach(ScreenshotShelfGlassEngine.allCases, id: \.self) { engine in
-                                    Text(LocalizedStringKey(engine.localizationKey)).tag(engine)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .disabled(!screenshotShelfEnabled)
-
-                            glassEngineStatus
-                        }
-
-                        if ScreenshotShelfSettingsPolicy.showsShadow(
-                            style: screenshotShelfSurfaceStyle.wrappedValue,
-                            usesTongueSurface: usesTongueSurface
-                        ) {
-                            Toggle("Shelf shadow", isOn: $screenshotShelfShadow)
-                                .disabled(
-                                    !ScreenshotShelfSettingsPolicy.isShadowEnabled(
-                                        shelfEnabled: screenshotShelfEnabled,
-                                        style: screenshotShelfSurfaceStyle.wrappedValue,
-                                        usesTongueSurface: usesTongueSurface
-                                    )
-                                )
-                        }
-
-                        if ScreenshotShelfSettingsPolicy.showsFrost(
-                            style: screenshotShelfSurfaceStyle.wrappedValue,
-                            material: screenshotShelfMaterial.wrappedValue,
-                            usesTongueSurface: usesTongueSurface
-                        ) {
-                            VStack(alignment: .leading) {
-                                LabeledContent("Frost") {
-                                    Text(
-                                        screenshotShelfBlurRadius,
-                                        format: .number.precision(.fractionLength(0))
-                                    )
-                                    .monospacedDigit()
-                                }
-                                Slider(value: $screenshotShelfBlurRadius, in: 0...32, step: 1)
-                            }
-                            .disabled(
-                                !ScreenshotShelfSettingsPolicy.isFrostEnabled(
-                                    shelfEnabled: screenshotShelfEnabled,
-                                    style: screenshotShelfSurfaceStyle.wrappedValue,
-                                    material: screenshotShelfMaterial.wrappedValue,
-                                    usesTongueSurface: usesTongueSurface
-                                )
-                            )
-                        }
-
-                        if ScreenshotShelfSettingsPolicy.showsShadowStrength(
-                            style: screenshotShelfSurfaceStyle.wrappedValue,
-                            shadowEnabled: screenshotShelfShadow,
-                            usesTongueSurface: usesTongueSurface
-                        ) {
-                            VStack(alignment: .leading) {
-                                LabeledContent("Shadow strength") {
-                                    Text(
-                                        screenshotShelfShadowStrength,
-                                        format: .percent.precision(.fractionLength(0))
-                                    )
-                                    .monospacedDigit()
-                                }
-                                Slider(value: $screenshotShelfShadowStrength, in: 0...1, step: 0.05)
-                            }
-                            .disabled(
-                                !ScreenshotShelfSettingsPolicy.isShadowStrengthEnabled(
-                                    shelfEnabled: screenshotShelfEnabled,
-                                    style: screenshotShelfSurfaceStyle.wrappedValue,
-                                    shadowEnabled: screenshotShelfShadow,
-                                    usesTongueSurface: usesTongueSurface
-                                )
-                            )
-                        }
-                    }
-                },
-                preview: {
-                    VStack(spacing: 6) {
-                        ShelfLivePreview(
-                            idleAppearance: screenshotShelfIdleAppearance.wrappedValue,
-                            material: screenshotShelfMaterial.wrappedValue,
-                            engine: previewSurfacePlan.engine,
-                            blurRadius: screenshotShelfBlurRadius,
-                            shadow: previewSurfacePlan.shadow,
-                            cardHeight: screenshotShelfCardHeight,
-                            imageOpacity: screenshotShelfImageOpacity,
-                            isExpanded: $shelfPreviewExpanded
-                        )
-
-                        Picker("Preview", selection: $shelfPreviewExpanded) {
-                            Text("Idle").tag(false)
-                            Text("Expanded").tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .controlSize(.small)
-                    }
-                }
-            )
-
-            if usesRailIdleAppearance {
-                PreferencesCardCaption(
-                    text: "Surface, material, frost, and shadow apply to the tongue appearance."
-                )
-            } else if screenshotShelfSurfaceStyle.wrappedValue == .menuBar {
-                PreferencesCardCaption(
-                    text: "Menu Bar blurs only the wallpaper; windows behind the shelf are ignored."
-                )
-                PreferencesCardCaption(text: "Menu Bar requires Screen Recording.")
-                PreferencesCardCaption(text: "Menu Bar uses a fixed blur and no shadow.")
-            } else {
-                PreferencesCardCaption(
-                    text: "The glass preview is approximate; the live shelf samples the desktop behind it."
-                )
-                PreferencesCardCaption(
-                    text: screenshotShelfMaterial.wrappedValue == .solid
-                        ? "Solid uses the system HUD material."
-                        : "Frost controls how much the glass blurs the desktop."
-                )
+        jumpScroll.schedule {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo(request.cardTitle, anchor: .center)
             }
+            router.jumpRequest = nil
         }
     }
 
@@ -471,10 +173,35 @@ struct CapturePreferencesView: View {
         }
     }
 
-    /// The Return-key choice is a text-editing detail, so it moved off the first
-    /// screen together with the other second-tier rows.
+    /// Pointer and selection preview are what the user sees while dragging a
+    /// selection, so they sit on the first screen instead of behind Advanced.
+    private var selectionCard: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "cursorarrow.rays", title: "Selection")
+
+            Toggle("Include pointer", isOn: $includeCursor)
+
+            Picker("Overlay preview", selection: $overlayMode) {
+                Text("Live screen").tag(CaptureOverlayMode.live.rawValue)
+                Text("Static snapshot").tag(CaptureOverlayMode.snapshot.rawValue)
+            }
+            .pickerStyle(.segmented)
+
+            PreferencesCardCaption(
+                text: """
+                    Static snapshot freezes the screen when selection starts; \
+                    selection is canceled if a screen cannot be captured.
+                    """
+            )
+        }
+    }
+
+    /// The Return-key choice is a text-editing detail, so it stays behind the
+    /// page's advanced group together with the other second-tier rows.
     private var textEntryCard: some View {
         PreferencesCard {
+            PreferencesCardHeader(systemImage: "text.cursor", title: "Text Entry")
+
             TextEntryPreferencesView()
         }
     }
@@ -489,16 +216,8 @@ struct CapturePreferencesView: View {
                 MockupPreview(preset: preset)
             }
 
-            PreferencesCardCaption(
-                text: "Applies to area and fullscreen captures. Window captures keep the rounded-corner float look."
-            )
-        }
-    }
-
-    private var shareTemplateCard: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "square.on.square", title: "Template")
-
+            // The template only applies while the share look is on, so it stays
+            // in the same card and follows its switch instead of a second card.
             Picker("Template", selection: $mockupPreset) {
                 ForEach(MockupPreset.allCases, id: \.self) { preset in
                     Text(LocalizedStringKey(preset.localizedKey)).tag(preset.rawValue)
@@ -507,6 +226,10 @@ struct CapturePreferencesView: View {
             .labelsHidden()
             .pickerStyle(.menu)
             .disabled(!mockupEnabled)
+
+            PreferencesCardCaption(
+                text: "Applies to area and fullscreen captures. Window captures keep the rounded-corner float look."
+            )
         }
     }
 
@@ -544,11 +267,12 @@ struct CapturePreferencesView: View {
         }
     }
 
+    /// Corner and scaling details; the pointer and the selection preview moved
+    /// to Selection on the first screen.
     private var imageCard: some View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "photo", title: "Image")
 
-            Toggle("Include pointer", isOn: $includeCursor)
             Toggle("Native Retina resolution", isOn: $highResolution)
             Toggle("Add rounded corners and shadow", isOn: $windowStyling)
 
@@ -557,19 +281,6 @@ struct CapturePreferencesView: View {
                 Text("Freeform").tag(CaptureSelectionStyle.freeform.rawValue)
             }
             .pickerStyle(.segmented)
-
-            Picker("Overlay preview", selection: $overlayMode) {
-                Text("Live screen").tag(CaptureOverlayMode.live.rawValue)
-                Text("Static snapshot").tag(CaptureOverlayMode.snapshot.rawValue)
-            }
-            .pickerStyle(.segmented)
-
-            PreferencesCardCaption(
-                text: """
-                    Static snapshot freezes the screen when selection starts; \
-                    selection is canceled if a screen cannot be captured.
-                    """
-            )
         }
     }
 
@@ -588,7 +299,7 @@ struct CapturePreferencesView: View {
     }
 
     /// The color count and the JPEG slider only matter for some formats, so they
-    /// sit behind Advanced instead of stretching the first screen.
+    /// sit behind the advanced group instead of stretching the first screen.
     private var savedFileQualityCard: some View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "slider.horizontal.3", title: "Quality")

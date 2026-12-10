@@ -28,6 +28,7 @@ final class OnboardingCoordinator {
     private let permissionProbe: @MainActor () async -> Bool
     private let captureStateProbe: @MainActor () -> Bool
     private let shelfStateProbe: @MainActor () -> Bool
+    private let usageEvidenceProbe: @MainActor () -> OnboardingUsageEvidence
 
     /// Set when the guide wanted to appear during a capture and must wait.
     private var isWelcomePending = false
@@ -45,13 +46,15 @@ final class OnboardingCoordinator {
     ///   - permissionProbe: Returns whether screen recording is granted.
     ///   - captureStateProbe: Returns whether a capture or recording is running.
     ///   - shelfStateProbe: Returns whether the screenshot shelf is visible.
+    ///   - usageEvidenceProbe: Returns whether saved work already exists on disk.
     init(
         store: OnboardingStore,
         presenter: Presenting,
         coach: MenuBarCoachPresenter,
         permissionProbe: @escaping @MainActor () async -> Bool,
         captureStateProbe: @escaping @MainActor () -> Bool,
-        shelfStateProbe: @escaping @MainActor () -> Bool
+        shelfStateProbe: @escaping @MainActor () -> Bool,
+        usageEvidenceProbe: @escaping @MainActor () -> OnboardingUsageEvidence = { .none }
     ) {
         self.store = store
         self.presenter = presenter
@@ -59,6 +62,7 @@ final class OnboardingCoordinator {
         self.permissionProbe = permissionProbe
         self.captureStateProbe = captureStateProbe
         self.shelfStateProbe = shelfStateProbe
+        self.usageEvidenceProbe = usageEvidenceProbe
     }
 
     /// The onboarding store, exposed for the menu's "show the guide again" row.
@@ -104,6 +108,7 @@ final class OnboardingCoordinator {
             screenPermissionGranted: await permissionProbe(),
             shelfVisible: shelfStateProbe(),
             alreadyShowedCoachThisLaunch: store.alreadyShowedCoachThisLaunch,
+            usageEvidence: usageEvidenceProbe(),
             now: Date()
         )
 
@@ -118,6 +123,14 @@ final class OnboardingCoordinator {
             store.rememberGuidePage(page)
             presenter.presentGuide(page: page)
             _ = reason
+
+        case .adoptExistingUser:
+            store.adoptExistingUser()
+            // A guide opened before the first capture must not linger once saved
+            // work proves this is a returning user.
+            if presenter.isGuideVisible {
+                presenter.dismissGuide()
+            }
 
         case .showMenuBarCoach:
             // Deferred by 250ms inside the presenter: the guide's window teardown is
@@ -153,11 +166,20 @@ final class OnboardingCoordinator {
 
     /// Marks the guide closed without completion.
     ///
-    /// The completion marker stays unset so the guide resumes on the next launch,
-    /// but the coach still follows: at that moment the window is gone and the icon
-    /// is the only remaining clue.
+    /// Closing is a decision and it persists: the window does not come back on the
+    /// next launch or after an update. The completion marker stays unset so the
+    /// menu can still tell "finished" from "closed", and the coach still follows
+    /// in this launch because the window is gone and the icon is the only clue.
     func dismissGuideWithoutCompleting(at page: GuidePage) {
+        // Adoption may have completed onboarding while the window was still on
+        // screen. That close is not a user decision, so it must not write a
+        // dismissal over the completion marker or summon the coach.
+        guard store.state.welcomeCompletedAt == nil else {
+            presenter.dismissGuide()
+            return
+        }
         store.rememberGuidePage(page)
+        store.dismissWelcomePersistently()
         presenter.dismissGuide()
         store.noteWelcomeDismissed()
     }

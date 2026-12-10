@@ -28,6 +28,10 @@ struct QuickMenuPreferencesCard: View {
     @State private var blurRadius = FogMenuPreferences.blurRadius()
     /// Whether the spacious ring order editor is presented.
     @State private var isEditingOrder = false
+    /// Whether the one-time Quick Menu demonstration has been dismissed.
+    @AppStorage(PreferenceKeys.preferencesQuickMenuIntroSeen)
+    private var hasSeenIntro = PreferenceDefaults.preferencesQuickMenuIntroSeen
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Explains that the blur is composited live and no pixels are captured.
     private static let blurCaption: LocalizedStringKey =
@@ -49,6 +53,24 @@ struct QuickMenuPreferencesCard: View {
             Toggle("Enable Quick Menu", isOn: $configuration.isEnabled)
 
             PreferencesCardCaption(text: "Show a quick menu of actions at the pointer.")
+
+            if configuration.isEnabled, !hasSeenIntro {
+                FeatureIntroCard(
+                    title: "How the Quick Menu works",
+                    message: LocalizedStringKey(
+                        "Press the shortcut, then move to an action. The menu appears at the "
+                            + "pointer, so the next click is the action you choose."
+                    ),
+                    content: {
+                        QuickMenuDemo(
+                            shortcut: KeyboardShortcuts.getShortcut(for: .fogQuickMenu)?.description
+                                ?? "",
+                            reduceMotion: reduceMotion
+                        )
+                    },
+                    onDismiss: { hasSeenIntro = true }
+                )
+            }
 
             HStack(spacing: 12) {
                 Label {

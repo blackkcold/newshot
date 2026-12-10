@@ -186,7 +186,7 @@ extension CaptureViewModel {
     private func showStaticSnapshotFailure() {
         showToast(
             message: AppLocalization.string(
-                "Static snapshot failed. Try again or switch to Live screen in Preferences."
+                "Static snapshot failed. Try again or switch to Live screen in Settings."
             ),
             type: .error,
             actionLabel: AppLocalization.string("Retry"),
