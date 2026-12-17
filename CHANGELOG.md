@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-17
+
+### Changed
+- River 公开核心：`PlusAPI` 增加通用生命周期事件与可刷新对比注册表；公开核心与 Plus 私有扩展共享版本线 `1.18.0 (build 33)`。
+
 ### Changed
 - River 公开核心拆分：公开仓聚合免费本机 Intelligence、FlowCLI 与 `PlusAPI` 扩展协议；官方闭源扩展与发布配置移至私有扩展仓。
 - 文档收口：新增跨仓协作与脱敏路由指南（`Docs/RIVER-HANDOFF.md`），同步本机 Intelligence 隐私、安全、架构与测试说明。
