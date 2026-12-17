@@ -212,6 +212,80 @@ Window captures get **rounded corners and a soft shadow** by default, so pasting
 - No background network requests. NewShot only connects when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day).
 - No keychain access, no telemetry; pinned panels live in memory and are excluded from recordings and later captures.
 
+## On-device Intelligence
+
+> [!IMPORTANT]
+> This section documents the on-device Intelligence available in the public core. Every choice defaults to off and activates only when the user turns it on; real screen, permission, localization, and long-running checks remain for manual acceptance.
+
+In one sentence: a confirmed capture can be lifted as a temporary copy, the same area can be reused on the next page, and saved recordings and screenshots can be titled and searched on this Mac. Every choice defaults to off, and neither cloud service nor a purchase flow exists in this public core build.
+
+**Where to turn it on**
+
+Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** in the sidebar. The page lists 12 choices, all off by default; only your own action turns one on, and a parent switch gates its children. **This build offers 10 of them. Suggestions and Compare images by appearance are explicitly marked unavailable here and cannot be turned on**; each card states why, and Settings search still jumps to the card. The two Cloud choices are counted among the 10 but stay unavailable without a configured service (see below).
+
+| Turn this on | To use |
+|---|---|
+| Lift a capture without saving it | Lift, plus Reuse Area, parts, and groups |
+| Search inside this library | Content search, plus persisted text |
+| Name new recordings on this Mac | On-device automatic titles |
+| Use speech recognition on this Mac | On-device speech (macOS asks only when you turn it on) |
+
+**Turn all Intelligence features off** at the bottom turns every choice off at once. It does not delete files, recordings, or names you wrote. The index and automatic titles that depended on those choices are cleared; names you typed or kept from a suggestion stay.
+
+**Lift**
+
+- After a region capture, the action bar gains **Lift** at its end. It reads only the selection you just confirmed: no shelf entry, no history entry, no clipboard write, no automatic OCR. When it cannot extend in place without covering a selection handle, the action falls back into the existing menu rather than moving the old buttons.
+- **Collect a Group** in the menu takes the capture directly: it starts a temporary group, or adds to the open one. With a group open, the card's primary action reads **Add to Group**.
+- A shelf card shows **Lift** on hover when the card is large enough, and its context menu always offers it. It lifts the version the card currently shows; removing or re-rendering the card revokes that copy.
+- Temporary content lives in memory only. Closing the card, quitting, locking the screen, or display sleep clears it; switching Space only hides the surface, keeps the content, and can be recalled from the menu bar's current lift / group item. 15 minutes idle or 60 minutes from creation also expire it. **There is no recovery file.**
+- One group holds at most 8 captures: ≤64 MiB of encoded content, ≤8 MiB of thumbnails, and ≤16 Mpx per decoded member. At a limit, new members are refused rather than old ones dropped.
+- A drag starts only when the preview is ready. It publishes a re-encoded PNG, or plain text for a text payload, with no original path, EXIF, or hidden text. **A copy already handed to another app or the system clipboard cannot be recalled.**
+- Lifting is unavailable while an audio or screen recording runs. Before any still capture (snapshot pre-capture, live area, full screen, window, all displays, scrolling, or barcode recapture), the shelf, lift card, and review board are hidden and verified off-screen; if that cannot be confirmed, the capture is abandoned rather than taken anyway. Snapshot mode then shows "Static snapshot failed. Try again or switch to Live screen in Settings."; live mode simply has no color sample.
+
+**Temporary group and review board**
+
+- The first collected capture creates a strip: `N items · Reuse Area · View · More`. It is independent of the shelf: hiding the shelf does not clear the group, and clearing the group does not touch the shelf.
+- **Reuse Area** reuses the last confirmed rectangle only on the same display, with unchanged screen geometry and while still visible. It does not pre-capture, pick colors, or scan barcodes; **Add to Group** is what takes a new capture. A different display or changed geometry asks you to draw the area again; it never recaptures silently.
+- **View** opens the review board: sources on the left, columns and values on the right, doubts before results. Clicking a cell goes back to the original row. It exports only checked values by default; "Only checked" leaves gaps empty instead of inventing a value.
+- **Ask About Selection** has no usable host in this public core build, so it is not shown.
+
+**Library content search**
+
+- The menu beside the library search field switches between **Titles** (the existing behavior, default) and **Content**.
+- Turn on **Content Search** first, then switch to Content. The index is on this Mac, matches only the current legal scope, and never goes online.
+- After you enable it, only **new finished products** are processed automatically. Earlier screenshots and recordings need an explicit rebuild range in **Index status** (this library, selected items, last 7 days, last 30 days).
+- Screenshot text comes from OCR stored by history; with "store complete OCR text" off, older screenshots usually have no searchable body. Protected screenshots and offline or unfinished recordings stay out.
+- The status sheet states how many items are searchable, not processed yet, or excluded. An empty result means no match in this scope, not that the event never happened.
+- **Index status → Clear index** removes only on-device derived data. Screenshots, recordings, and names typed into the library name field stay. It does remove the derived title overlay, including a suggestion you kept; that can be rebuilt.
+- Turning Content Search off hides and clears the text and index it produced; titles may remain while automatic naming is still on.
+
+**On-device titles**
+
+- A new recording or screen recording may get a short title on this Mac only after it has been saved successfully. Failures, cancellations, and recovery material do not participate.
+- Your own name wins. An automatic title lives in a **separate encrypted overlay**, never in `recording-library.json`, and never renames the file, the folder, or a field you typed.
+- ✨ marks an on-device suggestion, ✏️ a name you kept or wrote. The menu offers **Why this name**, **Keep this name**, **Reset name to date**, and **Don't suggest a name**.
+- **Why this name** quotes only passages this Mac stored. When there is nothing to quote, it says so rather than inventing evidence.
+
+**Speech**
+
+- macOS is asked for Speech Recognition only after you turn the switch on; never at launch, after a recording stops, or because a stored switch came back.
+- Only on-device recognition is used. If the language or offline model is unavailable, the speech path stops; it does not silently switch to a server or download a large model in the background.
+- Turning the switch off **does not** revoke the system permission. Revoke it in **System Settings → Privacy & Security → Speech Recognition**; if you do, the app turns its switch off.
+
+**Cloud and subscription**
+
+- This public core build has **no hosted service**: no endpoint, region, account, sign-in, purchase, restore, or charging. Both Cloud switches are unavailable, the Subscription card says "Hosted service is not connected", and Purchase / Restore are disabled.
+- Local features need no subscription. Whether a plan ships later is a separate manual release decision, not something bought from this page.
+- If one is connected later, the code accepts only "quote first, then dispatch": you choose the evidence, at most five images per job, and only `none` / `ephemeral` retention classes. None of that path runs in this public core build.
+
+**Known gaps (not finished)**
+
+- **Compare images by appearance** and **Suggest a next step after a capture** are unavailable in this build and cannot be turned on: the former has no visual feature producer or matcher, the latter has no independent suggestion engine. The entries remain only so a future build can recognise a stored choice; they do not mean this build analyzes captures or creates similarity search.
+- No automatic whole-library indexing; older material needs a manual rebuild.
+- Reuse Area is same-display and same-geometry only; it does not track window movement.
+- When derived data reaches 256 MiB, the oldest derived records are reclaimed; originals are untouched.
+- Real permissions, long recordings, drops into real target apps, all four languages, and the full test suite are still unverified.
+
 ---
 
 ## Use cases
@@ -290,8 +364,9 @@ Open **System Settings → Privacy & Security**, click **Open Anyway** in the se
 
 - **Screen Recording**: screenshots, scrolling capture, screen recording, and system audio.
 - **Microphone**: only when the microphone is selected as an audio source.
+- **Speech Recognition** (public core, unreleased): only after you enable the on-device speech switch in **Settings → Intelligence**; audio is transcribed on this Mac and is not uploaded.
 
-Denying a permission disables only the related feature.
+Denying a permission disables only the related feature. Turning the on-device speech switch off does not revoke the system permission; revoke that separately in System Settings.
 
 </details>
 
@@ -300,7 +375,7 @@ Denying a permission disables only the related feature.
 
 No. Capture uses ScreenCaptureKit locally, OCR uses Apple Vision on-device, and barcodes use the local Vision barcode framework. There is no telemetry and no background network request.
 
-The app connects only when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day). Update packages and the feed are verified with EdDSA signatures.
+The the public core's on-device Intelligence is also offline: titles, content search, and speech all run here, and speech uses the on-device model. The two Cloud switches have no configured service in this public core build, cannot be turned on, and cannot upload or charge. The current app connects only when you check for updates, download a Tesseract language pack, or explicitly enable automatic update checks (at most once a day). Update packages and the feed are verified with EdDSA signatures.
 
 </details>
 
@@ -311,10 +386,22 @@ The app connects only when you check for updates, download a Tesseract language 
 - OCR text: `~/Library/Application Support/SnapGlass/History/v2/entries/` (AES-256-GCM)
 - Thumbnails: `~/Library/Application Support/SnapGlass/History/v2/thumbs/` (unencrypted)
 - History key: `~/Library/Application Support/SnapGlass/Security/history-v2.key` (`0600`)
+- On-device Intelligence derived data : `~/Library/Application Support/SnapGlass/Intelligence/Derived/v1/` (AES-256-GCM; derived metadata only: titles, passages, locators, coverage and sizes)
+- On-device Intelligence key : `~/Library/Application Support/SnapGlass/Security/derived-v1.key` (`0600`)
+- Lift card and temporary group : memory only; cleared on close or expiry
 - Screen / audio recordings: the folder you choose in Settings (**unencrypted**)
 - Crash logs: `~/Library/Logs/SnapGlass/`
 
-See the [Privacy Statement](Docs/PRIVACY.md) for details.
+Only the sources marked above are encrypted (history `History/v2` images / entries, color history, and derived records). Thumbnails, recording products, recovery media, the plaintext cache used for shelf drags, and preferences are not encrypted. See the [Privacy Statement](Docs/PRIVACY.md) for details.
+
+</details>
+
+<details>
+<summary><strong>Where is the Intelligence page, and why is it missing from the release?</strong></summary>
+
+On-device Intelligence is part of this public core: **Settings → Intelligence**, with all 12 choices off; this build offers 10, while Suggestions and Compare images by appearance are marked unavailable and cannot be turned on. Even in a source build you must turn each choice on yourself; read "In development: on-device Intelligence" and the [Privacy Statement](Docs/PRIVACY.md) first.
+
+Cloud text / image requests and the subscription UI are unavailable in this public core build: there is no service address, account, or purchase flow, and Purchase / Restore are disabled. Do not pay for these entries, and there is no plan to buy.
 
 </details>
 
@@ -338,7 +425,7 @@ Simplified Chinese, English, Japanese, and Korean. The UI follows the system lan
 1. Quit NewShot and move the app to the Trash.
 2. To remove local data, delete `~/Library/Application Support/SnapGlass/`, `~/Library/Preferences/com.snapglass.app.plist`, and `~/Library/Logs/SnapGlass/`.
 3. Screen and audio recordings live in the folder you chose; delete them separately.
-4. Remove NewShot from **System Settings → Privacy & Security → Screen Recording / Microphone** if you no longer use it.
+4. Remove NewShot from **System Settings → Privacy & Security → Screen Recording / Microphone** if you no longer use it; if you used the public core build's on-device speech, remove it under **Speech Recognition** too.
 
 </details>
 
@@ -370,6 +457,7 @@ If you only need a capture that lands on the clipboard, the system tool is enoug
 - macOS 13.0+
 - Universal binary (Apple Silicon / Intel)
 - Screen Recording permission for capture, scrolling capture, screen recording, and system audio
+- The public core's on-device speech (unreleased) also needs Speech Recognition permission and on-device resources for that language
 - Building requires Xcode 16+ and Swift 6.0
 
 ---

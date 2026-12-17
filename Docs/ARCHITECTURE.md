@@ -314,6 +314,58 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 
 ---
 
+## 本机智能（Intelligence，开发中，未发布）
+
+> 本节记录本公开核心中的本机 Intelligence 实现结构；这里描述的是代码路径，不是已验收的行为。
+
+### 模块与落点
+
+| 区域 | 职责 |
+|------|------|
+| `App/SnapGlass/Sources/Intelligence/` | 临时取图意图、票号、表面、核对板、局部选择、列模板、本机标题与检索、扩展接缝 |
+| `Intelligence/FlowFeature.swift` / `FlowPreferences.swift` | 12 个选择的目录、默认值、依赖关系、级联关闭与变更通知；本版提供 10 个，`suggestions` / `visualIndex` 为不可开启的占位，Cloud 两项另需配置服务 |
+| `Intelligence/Derived*` | 同意快照、后台准入、加密派生库、内存索引、处理器、标题策略与检索 |
+| `FlowCloudStatus.swift` / `FlowPlanHost.swift` 与 `Packages/PlusAPI` | 公开的云端状态/设置页扩展接缝；默认无服务配置，闭源扩展不在本仓 |
+| `Windows/Intelligence*` | 设置页九张卡（How It Works / Suggestions / Lift / Titles / Content Search / Cloud / Subscription / Where It Runs / Turn Off） |
+| `Permissions/SpeechRecognitionPermission.swift` | 设备端语音的系统授权门；只在显式开关后请求，系统状态变化会撤回存储选择 |
+| `Overlays/AreaTrackingView+{Interaction,Layout,Reuse}.swift`、`ReuseActionBarView.swift` | 动作栏布局回退、键盘归属、复用会话与专用小栏 |
+| `MenuBar/CaptureViewModel+{Capture,Lift}.swift` | 选区确认后的意图分流、临时取图、复用入口 |
+| `Library/LibraryDerived*.swift`、`LibraryEvidence.swift`、`LibraryContentSearchView.swift`、`LibraryIndexStatusSheet.swift` | 资料库内容检索、证据回放、索引状态与重建范围 |
+| `Packages/CaptureCore/Sources/Recording/EvidenceLease.swift` | 已发布录制段的文件签名、轨道角色、时基与短租约 |
+| `Packages/LibraryCore/Sources/LibraryCore/PublishedSegmentAccess.swift` | 面向 LibraryCore 的受限段访问：请求集等于返回集，不泄漏可长期保存的 URL |
+| `Packages/SharedKit/Sources/PreferenceKeys+Intelligence.swift` | 12 个功能偏好键与默认值，全部 `false`；另有建议介绍已读标记 |
+
+### 取图分流
+
+1. `CaptureViewModel.captureArea` 建立一次 `TransientCaptureCoordinator` 会话；`allowsTransientCapture` 只在 `FlowPreferences.lift` 为真且当前没有录音/录屏时为真。关闭时动作栏没有新按钮、新命中区或新快捷键。`preCaptureSetup` 的快照预截与实时预取也调用同一 `acquireTransientSamplingLease`；拿不到租约就返回 `.empty`，快照模式由 `startAreaCapture` 走 `showStaticSnapshotFailure()`，实时模式只是没有取色样本。
+2. `performAreaSelection` 先看 `selection.action.transientIntent`。`.lift` / `.collect` 进入 `takeTransient` 并直接返回；`.askOnly` 因为没有宿主而不会出现在栏内。普通 `.copy` / `.edit` / `.pin` / `.mockup` 仍走原 `performCapture`。
+3. `takeTransient` 用票号（session / display / generation / geometryRevision / contentRevision）申请唯一成片权；快照模式只裁本轮冻结帧（该帧已在预截租约下取得），缺帧直接失败而不重拍；实时模式经公共取帧口重新采样，那里再次取得私密表面抑制租约。两条路都经 `SafePayloadBuilder` 生成独立像素缓冲。
+4. 每个 `await` 之后复核会话、代次与几何；迟到结果不得覆盖新结果。安装成功后 `LiftWorkspace` 才显示手边卡或收进当前组。
+5. 截图架来源走 `presentedData(for:)` 解码出独立副本，并以 `.shelf(captureID)` 绑定来源；卡片移除或重绘会撤销对应副本，但不碰截图架的明文拖出缓存。
+
+### 同意与后台准入
+
+- `FlowPreferences` 是唯一写入口：每个选择独立存一个键，默认关闭；`requirements` 只由用户自己打开父项满足，关闭父项会递归关闭子项；`isActive` 同时检查依赖与云端可用性。
+- `DerivedConsentSnapshot` 在任务入队时捕获，提交前再比一次；同意纪元（epoch）或策略版本变化会让旧记录失效，关闭再打开不会复活已清除的内容。
+- `DerivedWorkGate` 是单槽 actor：录制、用户可见 OCR/导出、低电量、严重热压力时暂停新工作；当前不可中断的调用不抢占，只拒绝下一块。
+
+### 派生管线
+
+1. `DerivedLibrary.update(items:)` 只接收当前资料库的**完整合法集合**，不接收筛选后的子集；受保护截图与离线/未完成录制在入口就被排除。
+2. 启用后只对「同意生效时间之后的新成品」排队；旧素材必须由用户在 Index status 选范围后 `rebuild`。录制的终态事件只声明「可能有新成品」，读取前还要复核资料库行、发布状态与媒体身份。
+3. `DerivedProcessor` 调 `MediaEvidenceReader`：语音强制设备端，画面在内存中抽帧识别；每个词带段内位置，跨缺失区间或无法证明轨道映射时丢弃，不移动时间。
+4. 结果写入 `DerivedVault`：AES-256-GCM、独立密钥、加盐条目名、解密后复核身份；总量 256 MiB、单素材 8 MiB、单素材 600 条片段，达到上限按最旧记录回收派生内容。
+5. `DerivedIndex` 只做内存匹配；记录按需解密、在失效或清空时丢弃，明文只驻留内存。`LibraryDerivedSearch` 一次只跑一个查询，用 generation 丢弃迟到结果，并在删除/撤权时先失效。
+6. 标题是派生记录的一种：存储状态分 `auto` / `manual` / `suppressed`，界面来源再区分建议、你保留的名字与手写名字；自动结果只进加密覆盖层，不写 `recording-library.json`。
+
+### 扩展接缝（公开部分）
+
+- `FlowCloudStatus.current` 默认 `.notConfigured`；公开核心不配置云端服务，Cloud 开关不可开启。
+- `FlowPlanHost` 默认无 builder；`Packages/PlusAPI` 提供 `PlusServiceSnapshot`、`FlowPlanHost`、`PlusCompareRegistry`、`PlusExtensionRegistry` 等通用扩展协议与无实现默认值。
+- 本公开核心不包含云端客户端、订阅或模型调用实现；相关扩展按 `Docs/RIVER-HANDOFF.md` 路由。
+
+---
+
 ## 技术选型
 
 | 域 | 选择 |
@@ -327,4 +379,5 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 | 热键 | KeyboardShortcuts |
 | 项目生成 | XcodeGen + SPM |
 | 加密 | CryptoKit AES-GCM + App Support 0600 密钥文件 |
+| 本机智能 | Vision / 设备端 Speech / 自建加密派生库；无云端依赖 |
 | 崩溃 | macOS 系统日志与用户反馈（当前未集成第三方崩溃收集器） |

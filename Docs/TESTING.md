@@ -10,6 +10,7 @@
 | App Scheme 测试 | 编辑器状态、画布几何、离屏渲染、窗口生命周期、条码面板 | `xcodebuild test -project SnapGlass.xcodeproj -scheme <Scheme> -destination 'platform=macOS'` | 测试进程内，不触碰运行中的 App |
 | 离屏画布渲染 | 真实 `EditableAnnotationCanvasNSView` 绘制、画布与导出对齐、透明棋盘格、描边 | `EditorInteractionTests/CanvasShareRenderTests` | 不启动 App、不需要屏幕/麦克风权限 |
 | CLI 合同 | `snapglass-library` 的 scan/export/merge/delete/selftest/bench/l10n-check，JSON 契约与隔离根 | `bash scripts/test-library-cli.sh` | 不启动 App |
+| Intelligence 无头回归 | 摘取、核对板、标题、检索、媒体与本地授权状态 | `SnapGlassFlowCLI --group all --json`（先按下文构建） | 独立进程，只用合成数据 |
 | 键盘命令矩阵 | `LibraryCommandRouter` 的按键映射与可用性；真实按键投递仍由人工验收 | `swift test --package-path Packages/LibraryCore --filter LibraryCommandRouterTests` | 不启动 App |
 | 基准（nightly） | 1000 截图 / 200 录制会话 / 真实媒体合并、RSS 与预算闸门 | `snapglass-library bench --root <tmp> --assert --json` | 不启动 App、不触碰用户库 |
 | Showcase 图片导出 | 真实 SwiftUI/AppKit 视图离屏托管：截图架、编辑器分享外观、录制 HUD、窗口美化 | `scripts/export-showcase.sh` | DEBUG 独立进程，不截图屏幕 |
@@ -28,7 +29,45 @@
 ./scripts/test.sh
 ```
 
-包含全部 Package 测试与三个 App scheme（`EditorInteractionTests`、`WindowLifecycleStateTests`、`BarcodePanelTests`）。任一失败即失败。
+包含脚本列出的 Package 测试、四个 App scheme（`EditorInteractionTests`、`WindowLifecycleStateTests`、`BarcodePanelTests`、`MenuBarCoachPanelTests`）、资料库 CLI 合同与格式检查。`SnapGlassFlowCLI` 需单独执行。
+
+## Intelligence 无头回归
+
+`SnapGlassFlowCLI` 是 `project.yml` 中独立的 macOS 工具目标，App 不编入 `Sources/FlowCLI`。它直接编译所测生产逻辑，不启动 NewShot，不依赖真实资料库、系统剪贴板、录屏或付费模型。需要 Xcode、XcodeGen、项目锁定的 Swift 包缓存和本机 Vision OCR。以下命令从仓库根目录运行，`SPM_CACHE` 指向已经准备好的 `SourcePackages`（含 checkouts 和 artifacts）；缺缓存先停，不自动更新依赖。
+
+```bash
+set -euo pipefail
+umask 077
+: "${SPM_CACHE:?请指定已有的 SourcePackages 绝对路径}"
+test -d "$SPM_CACHE/checkouts" && test -d "$SPM_CACHE/artifacts" || exit 1
+mkdir -p .context
+run="$(mktemp -d "$PWD/.context/flow.XXXXXXXX")"
+mkdir "$run/home" "$run/tmp"
+xcodegen generate
+xcodebuild -project SnapGlass.xcodeproj -scheme SnapGlassFlowCLI \
+  -configuration Debug -destination 'platform=macOS' -derivedDataPath "$run/dd" \
+  -clonedSourcePackagesDirPath "$SPM_CACHE" -disableAutomaticPackageResolution \
+  -skipPackageUpdates CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+bin="$run/dd/Build/Products/Debug/SnapGlassFlowCLI"
+echo "回执：$run/flow.json"
+env HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp/" \
+  "$bin" --group all --json --temp-root "$run/tmp" > "$run/flow.json"
+```
+
+`--temp-root` 指向已存在的测试父目录。每次调用只使用自己创建的 `0700` UUID 子目录，默认结束时移除该子目录；`--keep-temp` 会留下合成材料及测试密钥，仅用于本机排错，勿分享。`--json` 将成功或失败的断言写入标准输出，查看 `summary` 与 `groups[].checks[]`；错误信息走标准错误。退出码 `0` 表示所选组通过，`1` 表示断言、夹具或运行失败，`2` 表示用法错误或请求帮助。不要只检查文件是否生成。
+
+| `--group` | 检查范围 |
+|---|---|
+| `a` | 冻结裁切、选区票号与重试、动作栏布局、卡片 PNG/OCR、主体蒙版、多块摘取、遮挡失败阻断 |
+| `b` | 最近确认框、撤销、容量预留与归还、缩略图回收、空闲与硬期限 |
+| `c` | 合成表格 OCR、列模板和修订号、手动修正、单位换算、严格与宽松 TSV |
+| `d` | 标题证据、授权与范围、缓存失效、加密分片重读、任务让位与取消 |
+| `e` | 48 kHz 时间映射、缺口、音轨角色、抽帧与语音采样计划、缺语音用途说明时拒绝 |
+| `g` | 测试密钥权限、加密往返、错钥拒绝 |
+
+配套定向测试：`swift test --package-path Packages/<包> --filter <套件> --no-parallel --disable-automatic-resolution`，分别使用 `SharedKit/PreferenceKeysIntelligenceTests`、`HistoryCore/DerivedInvalidationDoorTests`、`CaptureCore/EvidenceLeaseTests`、`LibraryCore/PublishedSegmentAccessTests`。设置搜索用 `EditorInteractionTests` scheme 加 `-only-testing:EditorInteractionTests/PreferencesSearchTests`。该目标中的 `LiftWorkspaceTestDouble` 只满足截图架编译依赖，不作为摘取行为的通过证据。
+
+**边界**：每组返回的是断言数，不是独立端到端用例数。`dropPassages()` 保留标题的测试不同于资料库的整库 `clear()`。合成图、临时密钥和假网关无法证明真实窗口离屏、目标 App 接受拖放、实景分割准确率、系统语音授权、播放器跳转、全库重建、商店交易或服务端结算。不要用真实用户数据或 `scripts/agent-test.sh` 替代本通道。
 
 ## 画布离屏渲染
 
@@ -142,4 +181,4 @@ ls -l ~/Movies/SnapGlass/Recordings/.SnapGlassSessions/
 
 快捷菜单的实时背景模糊与材质回退没有自动化测试：私有层树只能在已上屏的窗口里探测。本轮用隔离 spike 在 macOS 26.4.1 上验证了 `Backdrop` + `gaussianBlur`、`inputRadius` 读回 10/30/50、tint 均值差 <2%、移动背景两帧有差异；产品内仍由 `onCapability` 回退。默认关闭的同意键、关闭时随面板释放、降透明度不建模糊层都做了静态核对。该功能不再需要屏幕录制权限，因此“授权/拒绝/撤销”路径已不适用；实时模糊的真实观感、菜单自身是否入镜（录制排除仍由 `sharingType` 负责）、多显示器切换与两种回退材质在浅色/深色/彩色壁纸下的表现仍由用户人工验收。
 
-最后更新：2026-11-30
+最后更新：2026-12-14
