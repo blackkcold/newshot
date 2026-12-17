@@ -43,4 +43,11 @@ public final class PlusCompareRegistry: ObservableObject {
     public func install(_ entry: PlusCompareEntry?) {
         self.entry = entry
     }
+
+    /// Asks observers to re-read ``entry`` after an external entitlement/state
+    /// change. The extension owns the actual availability; the public core only
+    /// republishes so open review boards update immediately.
+    public func refreshAvailability() {
+        objectWillChange.send()
+    }
 }

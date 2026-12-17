@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import Testing
 
@@ -53,6 +54,22 @@ struct PlusAPITests {
         #expect(registry.entry?.isAvailable() == true)
         registry.install(nil)
         #expect(registry.entry == nil)
+    }
+
+    @Test func lifecycleEventNamesAreStable() {
+        #expect(PlusAppEvents.didFinishLaunching.rawValue == "com.snapglass.plus.didFinishLaunching")
+        #expect(PlusAppEvents.didBecomeActive.rawValue == "com.snapglass.plus.didBecomeActive")
+        #expect(PlusAppEvents.didOpenURL.rawValue == "com.snapglass.plus.didOpenURL")
+        #expect(PlusAppEvents.urlKey == "url")
+    }
+
+    @Test func compareRegistryRefreshPublishesChange() {
+        let registry = PlusCompareRegistry()
+        var changes = 0
+        let cancellable = registry.objectWillChange.sink { changes += 1 }
+        registry.refreshAvailability()
+        #expect(changes == 1)
+        withExtendedLifetime(cancellable) {}
     }
 
     @Test func extensionRegistryInstallsRegisteredExtensionsInOrder() {
