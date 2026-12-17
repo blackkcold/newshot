@@ -358,6 +358,7 @@ enum ScreenshotShelfAction {
     case beginInteraction
     case endInteraction
     case move(UUID, Int)
+    case lift(UUID)
     case beginKeyboardMode
 }
 

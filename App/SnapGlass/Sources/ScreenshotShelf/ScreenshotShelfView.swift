@@ -181,6 +181,15 @@ struct ScreenshotShelfView: View {
 
     private var endMenu: some View {
         Menu {
+            if LiftWorkspace.shared.hasContent {
+                Button {
+                    _ = LiftWorkspace.shared.showCurrent()
+                } label: {
+                    Label("Current Lift", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+                Divider()
+            }
+
             Button {
                 model.perform(.beginKeyboardMode)
             } label: {
@@ -341,6 +350,15 @@ struct ScreenshotShelfView: View {
     /// corner. The tongue has no such rail, so the same actions hang off a right-click.
     @ViewBuilder
     private var shelfMenu: some View {
+        if LiftWorkspace.shared.hasContent {
+            Button {
+                _ = LiftWorkspace.shared.showCurrent()
+            } label: {
+                Label("Current Lift", systemImage: "rectangle.portrait.and.arrow.right")
+            }
+            Divider()
+        }
+
         Button {
             model.perform(.beginKeyboardMode)
         } label: {
@@ -503,7 +521,8 @@ struct ScreenshotShelfView: View {
             },
             showsHanger: !layout.usesTongueSurface,
             railEmphasis: model.isPointerInside,
-            isInteractive: ghostCardID != card.captureID
+            isInteractive: ghostCardID != card.captureID,
+            onLift: { model.perform(.lift(card.captureID)) }
         )
         .overlay {
             if model.focusedCaptureID == card.captureID {

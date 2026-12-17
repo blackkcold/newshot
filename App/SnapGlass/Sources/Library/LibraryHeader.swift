@@ -30,6 +30,37 @@ struct LibraryHeader: View {
 
                 searchField
 
+                // The ordinary lookup is the default. This menu is the only way
+                // into the local index, and it never changes what the box does
+                // for anyone who leaves it alone.
+                Menu {
+                    Picker("Search in", selection: $viewModel.searchMode) {
+                        ForEach(LibrarySearchMode.allCases) { mode in
+                            Label(mode.label, systemImage: mode.systemImage).tag(mode)
+                        }
+                    }
+                } label: {
+                    Label(viewModel.searchMode.label, systemImage: viewModel.searchMode.systemImage)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Search titles or the content of this library")
+                .onChange(of: viewModel.searchMode) { _ in
+                    viewModel.searchModeChanged()
+                }
+
+                if viewModel.searchMode == .content {
+                    Button {
+                        viewModel.isShowingIndexSheet = true
+                    } label: {
+                        Image(systemName: "externaldrive.badge.checkmark")
+                            .frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Index status and rebuild range")
+                    .accessibilityLabel(Text("Index status"))
+                }
+
                 Menu {
                     Picker("Date", selection: $viewModel.filter.dateRange) {
                         Text("Any time").tag(LibraryDateRange.any)
@@ -143,7 +174,10 @@ struct LibraryHeader: View {
             .padding(.top, DS.Space.s10)
             .padding(.bottom, DS.Space.s7)
 
-            if viewModel.filter.isActive || !viewModel.searchText.isEmpty {
+            if viewModel.searchMode == .content
+                || viewModel.filter.isActive
+                || !viewModel.searchText.isEmpty
+            {
                 activeFilterChips
                     .padding(.horizontal, DS.Space.s12)
                     .padding(.bottom, DS.Space.s7)
@@ -185,13 +219,19 @@ struct LibraryHeader: View {
     /// only searchable while history stores it, which is off by default, so the
     /// default placeholder does not promise it.
     private var searchPlaceholder: LocalizedStringKey {
-        storesFullText
+        if viewModel.searchMode == .content {
+            return "Search inside this library"
+        }
+        return storesFullText
             ? "Search titles, apps, windows, tags and OCR text"
             : "Search titles, apps, windows and tags"
     }
 
     private var activeFilterChips: some View {
         HStack(spacing: 5) {
+            if viewModel.searchMode == .content {
+                chip(AppLocalization.string("This library"))
+            }
             if viewModel.filter.favouritesOnly {
                 chip("Favourites")
             }
@@ -251,6 +291,9 @@ struct LibraryHeader: View {
         }
         if viewModel.section == .recentlyDeleted {
             return AppLocalization.string("%@ items", String(viewModel.trashEntries.count))
+        }
+        if viewModel.searchMode == .content {
+            return viewModel.contentCountText
         }
         if count == total {
             return AppLocalization.string("%@ items", String(count))

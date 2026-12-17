@@ -68,6 +68,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: River boundary
+        run: bash scripts/check-river-boundary.sh
       - name: 仅文档改动，跳过
         if: needs.changes.outputs.code != 'true'
         run: echo "只有文档/站点改动，跳过 lint"

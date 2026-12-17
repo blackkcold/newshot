@@ -1,5 +1,6 @@
 import AppKit
 import CaptureCore
+import ImageIO
 import SharedKit
 
 @MainActor
@@ -148,6 +149,8 @@ extension ScreenshotShelfManager {
     func removeCards(for captureIDs: [UUID]) {
         for captureID in captureIDs {
             dragExportStore.invalidate(captureID: captureID)
+            // A lifted copy is a derived view of this card; losing the card revokes delivery.
+            LiftWorkspace.shared.invalidateSource(.shelf(captureID))
             historyPresentationKeys.removeValue(forKey: captureID)
             if let card = cardsByID.removeValue(forKey: captureID) {
                 cachedThumbnailBytes = max(0, cachedThumbnailBytes - (card.thumbnailData?.count ?? 0))
@@ -212,18 +215,74 @@ extension ScreenshotShelfManager {
             keyboardController.enter()
         case .expand:
             setMode(.expanded)
-        case .beginInteraction:
-            modeState.beginInteraction()
-            cancelCollapseTask()
-            cancelDwellTask()
-        case .endInteraction:
-            modeState.endInteraction(now: Date(), delay: Self.interactionResumeDelay)
-            scheduleCollapseIfNeeded()
-            refreshSystemStateAfterDragIfNeeded()
+        case .beginInteraction, .endInteraction:
+            handleInteraction(action)
         case .move(let captureID, let destination):
             state.move(captureID: captureID, to: destination)
             synchronizeCards()
             refreshPresentation()
+        case .lift(let captureID):
+            liftShelfCard(captureID)
+        }
+    }
+
+    private func handleInteraction(_ action: ScreenshotShelfAction) {
+        if case .beginInteraction = action {
+            modeState.beginInteraction()
+            cancelCollapseTask()
+            cancelDwellTask()
+        } else if case .endInteraction = action {
+            modeState.endInteraction(now: Date(), delay: Self.interactionResumeDelay)
+            scheduleCollapseIfNeeded()
+            refreshSystemStateAfterDragIfNeeded()
+        }
+    }
+
+    /// Hands the visible shelf version to the temporary lift surface.
+    ///
+    /// The shelf keeps its own plaintext export cache untouched: the lift card gets a decoded,
+    /// independent copy, and deleting or re-rendering the shelf card revokes it.
+    func liftShelfCard(_ captureID: UUID) {
+        guard FlowPreferences.shared.lift, cardsByID[captureID] != nil else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                guard let data = try await self.presentedData(for: captureID), !data.isEmpty else {
+                    self.reportFeedback(
+                        captureID: captureID,
+                        message: .localizedKey("Could not lift this screenshot"),
+                        isError: true
+                    )
+                    return
+                }
+                let image = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+                    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+                        return nil
+                    }
+                    return CGImageSourceCreateImageAtIndex(source, 0, nil)
+                }.value
+                guard let image else {
+                    self.reportFeedback(
+                        captureID: captureID,
+                        message: .localizedKey("Could not lift this screenshot"),
+                        isError: true
+                    )
+                    return
+                }
+                LiftWorkspace.shared.present(
+                    image,
+                    source: .shelf(captureID),
+                    seed: nil,
+                    collect: false,
+                    onReuse: { _ in }
+                )
+            } catch {
+                self.reportFeedback(
+                    captureID: captureID,
+                    message: .localizedKey("Could not lift this screenshot"),
+                    isError: true
+                )
+            }
         }
     }
 

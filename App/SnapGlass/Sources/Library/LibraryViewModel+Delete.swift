@@ -15,6 +15,10 @@ extension LibraryViewModel {
     func performDeleteSelection() async {
         let items = selectionItems
         guard !items.isEmpty else { return }
+        // Stop answering for these items before their originals move. Deleting
+        // must not depend on the index: a failure only makes it refuse to answer.
+        derived.invalidate(items)
+        evidence.stop()
         isBusy = true
         isShowingDeleteSheet = false
         defer { isBusy = false }
@@ -35,6 +39,7 @@ extension LibraryViewModel {
             }
             let deletedIDs = Set(screenshotsToDelete.map(\.id))
             screenshots.removeAll { deletedIDs.contains($0.id) }
+            unfilteredScreenshots.removeAll { deletedIDs.contains($0.id) }
         }
 
         for group in recordingsToDelete {
@@ -48,6 +53,7 @@ extension LibraryViewModel {
         selectedItemID = nil
         isInspectorPresented = false
         cancelSelection()
+        syncDerivedCorpus()
 
         if trashedScreenshots > 0 {
             showToast(

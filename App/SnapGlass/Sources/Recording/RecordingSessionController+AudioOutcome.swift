@@ -66,6 +66,16 @@ extension RecordingSessionController {
             if cancelRequested { outcomeState.beginSession() }
         }
         settleTerminal(wasSaved: saved, errorClass: errorClass)
+        if saved {
+            // A candidate only: the derived layer checks the published list again
+            // before it reads anything. The generation that finished is recorded
+            // here, before the terminal path clears it below.
+            announceFinishedProduct(
+                sessionID: result.sessionID,
+                kind: .audio,
+                generation: sessionGeneration
+            )
+        }
         updateStatus(audioStateMachine.legacyStatus)
         if saved, result.segmentCount > 0, !panelHiddenByUser, !RecordingHUDPreferences.isHidden(in: defaults) {
             if controlPanel == nil { controlPanel = makeControlPanel(on: NSScreen.main) }

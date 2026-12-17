@@ -137,6 +137,18 @@ final class SnapGlassApplicationDelegate: NSObject, NSApplicationDelegate {
         return continueTermination(sender: sender, viewModel: viewModel)
     }
 
+    /// Drops temporary capture state once termination is allowed.
+    ///
+    /// `LiftWorkspace` clears its own card and group on this same notification; this
+    /// covers the other half of the temporary path — a claim that a confirmed
+    /// capture is still being taken. A frozen copy must not outlive the session, and
+    /// a late callback must not install content while the process is going away.
+    func applicationWillTerminate(_ notification: Notification) {
+        // The agent channel owns its own report and never takes a transient capture.
+        guard !AgentMode.isActive else { return }
+        TransientCaptureCoordinator.shared.reset()
+    }
+
     private func promptForUnsavedAnnotations() -> EditorQuitChoice {
         let alert = NSAlert()
         alert.alertStyle = .warning

@@ -74,9 +74,79 @@ extension CaptureViewModel {
         mode: CaptureCore.CaptureMode,
         options: CaptureOptions
     ) async throws -> CaptureResult {
-        screenshotShelfManager.beginCaptureSuppression()
-        defer { screenshotShelfManager.endCaptureSuppression() }
+        // 所有静图入口的公共取帧点：先按令牌隐藏私密表面并确认离屏，
+        // 未证实就放弃这次采样，绝不「先拍一张再说」。
+        guard let lease = await acquireTransientSamplingLease() else {
+            throw CaptureError.captureFailed(
+                reason: "Private surfaces could not be hidden before sampling"
+            )
+        }
+        defer { releaseTransientSamplingLease(lease) }
         return try await captureOrchestrator.capture(mode: mode, options: options)
+    }
+
+    /// 常规模式隐藏截图架、临时表面与工作区，并确认它们确实离屏；仅开发者模式与
+    /// 「截图中显示本应用浮层」同时开启时，截图架允许留在画面中，临时表面、核对板等
+    /// 私密表面仍必须隐藏并校验。
+    ///
+    /// 单靠 `sharingType`、注册或固定延时都不算证明，所以这里读的是窗口实际与逻辑
+    /// `isVisible`。校验不通过就整体撤回，并把失败交给调用方。
+    func acquireTransientSamplingLease(
+        requiresIdlePointer: Bool = false
+    ) async -> TransientSamplingLease? {
+        dismissSnapshotFailureFeedback()
+        // Only a real native drag owns the pointer; ordinary clicks and
+        // double-clicks inside the selection overlay must never block capture.
+        let nativeDragActive =
+            LiftWorkspace.shared.activeDrag != nil
+            || screenshotShelfManager.dragOutController.isNativeDragSessionActive
+        guard
+            let suspension = TransientSurfaceRegistry.shared.suspend(
+                isNativeDragActive: nativeDragActive,
+                requiresIdlePointer: requiresIdlePointer
+            )
+        else { return nil }
+        LiftWorkspace.shared.suppress()
+        let shelfSuppression = screenshotShelfManager.beginCaptureSuppression()
+        // 让本次 orderOut 先落进当前事务，再读状态；这不是延时猜测。
+        await Task.yield()
+
+        let surfacesHidden =
+            TransientSurfaceRegistry.shared.verifyAllHidden()
+            && LiftWorkspace.shared.areSurfacesActuallyHidden
+        let shelfRejection = screenshotShelfManager.samplingSurfaceRejection(
+            privateSurfacesHidden: surfacesHidden
+        )
+        if let shelfRejection {
+            logger.warning("Transient sampling lease rejected: \(shelfRejection.logLabel)")
+            screenshotShelfManager.endCaptureSuppression(shelfSuppression)
+            LiftWorkspace.shared.resume()
+            TransientSurfaceRegistry.shared.resume(suspension)
+            return nil
+        }
+        return TransientSamplingLease(
+            suspension: suspension,
+            shelfSuppression: shelfSuppression
+        )
+    }
+
+    /// 释放一次采样租约；最后一个租约释放时才恢复表面。
+    func releaseTransientSamplingLease(_ lease: TransientSamplingLease) {
+        screenshotShelfManager.endCaptureSuppression(lease.shelfSuppression)
+        LiftWorkspace.shared.resume()
+        TransientSurfaceRegistry.shared.resume(lease.suspension)
+    }
+
+    /// 采样前无法确认私密表面离屏时的统一提示。
+    ///
+    /// 这时宁可不取图：一张把自己也拍进去的截图，比一次失败更难解释。
+    func presentPrivateSurfaceFailure() {
+        showToast(
+            message: AppLocalization.string(
+                "Could not hide the floating windows. Close them and try again."
+            ),
+            type: .error
+        )
     }
 
     private func editScreenshotShelfItem(captureID: UUID) {

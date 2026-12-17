@@ -5,7 +5,7 @@ import SharedKit
 
 extension AreaTrackingView {
     var isPinShortcutPhase: Bool {
-        phase == .selected
+        phase == .selected && purpose != .reuseSelection
     }
 
     /// 选区已可调整时直接置顶；动作栏与手柄无需先经过确认态。

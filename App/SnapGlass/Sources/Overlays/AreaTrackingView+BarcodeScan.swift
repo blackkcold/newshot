@@ -32,6 +32,8 @@ extension AreaTrackingView {
     /// - Parameter liveCapture: `true` 时重新截屏（「重新识别」，能拿到动画码的
     ///   最新帧）；`false` 时用遮罩弹出前的预截原图，无时差、无闪烁。
     func scanSelectedRegion(liveCapture: Bool = false) {
+        // 复用会话没有扫码入口：不取色、不扫码、不置顶。
+        guard purpose != .reuseSelection else { return }
         guard phase == .selected,
             selectionRect.width > 5, selectionRect.height > 5,
             !scanState.isScanning

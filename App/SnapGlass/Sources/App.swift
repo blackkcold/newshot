@@ -22,6 +22,24 @@ enum SnapGlassLauncher {
             application.run()
             return
         }
+
+        // Build-time injected extension startup, before `SnapGlassApp.main()`
+        // builds any scene. The public build uses the no-op entry; a linked
+        // closed extension installs its service and UI seams from there.
+        PlusRuntimeEntry.install()
+
+        // The derived store must exist before the first deletion: its
+        // invalidation door claims a row before the original file moves. The
+        // initializer writes nothing — no key, file or processing job exists
+        // until the user turns a switch on and something is processed.
+        _ = DerivedLibrary.shared
+
+        // Installs the speech gate's activation observer so revoking Speech
+        // Recognition in System Settings turns the stored choice off on the next
+        // activation, without the user ever opening Settings. Reading the current
+        // status does not prompt.
+        _ = SpeechRecognitionPermission.shared
+
         SnapGlassApp.main()
     }
 }
