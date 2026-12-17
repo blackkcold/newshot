@@ -14,6 +14,9 @@ struct LibraryInspector: View {
     @State private var titleDraft = ""
     @State private var tagsDraft = ""
     @State private var noteDraft = ""
+    @State private var showsTitleEvidence = false
+    @State private var titleEvidence: [DerivedHit] = []
+    @State private var isLoadingTitleEvidence = false
 
     var body: some View {
         ScrollView {
@@ -42,11 +45,23 @@ struct LibraryInspector: View {
             titleDraft = item.recordingGroup?.title ?? ""
             tagsDraft = item.recordingGroup?.tags.joined(separator: ", ") ?? ""
             noteDraft = item.recordingGroup?.note ?? ""
+            consumeTitleEvidenceRequest()
+        }
+        .onChange(of: viewModel.pendingTitleEvidenceItemID) { _ in
+            consumeTitleEvidenceRequest()
         }
         .onChange(of: item.id) { _ in
             titleDraft = item.recordingGroup?.title ?? ""
             tagsDraft = item.recordingGroup?.tags.joined(separator: ", ") ?? ""
             noteDraft = item.recordingGroup?.note ?? ""
+            showsTitleEvidence = false
+            titleEvidence = []
+            consumeTitleEvidenceRequest()
+        }
+        .onDisappear {
+            // Closing details ends the jump: the media lease must not outlive
+            // the surface that is playing it.
+            viewModel.evidence.stop()
         }
     }
 
@@ -95,15 +110,45 @@ struct LibraryInspector: View {
         switch item {
         case .screenshot(let entry):
             VStack(alignment: .leading, spacing: 3) {
-                Text(itemTitle(item))
-                    .font(DS.Typography.title)
-                    .lineLimit(2)
+                if libraryOverlayTitle(item) != nil {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Space.s6) {
+                        Text(itemTitle(item))
+                            .font(DS.Typography.title)
+                            .lineLimit(2)
+                        Spacer(minLength: 4)
+                        titleMenu(for: item)
+                    }
+                    nameOriginCaption
+                } else {
+                    Text(itemTitle(item))
+                        .font(DS.Typography.title)
+                        .lineLimit(2)
+                }
                 Text(entry.timestamp, format: .dateTime.year().month().day().hour().minute())
                     .font(DS.Typography.caption)
                     .foregroundStyle(.secondary)
             }
         case .recording(let group):
             VStack(alignment: .leading, spacing: 5) {
+                if let overlay = libraryOverlayTitle(item) {
+                    HStack(alignment: .firstTextBaseline, spacing: DS.Space.s6) {
+                        Text(overlay)
+                            .font(DS.Typography.title)
+                            .lineLimit(2)
+                            .textSelection(.enabled)
+                        Spacer(minLength: 4)
+                        titleMenu(for: item)
+                    }
+                    nameOriginCaption
+                } else {
+                    HStack(alignment: .firstTextBaseline) {
+                        Spacer(minLength: 0)
+                        titleMenu(for: item)
+                    }
+                }
+                if showsTitleEvidence {
+                    titleEvidenceSection
+                }
                 TextField("Recording name", text: $titleDraft)
                     .textFieldStyle(.roundedBorder)
                     .font(DS.Typography.body)
@@ -121,6 +166,172 @@ struct LibraryInspector: View {
                 .font(DS.Typography.caption)
                 .foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// One caption that tells the truth about the name above it.
+    ///
+    /// Only a live suggestion is presented as a suggestion and offers its
+    /// evidence. A name the user kept or typed is shown as theirs, with no
+    /// "why this name" pitch attached to it.
+    @ViewBuilder
+    private var nameOriginCaption: some View {
+        let source = libraryTitleSource(item)
+        HStack(spacing: 4) {
+            Image(systemName: source == .suggested ? "sparkles" : "pencil")
+                .font(.system(size: 8, weight: .semibold))
+            if source == .suggested {
+                Text("Suggested on this Mac")
+                Spacer(minLength: 4)
+                // Every label here is a literal key, so the four languages stay
+                // in one place when they are filled in.
+                if showsTitleEvidence {
+                    Button("Hide evidence") { toggleTitleEvidence() }
+                        .buttonStyle(.link)
+                } else {
+                    Button("Why this name") { toggleTitleEvidence() }
+                        .buttonStyle(.link)
+                }
+            } else {
+                Text("Your name, kept on this Mac")
+            }
+        }
+        .font(DS.Typography.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "View evidence / reset / stop suggesting" for one row's name.
+    ///
+    /// Nothing here writes a suggestion into the ordinary metadata file: the
+    /// only permanent name is the one the user types into the field above.
+    @ViewBuilder
+    private func titleMenu(for item: LibraryCore.LibraryItem) -> some View {
+        Menu {
+            if libraryTitleSource(item) == .suggested {
+                Button {
+                    toggleTitleEvidence()
+                } label: {
+                    Label("Why this name", systemImage: "text.quote")
+                }
+                Button {
+                    viewModel.keepSuggestedTitle(for: item)
+                } label: {
+                    Label("Keep this name", systemImage: "checkmark")
+                }
+                Divider()
+            }
+            if libraryOverlayTitle(item) != nil {
+                Button {
+                    Task { await viewModel.restoreDefaultTitle(for: item) }
+                } label: {
+                    Label("Reset name to date", systemImage: "arrow.uturn.backward")
+                }
+                Divider()
+            }
+            // Automatic naming is a switch, not a one-way door: whichever way
+            // it currently stands, the menu offers the other direction.
+            if LibraryDerivedBridge.allowsAutomaticTitle(item) {
+                Button {
+                    viewModel.stopAutomaticTitle(for: item)
+                } label: {
+                    Label("Don't suggest a name", systemImage: "hand.raised")
+                }
+            } else {
+                Button {
+                    viewModel.resumeAutomaticTitle(for: item)
+                } label: {
+                    Label("Resume automatic naming", systemImage: "arrow.clockwise")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 12))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Name options")
+        .accessibilityLabel(Text("Name options"))
+    }
+
+    /// What the current name was built from, inline in the panel.
+    ///
+    /// Inline on purpose: a second sheet over the details sheet is exactly the
+    /// presentation this window cannot do reliably, and the evidence belongs
+    /// next to the name it explains.
+    private var titleEvidenceSection: some View {
+        VStack(alignment: .leading, spacing: DS.Space.s4) {
+            if isLoadingTitleEvidence {
+                HStack(spacing: DS.Space.s6) {
+                    ProgressView().controlSize(.mini)
+                    Text("Looking for the words this name came from…")
+                }
+            } else if titleEvidence.isEmpty {
+                Text(
+                    """
+                    This name was put together on this Mac without text the library can quote back. \
+                    Nothing is sent anywhere.
+                    """
+                )
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(titleEvidence) { passage in
+                    titleEvidenceRow(passage)
+                }
+                Text("Times are inside the segment. Opening one keeps your filters.")
+            }
+        }
+        .font(DS.Typography.caption)
+        .foregroundStyle(.secondary)
+        .padding(DS.Space.s8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            Color(nsColor: .controlBackgroundColor),
+            in: RoundedRectangle(cornerRadius: DS.Corner.c6, style: .continuous)
+        )
+    }
+
+    private func titleEvidenceRow(_ passage: DerivedHit) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: DS.Space.s4) {
+                if let group = item.recordingGroup, let media = passage.passage {
+                    Text(libraryPassageLocation(media, in: group))
+                        .monospacedDigit()
+                }
+                Spacer(minLength: DS.Space.s4)
+                if passage.passage != nil {
+                    Button("Listen from here") {
+                        Task { await viewModel.openContentHit(passage, autoplay: true) }
+                    }
+                    .controlSize(.mini)
+                }
+            }
+            Text(passage.excerpt)
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Opens the inline evidence when another surface asked for it.
+    private func consumeTitleEvidenceRequest() {
+        guard viewModel.pendingTitleEvidenceItemID == item.id else { return }
+        viewModel.pendingTitleEvidenceItemID = nil
+        if !showsTitleEvidence {
+            toggleTitleEvidence()
+        }
+    }
+
+    private func toggleTitleEvidence() {
+        // Only a suggestion has candidates to explain.
+        guard libraryTitleSource(item) == .suggested else { return }
+        showsTitleEvidence.toggle()
+        guard showsTitleEvidence else { return }
+        isLoadingTitleEvidence = true
+        Task {
+            titleEvidence = await viewModel.derived.titleEvidence(for: item)
+            isLoadingTitleEvidence = false
         }
     }
 
@@ -309,7 +520,11 @@ struct LibraryInspector: View {
         }
         .padding(.top, DS.Space.s2)
     }
+}
 
+// MARK: - Metadata labels
+
+extension LibraryInspector {
     private func statusText(_ group: LibraryRecordingGroup) -> String {
         switch group.state {
         case .complete:
@@ -336,6 +551,7 @@ private struct LibraryInspectorPreview: View {
     let item: LibraryCore.LibraryItem
     @ObservedObject var viewModel: LibraryViewModel
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: NSImage?
     @State private var player: AVPlayer?
     @State private var audioPlayer: AVAudioPlayer?
@@ -345,23 +561,56 @@ private struct LibraryInspectorPreview: View {
         ZStack {
             Color(nsColor: .controlBackgroundColor)
 
-            switch item.mediaKind {
-            case .screenshot:
-                if let image {
-                    Image(nsImage: image)
-                        .resizable()
-                        .scaledToFit()
-                } else {
-                    placeholder(icon: "photo")
+            if viewModel.evidence.itemID == item.id,
+                viewModel.evidence.player != nil || viewModel.evidence.phase == .locating
+            {
+                // A search hit owns the surface while it is open: this is the
+                // segment the passage lives in, not the first file of the group.
+                LibraryEvidencePlayerView(evidence: viewModel.evidence)
+                    .padding(viewModel.evidence.isAudio ? DS.Space.s12 : 0)
+            } else {
+                switch item.mediaKind {
+                case .screenshot:
+                    if let image {
+                        GeometryReader { proxy in
+                            Image(nsImage: image)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: proxy.size.width, height: proxy.size.height)
+                                .overlay {
+                                    if let highlight = matchingHighlight {
+                                        LibraryEvidenceHighlightOverlay(
+                                            rect: highlight.rect,
+                                            imageSize: image.size,
+                                            containerSize: proxy.size,
+                                            reduceMotion: reduceMotion
+                                        )
+                                    }
+                                }
+                        }
+                    } else {
+                        placeholder(icon: "photo")
+                    }
+                case .video:
+                    if let player {
+                        VideoPlayer(player: player)
+                    } else {
+                        placeholder(icon: "play.rectangle")
+                    }
+                case .audio:
+                    audioPreview
                 }
-            case .video:
-                if let player {
-                    VideoPlayer(player: player)
-                } else {
-                    placeholder(icon: "play.rectangle")
-                }
-            case .audio:
-                audioPreview
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if let note = evidenceNote {
+                Text(note)
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, DS.Space.s6)
+                    .padding(.vertical, 3)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(DS.Space.s6)
             }
         }
         .task(id: item.id) {
@@ -370,6 +619,28 @@ private struct LibraryInspectorPreview: View {
         .onDisappear {
             player?.pause()
             audioPlayer?.stop()
+        }
+    }
+
+    private var matchingHighlight: LibraryScreenshotHighlight? {
+        guard let highlight = viewModel.evidence.highlight,
+            highlight.itemID == item.id
+        else { return nil }
+        return highlight
+    }
+
+    /// One short line about the jump: where it landed, or why it could not.
+    private var evidenceNote: String? {
+        guard viewModel.evidence.itemID == item.id else { return nil }
+        switch viewModel.evidence.phase {
+        case .failed(let reason), .unsupported(let reason):
+            return reason
+        case .positioned where matchingHighlight != nil:
+            return viewModel.evidence.locationText
+        case .playing:
+            return viewModel.evidence.locationText
+        default:
+            return nil
         }
     }
 

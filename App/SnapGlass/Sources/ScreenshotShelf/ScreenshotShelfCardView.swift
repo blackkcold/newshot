@@ -26,8 +26,18 @@ struct ScreenshotShelfCardView: View {
     /// Source-ghost cards keep the outer drag gesture but must not expose tap,
     /// context menu, or accessibility actions.
     var isInteractive: Bool = true
+    /// Sends the card to the temporary lift surface. Empty by default so ghosts and
+    /// showcase copies keep their old behavior.
+    var onLift: () -> Void = {}
 
     private var isLifted: Bool { isHovered && !isDragging }
+
+    /// The lift control only appears on a card that can hold a 28 pt action row without
+    /// covering the remove button. Narrow cards keep the context menu and accessibility action.
+    private var showsLiftButton: Bool {
+        FlowPreferences.shared.lift && isInteractive && isLifted && cardWidth >= 112
+            && cardHeight >= 88
+    }
 
     @ViewBuilder
     var body: some View {
@@ -55,6 +65,7 @@ struct ScreenshotShelfCardView: View {
             .accessibilityAction(named: Text("Move Right")) {
                 if canMoveRight { onMoveRight() }
             }
+            .accessibilityAction(named: Text("Lift")) { onLift() }
             .accessibilityAction(named: Text("Remove from Shelf")) { onRemove() }
     }
 
@@ -127,6 +138,40 @@ struct ScreenshotShelfCardView: View {
         .overlay(alignment: .bottomLeading) {
             feedback
         }
+        .overlay(alignment: .bottom) {
+            if showsLiftButton {
+                liftButton
+            }
+        }
+    }
+
+    /// One explicit, hit-tested action row. It is a real button, not a gesture on the image:
+    /// pressing it never starts the card's drag, and pressing the card keeps its old drag.
+    private var liftButton: some View {
+        Button(action: onLift) {
+            HStack(spacing: 4) {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.system(size: 9, weight: .semibold))
+                Text("Lift")
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(Color(nsColor: .windowBackgroundColor).opacity(0.94), in: Capsule())
+            .overlay {
+                Capsule()
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+            }
+            .shadow(color: .black.opacity(0.16), radius: 3, y: 1)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 6)
+        .padding(.horizontal, 6)
+        .fixedSize()
+        .help(Text("Lift this screenshot for temporary use"))
+        .accessibilityLabel(Text("Lift"))
     }
 
     @ViewBuilder
@@ -216,6 +261,11 @@ struct ScreenshotShelfCardView: View {
         Button(action: onShareAppearance) {
             Label("Beautify…", systemImage: "sparkles")
         }
+
+        Button(action: onLift) {
+            Label("Lift", systemImage: "rectangle.portrait.and.arrow.right")
+        }
+        .disabled(!FlowPreferences.shared.lift)
 
         Divider()
 

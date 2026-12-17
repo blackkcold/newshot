@@ -11,6 +11,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
     case shelf
     case recording
     case ocr
+    case intelligence
     case shortcuts
     case history
     /// Hidden from the sidebar unless Developer Mode is on.
@@ -26,6 +27,7 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .shelf: "Screenshot Shelf"
         case .recording: "Recording Settings"
         case .ocr: "OCR"
+        case .intelligence: "Intelligence"
         case .shortcuts: "Shortcuts"
         case .history: "Library"
         case .developer: "Developer"
@@ -40,12 +42,45 @@ enum PreferencesSection: String, CaseIterable, Identifiable {
         case .shelf: "rectangle.stack"
         case .recording: "record.circle"
         case .ocr: "text.viewfinder"
+        case .intelligence: "sparkles"
         case .shortcuts: "keyboard"
         case .history: "books.vertical"
         case .developer: "hammer"
         case .aboutAndUpdates: "info.circle"
         }
     }
+
+    /// How this page's glyph is coloured in the sidebar and the page header.
+    ///
+    /// Every other page keeps a quiet system colour; Intelligence is the one page
+    /// whose identity is carried by a gradient, because it is the only page whose
+    /// switches change what the app is allowed to do.
+    var iconStyle: PreferencesIconStyle {
+        switch self {
+        case .general: .tint(Color(nsColor: .systemGray))
+        case .capture: .tint(Color(nsColor: .systemBlue))
+        case .shelf: .tint(Color(nsColor: .systemPurple))
+        case .recording: .tint(Color(nsColor: .systemRed))
+        case .ocr: .tint(Color(nsColor: .systemGreen))
+        case .intelligence: .gradient(DS.Semantic.orbitAccent, Color(nsColor: .systemTeal))
+        case .shortcuts: .tint(Color(nsColor: .systemIndigo))
+        case .history: .tint(Color(nsColor: .systemOrange))
+        case .developer: .tint(Color(nsColor: .systemBrown))
+        case .aboutAndUpdates: .tint(Color(nsColor: .systemCyan))
+        }
+    }
+}
+
+/// The two ways a sidebar glyph is painted.
+///
+/// A system colour adapts to light and dark appearance on its own, which is what
+/// every page except Intelligence needs. Intelligence gets a two-stop gradient so
+/// the page that asks for new permissions is recognisable at a glance.
+enum PreferencesIconStyle {
+    /// One appearance-aware system colour.
+    case tint(Color)
+    /// A gradient drawn through the glyph.
+    case gradient(Color, Color)
 }
 
 struct PreferencesSidebarHeader: View {
@@ -105,9 +140,7 @@ struct PreferencesPageHeader: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: section.systemImage)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(.secondary)
+            sectionGlyph
                 .frame(width: 24, height: 24)
                 .accessibilityHidden(true)
 
@@ -120,5 +153,27 @@ struct PreferencesPageHeader: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
         .zIndex(1)
+    }
+
+    /// The same palette the sidebar uses, so a page keeps one identity across the
+    /// window instead of switching colour when it becomes the selected row.
+    @ViewBuilder private var sectionGlyph: some View {
+        switch section.iconStyle {
+        case let .tint(color):
+            Image(systemName: section.systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(color, color.opacity(0.5))
+        case let .gradient(first, second):
+            Image(systemName: section.systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(
+                    LinearGradient(
+                        colors: [first, second],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+        }
     }
 }

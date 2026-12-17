@@ -24,6 +24,7 @@ let package = Package(
         .library(name: "HistoryCore", targets: ["HistoryCore"]),
         .library(name: "LibraryCore", targets: ["LibraryCore"]),
         .library(name: "AutomationCore", targets: ["AutomationCore"]),
+        .library(name: "PlusAPI", targets: ["PlusAPI"]),
     ],
     dependencies: [
         .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "2.0.0")
@@ -140,5 +141,15 @@ let package = Package(
                 .enableUpcomingFeature("ExistentialAny"),
             ]
         ),
+        // MARK: - PlusAPI
+        .target(
+            name: "PlusAPI",
+            path: "Packages/PlusAPI/Sources",
+            swiftSettings: [
+                .enableUpcomingFeature("StrictConcurrency"),
+                .enableUpcomingFeature("ExistentialAny"),
+            ]
+        ),
+
     ]
 )

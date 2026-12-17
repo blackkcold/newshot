@@ -27,6 +27,9 @@ extension LibraryViewModel {
         recordingGroups = loadedSnapshot.groups
         sessionGroups = loadedSnapshot.sessionGroups
         offlineRoots = loadedSnapshot.offlineRoots
+        // The index is refreshed with the whole legal set after every load, not
+        // with whatever a filter happens to show.
+        syncDerivedCorpus()
         // Only a full, unfiltered load can tell the user that a whole source is
         // missing. A search that happens to match nothing must not show this.
         let hasSearch = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -101,6 +104,7 @@ extension LibraryViewModel {
 
     func refreshScreenshots() async {
         screenshots = await loadScreenshots()
+        syncDerivedCorpus()
         closeDetailsIfSelectionIsHidden()
     }
 
@@ -125,6 +129,10 @@ extension LibraryViewModel {
 
     func searchTextChanged() {
         searchTask?.cancel()
+        if searchMode == .content {
+            contentQueryChanged()
+            return
+        }
         searchTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
@@ -143,7 +151,12 @@ extension LibraryViewModel {
         isLoadingMoreScreenshots = true
         defer { isLoadingMoreScreenshots = false }
 
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // In content mode the words belong to the index, not to the ordinary
+        // history lookup, so a background refresh still loads an unfiltered page.
+        let query =
+            searchMode == .titles
+            ? searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            : ""
         do {
             let next: [HistoryEntry]
             if query.isEmpty {
@@ -159,8 +172,12 @@ extension LibraryViewModel {
                 )
             }
             screenshots.append(contentsOf: next)
+            if query.isEmpty {
+                unfilteredScreenshots.append(contentsOf: next)
+            }
             screenshotOffset += next.count
             screenshotHasMore = next.count == Self.screenshotPageSize
+            syncDerivedCorpus()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -172,7 +189,10 @@ extension LibraryViewModel {
             return []
         }
         do {
-            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let query =
+                searchMode == .titles
+                ? searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                : ""
             let page: [HistoryEntry]
             if query.isEmpty {
                 page = try await history.page(
@@ -188,6 +208,10 @@ extension LibraryViewModel {
             }
             screenshotOffset = page.count
             screenshotHasMore = page.count == Self.screenshotPageSize
+            if query.isEmpty {
+                // The unfiltered page is the corpus the index may see.
+                unfilteredScreenshots = page
+            }
             return page
         } catch {
             errorMessage = error.localizedDescription
@@ -201,44 +225,52 @@ extension LibraryViewModel {
         screenshots.map(LibraryCore.LibraryItem.screenshot) + recordingGroups.map(LibraryCore.LibraryItem.recording)
     }
 
+    /// Items the current section and filters keep, before any text query.
+    ///
+    /// The content search uses exactly this list as its scope, so a query can
+    /// never reach past what the left column, date, type and favourite filters
+    /// leave visible.
+    var scopeItems: [LibraryCore.LibraryItem] {
+        allItems.filter(matchesScope).sorted(by: sortComparator)
+    }
+
     var filteredItems: [LibraryCore.LibraryItem] {
+        // While the content surface is open, the typed words belong to the index
+        // and the rows come from the index too. The ordinary lookup is unchanged
+        // the moment the user switches back.
+        guard searchMode == .titles else { return scopeItems }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return
-            allItems
-            .filter { item in
-                switch section {
-                case .all:
-                    break
-                case .favourites:
-                    guard item.isFavourite else { return false }
-                case .screenshots:
-                    guard item.mediaKind == .screenshot else { return false }
-                case .audio:
-                    guard item.mediaKind == .audio else { return false }
-                case .video:
-                    guard item.mediaKind == .video else { return false }
-                case .colors, .recoverable, .recentlyDeleted:
-                    return false
-                }
+        guard !query.isEmpty else { return scopeItems }
+        return scopeItems.filter { $0.searchText.localizedCaseInsensitiveContains(query) }
+    }
 
-                // Duration and status only describe recordings. Passing `nil`
-                // for a screenshot skips those two criteria instead of treating
-                // it as a zero-length complete recording and filtering it out.
-                let group = item.recordingGroup
-                guard
-                    filter.matches(
-                        date: item.date,
-                        duration: group?.duration,
-                        status: group.map { $0.state.filterValue },
-                        isFavourite: item.isFavourite,
-                        locationPath: group?.roots.first?.path
-                    )
-                else { return false }
+    private func matchesScope(_ item: LibraryCore.LibraryItem) -> Bool {
+        switch section {
+        case .all:
+            break
+        case .favourites:
+            guard item.isFavourite else { return false }
+        case .screenshots:
+            guard item.mediaKind == .screenshot else { return false }
+        case .audio:
+            guard item.mediaKind == .audio else { return false }
+        case .video:
+            guard item.mediaKind == .video else { return false }
+        case .colors, .recoverable, .recentlyDeleted:
+            return false
+        }
 
-                guard !query.isEmpty else { return true }
-                return item.searchText.localizedCaseInsensitiveContains(query)
-            }
-            .sorted(by: sortComparator)
+        // Duration and status only describe recordings. Passing `nil` for a
+        // screenshot skips those two criteria instead of treating it as a
+        // zero-length complete recording and filtering it out.
+        let group = item.recordingGroup
+        return filter.matches(
+            date: item.date,
+            duration: group?.duration,
+            status: group.map { $0.state.filterValue },
+            isFavourite: item.isFavourite,
+            locationPath: group?.roots.first?.path
+        )
     }
 
     var daySections: [LibraryDaySection] {
@@ -298,19 +330,6 @@ extension LibraryViewModel {
             let right = itemTitle(rhs)
             let result = left.localizedStandardCompare(right)
             return result == .orderedSame ? lhs.date > rhs.date : result == .orderedAscending
-        }
-    }
-
-    private func itemTitle(_ item: LibraryCore.LibraryItem) -> String {
-        switch item {
-        case .screenshot(let entry):
-            return entry.sourceWindowTitle ?? entry.sourceAppName ?? AppLocalization.string("Screenshot")
-        case .recording(let group):
-            return group.title.isEmpty
-                ? (group.kind == .audio
-                    ? AppLocalization.string("Audio Recording")
-                    : AppLocalization.string("Screen Recording"))
-                : group.title
         }
     }
 }

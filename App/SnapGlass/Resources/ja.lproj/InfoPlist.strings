@@ -1,1 +1,2 @@
 "NSMicrophoneUsageDescription" = "マイクを含む録音ソースを選択した場合、または設定でマイクをテストする場合にのみ、NewShot はマイクを使用します。";
+"NSSpeechRecognitionUsageDescription" = "NewShot がこの Mac で音声認識を使うのは、設定でオンにしたうえで、名前を付けたり検索したりする録音に対してのみです。音声はアップロードされません。";

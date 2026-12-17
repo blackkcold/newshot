@@ -29,16 +29,32 @@ final class AreaTrackingView: NSView {
     private let onColorPicked: ((SampledColor) -> Void)?
     /// 重新截取选区（动作栏「重新识别」用）；`nil` 时只能读预截原图。
     let onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)?
+    /// 本次选区会话的身份。
+    let sessionID: UUID
+    /// 会话内的确认代次。
+    let generation: UInt64
+    /// 是否允许「摘取 / 收一组」：偏好开启、非录屏、且不是复用会话。
+    let allowsTransientCapture: Bool
+    /// 复用的几何种子（只有复用会话有）。
+    let reuseSeed: LiftSeed?
+    /// 「本组第 N 张」这类提示文案。
+    let reuseGroupLabel: String?
     var phase: Phase = .idle
-    private var startPoint: CGPoint?
+    /// 起框点；复用扩展也会清空它。
+    var startPoint: CGPoint?
     var selectionRect: CGRect = .zero
     var freeformPoints: [CGPoint] = []
-    private var dragAction: DragAction?
+    /// 当前拖动动作；复用扩展会设置与清空。
+    var dragAction: DragAction?
     /// 在选区外按下时先记住旧选区；没拖出有效新框就原样恢复，
     /// 避免动作栏常驻后一次误点就把选区清掉。
-    private var pendingPreviousSelection: (rect: CGRect, freeform: [CGPoint])?
+    var pendingPreviousSelection: (rect: CGRect, freeform: [CGPoint])?
     /// 动作栏贴靠方向在拖拽期间锁定，避免跨过阈值时上下跳。
-    private var actionBarAbove = false
+    var actionBarAbove = false
+    /// 选区内容版本；重新框选或改变形状时递增，票号据此换代。
+    var contentRevision: UInt64 = 0
+    /// 预置空框只装一次；布局完成后才能做坐标变换。
+    var didInstallReuseSeed = false
     var hoverPoint: CGPoint = .zero
     var hoverColor: SampledColor?
     /// 取色标签当前实际占用的矩形；夹取后可能翻到光标另一侧，
@@ -50,7 +66,10 @@ final class AreaTrackingView: NSView {
     /// does not allocate a new 1×1 CGContext on every mouse event.
     private var lastHoverSampleTime: TimeInterval = 0
     private var trackingAreaReference: NSTrackingArea?
+    private var clickDeferral = AreaSelectionClickDeferral()
     let actionBar = CaptureActionBarView(frame: .zero)
+    /// 复用会话的专用小栏；普通选区与录屏选区都不显示。
+    let reuseBar = ReuseActionBarView(frame: .zero)
 
     /// 选区条码识别的状态；变化时同步动作栏按钮与结果浮层。
     var scanState: ScanState = .idle {
@@ -72,7 +91,12 @@ final class AreaTrackingView: NSView {
         screen: NSScreen,
         capturedFrames: [CGDirectDisplayID: CGImage],
         onColorPicked: ((SampledColor) -> Void)?,
-        onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)? = nil
+        onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)? = nil,
+        sessionID: UUID = UUID(),
+        generation: UInt64 = 0,
+        allowsTransientCapture: Bool = false,
+        reuseSeed: LiftSeed? = nil,
+        reuseGroupLabel: String? = nil
     ) {
         self.style = style
         self.purpose = purpose
@@ -81,9 +105,15 @@ final class AreaTrackingView: NSView {
         self.capturedFrames = capturedFrames
         self.onColorPicked = onColorPicked
         self.onRecaptureRegion = onRecaptureRegion
+        self.sessionID = sessionID
+        self.generation = generation
+        self.allowsTransientCapture = allowsTransientCapture
+        self.reuseSeed = reuseSeed
+        self.reuseGroupLabel = reuseGroupLabel
         super.init(frame: frameRect)
 
         actionBar.isHidden = true
+        actionBar.allowsTransientActions = allowsTransientCapture && purpose == .capture
         // 浮层打开时 esc 只关浮层、↵ 复制识别内容；再按一次 esc 结束会话。
         actionBar.onCopy = { [weak self] in
             guard let self else { return }
@@ -96,7 +126,17 @@ final class AreaTrackingView: NSView {
         actionBar.onScan = { [weak self] in self?.scanSelectedRegion() }
         actionBar.onMockupCopy = { [weak self] in self?.completeSelection(action: .mockup) }
         actionBar.onMockupEdit = { [weak self] in self?.completeSelection(action: .mockupEdit) }
+        actionBar.onLift = { [weak self] in self?.completeSelection(action: .lift) }
+        actionBar.onCollectGroup = { [weak self] in self?.completeSelection(action: .collect) }
+        actionBar.onAskSelection = { [weak self] in self?.completeSelection(action: .askOnly) }
         addSubview(actionBar)
+
+        reuseBar.isHidden = true
+        reuseBar.onRedraw = { [weak self] in self?.beginReuseRedraw() }
+        reuseBar.onJoin = { [weak self] in self?.completeSelection(action: .collect) }
+        reuseBar.onCancel = { [weak self] in self?.onSelectionComplete?(nil) }
+        addSubview(reuseBar)
+
         configureBarcodePanel()
     }
 
@@ -105,14 +145,18 @@ final class AreaTrackingView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func layout() {
         super.layout()
         positionActionBar()
+        positionReuseBar()
         positionBarcodePanel()
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        installReuseSeedIfNeeded()
         window?.makeFirstResponder(self)
         hoverPoint = window?.mouseLocationOutsideOfEventStream ?? .zero
     }
@@ -132,6 +176,10 @@ final class AreaTrackingView: NSView {
 
     override func cursorUpdate(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if !reuseBar.isHidden, reuseBar.frame.contains(point) {
+            NSCursor.arrow.set()
+            return
+        }
         guard phase == .selected, style == .rectangle else {
             NSCursor.crosshair.set()
             return
@@ -164,9 +212,14 @@ final class AreaTrackingView: NSView {
         hoverPoint = point
 
         let now = ProcessInfo.processInfo.systemUptime
-        if now - lastHoverSampleTime >= 1.0 / 30.0 {
-            lastHoverSampleTime = now
-            hoverColor = sampleColor(at: point)
+        if purpose != .reuseSelection {
+            if now - lastHoverSampleTime >= 1.0 / 30.0 {
+                lastHoverSampleTime = now
+                hoverColor = sampleColor(at: point)
+            }
+        } else if hoverColor != nil {
+            // 复用会话没有取色：不采样、不画色值标签。
+            hoverColor = nil
         }
         updateHoverLabelRect()
 
@@ -221,16 +274,48 @@ final class AreaTrackingView: NSView {
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         hoverPoint = point
+        clickDeferral.cancel()
+
+        if !reuseBar.isHidden, reuseBar.frame.contains(point) {
+            // Resolve on mouseUp: closing the overlay during mouseDown leaks
+            // the release to the app underneath and starts capture mid-press.
+            if let button = reuseBar.hitButton(at: reuseBar.convert(point, from: self)) {
+                clickDeferral.deferClick(
+                    .reuseBar,
+                    targetFrame: button.convert(button.bounds, to: self)
+                )
+            }
+            return
+        }
+
+        if purpose == .reuseSelection {
+            handleReuseMouseDown(at: point)
+            return
+        }
 
         if phase == .selected {
-            if actionBar.frame.contains(point) {
-                _ = actionBar.performAction(at: actionBar.convert(point, from: self))
+            if !actionBar.isHidden, actionBar.frame.contains(point) {
+                // 事件偶尔会绕过按钮落到遮罩；按坐标补派也要等到鼠标抬起，
+                // 既保持与 NSButton 相同的点击语义，也不在按住鼠标时取帧。
+                if let button = actionBar.hitButton(at: actionBar.convert(point, from: self)) {
+                    clickDeferral.deferClick(
+                        .actionBar,
+                        targetFrame: button.convert(button.bounds, to: self)
+                    )
+                }
                 return
             }
             // 卡片内的点击永远不算「点空白」：事件偶尔会绕过控件落到这里，
             // 按坐标补派一次，避免一次正文点击把结果浮层整个关掉。
             if !barcodePanel.isHidden, barcodePanel.frame.contains(point) {
-                _ = barcodePanel.handleClick(at: barcodePanel.convert(point, from: self))
+                if let frame = barcodePanel.fallbackHitFrame(
+                    at: barcodePanel.convert(point, from: self)
+                ) {
+                    clickDeferral.deferClick(
+                        .barcodePanel,
+                        targetFrame: barcodePanel.convert(frame, to: self)
+                    )
+                }
                 return
             }
             // 点空白先收浮层，动作栏与选区留在原处。
@@ -242,7 +327,7 @@ final class AreaTrackingView: NSView {
             if event.clickCount == 2, style == .rectangle,
                 selectionRect.contains(point), hitHandle(at: point) == nil
             {
-                completeSelection(action: .copy)
+                clickDeferral.deferClick(.doubleClickCopy, targetFrame: selectionRect)
                 return
             }
             if style == .rectangle {
@@ -271,7 +356,7 @@ final class AreaTrackingView: NSView {
             updateAdjustedSelection(action: dragAction, current: point)
             // 选区一变，已有的条码结果就失效了。
             if dismissBarcodePanel() { needsDisplay = true }
-            positionActionBar(keepingSide: true)
+            positionActiveBar(keepingSide: true)
         } else if phase == .drawing {
             if style == .freeform {
                 if let last = freeformPoints.last, hypot(point.x - last.x, point.y - last.y) >= 2 {
@@ -288,6 +373,24 @@ final class AreaTrackingView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let deferred = clickDeferral.resolve(point: point) {
+            dragAction = nil
+            startPoint = nil
+            needsDisplay = true
+            switch deferred {
+            case .actionBar:
+                _ = actionBar.performAction(at: actionBar.convert(point, from: self))
+            case .reuseBar:
+                _ = reuseBar.performAction(at: reuseBar.convert(point, from: self))
+            case .barcodePanel:
+                _ = barcodePanel.handleClick(at: barcodePanel.convert(point, from: self))
+            case .doubleClickCopy:
+                completeSelection(action: .copy)
+            }
+            return
+        }
+
         defer {
             dragAction = nil
             startPoint = nil
@@ -296,7 +399,7 @@ final class AreaTrackingView: NSView {
 
         if dragAction != nil {
             // 结束移动/缩放：动作栏重新选边贴靠，光标回到手柄/框内语义。
-            positionActionBar()
+            finishAdjustingSelection()
             cursorUpdate(with: event)
             return
         }
@@ -305,20 +408,14 @@ final class AreaTrackingView: NSView {
 
         if style == .freeform {
             guard freeformPoints.count >= 3 else {
-                if !restorePendingSelection() { resetSelection() }
+                discardIncompleteDrawing()
                 return
             }
             selectionRect = boundingRect(for: freeformPoints)
         }
 
         guard selectionRect.width > 5, selectionRect.height > 5 else {
-            // 在已有选区外点了一下但没拖出新框：恢复原选区，不当作取消。
-            if restorePendingSelection() { return }
-            if onColorPicked != nil {
-                pickColorAndFinish(at: hoverPoint)
-            } else {
-                resetSelection()
-            }
+            discardIncompleteDrawing()
             return
         }
 
@@ -328,11 +425,36 @@ final class AreaTrackingView: NSView {
             return
         }
         phase = .selected
+        contentRevision += 1
         showActionBar()
     }
 
+    /// 结束一次移动/缩放。
+    private func finishAdjustingSelection() {
+        positionActiveBar()
+        guard purpose == .reuseSelection else { return }
+        contentRevision += 1
+        syncReuseBarAvailability()
+    }
+
+    /// 松手时没画成有效框：恢复旧框，或退回待画。
+    private func discardIncompleteDrawing() {
+        if purpose == .reuseSelection {
+            // 复用会话只保留既有框；没有旧框就停在待画，不改成普通截图。
+            if !restorePendingSelection() { syncReuseBarAvailability() }
+            return
+        }
+        // 在已有选区外点了一下但没拖出新框：恢复原选区，不当作取消。
+        if restorePendingSelection() { return }
+        if onColorPicked != nil {
+            pickColorAndFinish(at: hoverPoint)
+        } else {
+            resetSelection()
+        }
+    }
+
     /// 从「已选」状态在空白处重新起框；先记住旧框，空点一下可恢复。
-    private func beginNewSelection(at point: CGPoint) {
+    func beginNewSelection(at point: CGPoint) {
         pendingPreviousSelection =
             selectionRect.isEmpty || onColorPicked != nil
             ? nil
@@ -343,7 +465,13 @@ final class AreaTrackingView: NSView {
         freeformPoints = style == .freeform ? [point] : []
         dragAction = nil
         hoveredHandle = nil
+        contentRevision += 1
         actionBar.isHidden = true
+        if purpose == .reuseSelection {
+            // 专用小栏留在原处，但在新框画成之前不能「加入本组」。
+            reuseBar.canJoin = false
+            positionReuseBar()
+        }
         needsDisplay = true
     }
 
@@ -370,6 +498,7 @@ final class AreaTrackingView: NSView {
     /// Catches the pin shortcut when the event carries key-equivalent modifiers
     /// (⌘ / ⌃ / ⌥), which AppKit resolves before dispatching `keyDown`.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard purpose != .reuseSelection else { return super.performKeyEquivalent(with: event) }
         if handleScanCommand(event) { return true }
         guard PinSelectionShortcut.matches(event: event), isPinShortcutPhase else {
             return super.performKeyEquivalent(with: event)
@@ -384,6 +513,9 @@ final class AreaTrackingView: NSView {
             handleEscapeKey()
         case 36, 76:
             handleReturnKey()
+        case 48:
+            if handleTabKey(event) { return }
+            super.keyDown(with: event)
         case 123, 124, 125, 126:
             if nudgeSelection(with: event) { return }
             super.keyDown(with: event)
@@ -391,15 +523,32 @@ final class AreaTrackingView: NSView {
             handleDefaultKey(event)
         }
     }
+}
 
+// MARK: - Selection confirmation
+
+extension AreaTrackingView {
     /// 松手即出栏；动作栏与手柄同时在线，不再有单独的确认态。
     private func showActionBar() {
-        guard purpose == .capture,
-            phase == .selected,
+        guard phase == .selected,
             selectionRect.width > 5,
             selectionRect.height > 5
         else { return }
         hoveredHandle = nil
+
+        if purpose == .reuseSelection {
+            reuseBar.isHidden = false
+            reuseBar.canJoin = true
+            if reuseBar.hint == nil {
+                reuseBar.hint = reuseGroupLabel
+            }
+            positionReuseBar()
+            window?.makeFirstResponder(self)
+            needsDisplay = true
+            return
+        }
+
+        guard purpose == .capture else { return }
         actionBar.isHidden = false
         actionBar.updatePinShortcutHint()
         positionActionBar()
@@ -409,11 +558,19 @@ final class AreaTrackingView: NSView {
     }
 
     func completeSelection(action: AreaCaptureAction) {
-        guard purpose == .capture,
+        guard purpose == .capture || purpose == .reuseSelection,
             phase == .selected,
             selectionRect.width > 5,
             selectionRect.height > 5
         else { return }
+
+        if purpose == .reuseSelection {
+            // 复用会话只有一条出口：明确「加入本组」。Return、双击、普通发布都不派发。
+            guard action == .collect else { return }
+        } else if action.transientIntent != nil, !allowsTransientCapture {
+            return
+        }
+
         dismissBarcodePanel()
         onSelectionComplete?(makeSelectionResult(action: action))
     }
@@ -432,15 +589,30 @@ final class AreaTrackingView: NSView {
             normalizedPath = nil
         }
         let rects = selectionRects()
+        let displayID =
+            screen.deviceDescription[
+                NSDeviceDescriptionKey("NSScreenNumber")
+            ] as? CGDirectDisplayID
+        // 票号绑定本次会话、当前代次与屏幕几何；取图侧据此拒绝迟到的成片。
+        let ticket = displayID.map { displayID in
+            SelectionTicket(
+                sessionID: sessionID,
+                displayID: displayID,
+                generation: action.transientIntent == nil
+                    ? generation
+                    : TransientCaptureCoordinator.shared.nextGeneration(),
+                geometryRevision: DisplayGeometry.currentRevision(),
+                contentRevision: contentRevision
+            )
+        }
         return .capture(
             AreaCaptureSelectionResult(
                 screenRect: rects.quartz,
                 appKitRect: rects.appKit,
-                displayID: screen.deviceDescription[
-                    NSDeviceDescriptionKey("NSScreenNumber")
-                ] as? CGDirectDisplayID,
+                displayID: displayID,
                 normalizedPath: normalizedPath,
-                action: action
+                action: action,
+                ticket: ticket
             ))
     }
 
@@ -459,197 +631,6 @@ final class AreaTrackingView: NSView {
             )
         )
     }
-
-    private func positionActionBar(keepingSide: Bool = false) {
-        guard !actionBar.isHidden, !selectionRect.isEmpty else { return }
-
-        let fittingSize = actionBar.fittingSize
-        let size = CGSize(width: max(fittingSize.width, 400), height: max(fittingSize.height, 44))
-        let margin: CGFloat = DS.Space.s12
-        let inset: CGFloat = DS.Space.s8
-        let proposedX = selectionRect.midX - size.width / 2
-        let originX = min(
-            max(proposedX, bounds.minX + inset),
-            bounds.maxX - size.width - inset
-        )
-
-        let belowFits = selectionRect.minY - size.height - margin >= bounds.minY + inset
-        let aboveFits = selectionRect.maxY + margin + size.height <= bounds.maxY - inset
-        if !keepingSide {
-            if belowFits {
-                actionBarAbove = false
-            } else if aboveFits {
-                actionBarAbove = true
-            }
-        }
-
-        let originY: CGFloat
-        if !keepingSide && !belowFits && !aboveFits {
-            originY = bounds.midY - size.height / 2
-        } else {
-            originY =
-                actionBarAbove
-                ? selectionRect.maxY + margin
-                : selectionRect.minY - size.height - margin
-        }
-        let clampedY = min(
-            max(originY, bounds.minY + inset),
-            max(bounds.minY + inset, bounds.maxY - size.height - inset)
-        )
-
-        actionBar.frame = CGRect(origin: CGPoint(x: originX, y: clampedY), size: size)
-        positionBarcodePanel()
-    }
-
-    private func resetSelection() {
-        pendingPreviousSelection = nil
-        dismissBarcodePanel()
-        actionBar.isHidden = true
-        hoveredHandle = nil
-        phase = .idle
-        selectionRect = .zero
-        freeformPoints = []
-    }
-
-    private func hitHandle(at point: CGPoint) -> ResizeHandle? {
-        handlePoints().first { _, center in
-            CGRect(
-                x: center.x - DS.Hit.handle / 2,
-                y: center.y - DS.Hit.handle / 2,
-                width: DS.Hit.handle,
-                height: DS.Hit.handle
-            ).contains(point)
-        }?.key
-    }
-
-    private func updateAdjustedSelection(action: DragAction, current: CGPoint) {
-        switch action {
-        case .move(let initial, let start):
-            let deltaX = min(max(current.x - start.x, bounds.minX - initial.minX), bounds.maxX - initial.maxX)
-            let deltaY = min(max(current.y - start.y, bounds.minY - initial.minY), bounds.maxY - initial.maxY)
-            selectionRect = initial.offsetBy(dx: deltaX, dy: deltaY)
-        case .resize(let handle, let initial, _):
-            var minX = initial.minX
-            var maxX = initial.maxX
-            var minY = initial.minY
-            var maxY = initial.maxY
-            let point = current.clamped(to: bounds)
-            if [.topLeft, .left, .bottomLeft].contains(handle) { minX = min(point.x, maxX - 5) }
-            if [.topRight, .right, .bottomRight].contains(handle) { maxX = max(point.x, minX + 5) }
-            if [.bottomLeft, .bottom, .bottomRight].contains(handle) { minY = min(point.y, maxY - 5) }
-            if [.topLeft, .top, .topRight].contains(handle) { maxY = max(point.y, minY + 5) }
-            selectionRect = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-        }
-    }
-}
-
-extension AreaTrackingView {
-    private func boundingRect(for points: [CGPoint]) -> CGRect {
-        guard let first = points.first else { return .zero }
-        return points.dropFirst().reduce(CGRect(origin: first, size: .zero)) { rect, point in
-            rect.union(CGRect(origin: point, size: .zero))
-        }
-    }
-    /// 将当前选区同时映射为 AppKit 全局点矩形与 Quartz 全局矩形。
-    ///
-    /// AppKit 矩形直接透传用于置顶面板（面板 frame 即 AppKit 点坐标），
-    /// Quartz 矩形仅用于截图裁剪路径。
-    func selectionRects() -> (appKit: CGRect, quartz: CGRect) {
-        guard let window else { return (selectionRect, selectionRect) }
-        let windowRect = convert(selectionRect, to: nil)
-        let appKitRect = window.convertToScreen(windowRect)
-        let center = CGPoint(x: appKitRect.midX, y: appKitRect.midY)
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }),
-            let displayID = screen.deviceDescription[
-                NSDeviceDescriptionKey("NSScreenNumber")
-            ] as? CGDirectDisplayID
-        else {
-            return (appKitRect, appKitRect)
-        }
-
-        let quartz =
-            ScreenCoordinateGeometry.quartzRect(
-                from: appKitRect,
-                appKitScreenFrame: screen.frame,
-                quartzScreenFrame: CGDisplayBounds(displayID)
-            ) ?? appKitRect
-        return (appKitRect, quartz)
-    }
-
-    func freeformPath() -> CGPath {
-        let path = CGMutablePath()
-        guard let first = freeformPoints.first else { return path }
-        path.move(to: first)
-        for point in freeformPoints.dropFirst() { path.addLine(to: point) }
-        if phase == .selected { path.closeSubpath() }
-        return path
-    }
-
-    func handlePoints() -> [ResizeHandle: CGPoint] {
-        [
-            .topLeft: CGPoint(x: selectionRect.minX, y: selectionRect.maxY),
-            .top: CGPoint(x: selectionRect.midX, y: selectionRect.maxY),
-            .topRight: CGPoint(x: selectionRect.maxX, y: selectionRect.maxY),
-            .right: CGPoint(x: selectionRect.maxX, y: selectionRect.midY),
-            .bottomRight: CGPoint(x: selectionRect.maxX, y: selectionRect.minY),
-            .bottom: CGPoint(x: selectionRect.midX, y: selectionRect.minY),
-            .bottomLeft: CGPoint(x: selectionRect.minX, y: selectionRect.minY),
-            .left: CGPoint(x: selectionRect.minX, y: selectionRect.midY),
-        ]
-    }
-
-    private func handleEscapeKey() {
-        // 动作栏常驻后不再有「退回上一态」；Esc 一次收掉整个截图会话。
-        if dismissBarcodePanel() { return }
-        onSelectionComplete?(nil)
-    }
-
-    private func handleReturnKey() {
-        guard phase == .selected else { return }
-        if copyFirstScanPayload() { return }
-        completeSelection(action: .copy)
-    }
-
-    private func handleDefaultKey(_ event: NSEvent) {
-        if handleScanShortcut(event) { return }
-        if PinSelectionShortcut.matches(event: event), isPinShortcutPhase {
-            performPinShortcut()
-            return
-        }
-        if phase == .selected,
-            event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
-            let character = event.charactersIgnoringModifiers?.lowercased()
-        {
-            if character == "e" {
-                completeSelection(action: .edit)
-                return
-            }
-            if character == "b" {
-                completeSelection(action: .mockup)
-                return
-            }
-        }
-        super.keyDown(with: event)
-    }
-
-    /// Moves the rectangle selection with the arrow keys (1 pt, 10 pt with
-    /// Shift). Returns false when the event should fall through to AppKit.
-    private func nudgeSelection(with event: NSEvent) -> Bool {
-        guard style == .rectangle, phase == .selected, !selectionRect.isEmpty else {
-            return false
-        }
-        let step: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-        let deltaX: CGFloat = event.keyCode == 123 ? -step : event.keyCode == 124 ? step : 0
-        let deltaY: CGFloat = event.keyCode == 125 ? -step : event.keyCode == 126 ? step : 0
-        let maxX = max(bounds.minX, bounds.maxX - selectionRect.width)
-        let maxY = max(bounds.minY, bounds.maxY - selectionRect.height)
-        selectionRect.origin.x = min(max(selectionRect.origin.x + deltaX, bounds.minX), maxX)
-        selectionRect.origin.y = min(max(selectionRect.origin.y + deltaY, bounds.minY), maxY)
-        positionActionBar()
-        needsDisplay = true
-        return true
-    }
-
 }
 
 extension AreaTrackingView.ResizeHandle {

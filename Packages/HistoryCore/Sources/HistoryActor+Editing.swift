@@ -23,6 +23,9 @@ extension HistoryActor {
         }
         // Verify the recovery copy before offering a reversible replacement.
         _ = try cryptoService.decrypt(Data(contentsOf: originalURL))
+        // A derived record describes the previous pixels and text; hide it before
+        // the new revision becomes visible.
+        invalidateDerivedData(for: [id], reason: .imageRevision)
         let revision = UUID()
         let imageURL = mediaURL(for: id, revision: revision, thumbnail: false)
         let thumbURL = mediaURL(for: id, revision: revision, thumbnail: true)
@@ -83,6 +86,9 @@ extension HistoryActor {
             throw HistoryError.entryNotFound(id: id)
         }
         guard entry.canRestoreOriginal else { return }
+        // Restoring replaces the pixels and clears the text the derived record was
+        // built from, so the record is hidden first.
+        invalidateDerivedData(for: [id], reason: .restoreOriginal)
         let originalURL = mediaURL(for: id, revision: nil, thumbnail: false)
         let data = try cryptoService.decrypt(Data(contentsOf: originalURL))
         let thumbnailURL = mediaURL(for: id, revision: nil, thumbnail: true)

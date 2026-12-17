@@ -72,6 +72,9 @@ public final class CaptureViewModel: ObservableObject {
     @Published public var toastMessage: ToastMessage?
     private let toastDeduplicator = ToastDeduplicator()
 
+    /// Floating failure feedback for static snapshot failures.
+    var snapshotFailurePanel: SnapshotFailurePanel?
+
     /// Whether a manual scrolling capture session is active.
     @Published public internal(set) var isScrollCaptureActive = false
 

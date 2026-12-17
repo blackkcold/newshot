@@ -5,7 +5,15 @@ import SwiftUI
 
 // MARK: - Helpers
 
+/// Effective row title: the name the user wrote, then a valid on-device
+/// suggestion, then the type and date description.
+///
+/// `libraryOverlayTitle` already applies that order inside the derived layer, so
+/// a suggestion can never cover a name the user typed and is never copied into
+/// the ordinary metadata file.
+@MainActor
 func itemTitle(_ item: LibraryCore.LibraryItem) -> String {
+    if let overlay = libraryOverlayTitle(item) { return overlay }
     switch item {
     case .screenshot(let entry):
         return entry.sourceWindowTitle
@@ -19,6 +27,7 @@ func itemTitle(_ item: LibraryCore.LibraryItem) -> String {
     }
 }
 
+@MainActor
 func rowSubtitle(_ item: LibraryCore.LibraryItem) -> String {
     switch item {
     case .screenshot(let entry):
@@ -39,6 +48,7 @@ func rowSubtitle(_ item: LibraryCore.LibraryItem) -> String {
     }
 }
 
+@MainActor
 func cardSubtitle(_ item: LibraryCore.LibraryItem) -> String {
     switch item {
     case .screenshot(let entry):
@@ -51,6 +61,7 @@ func cardSubtitle(_ item: LibraryCore.LibraryItem) -> String {
     }
 }
 
+@MainActor
 func libraryAccessibilityLabel(_ item: LibraryCore.LibraryItem) -> String {
     switch item {
     case .screenshot(let entry):

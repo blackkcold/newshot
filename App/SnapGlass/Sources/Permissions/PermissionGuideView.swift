@@ -79,11 +79,11 @@ struct PermissionGuideView: View {
     // MARK: - UI
 
     private var permissionCard: some View {
-        VStack(spacing: 20) {
-            Spacer()
+        VStack(spacing: 14) {
+            Spacer(minLength: 0)
 
             // 图标：与关于页、Dock 使用同一枚应用图标表示 SnapGlass 身份。
-            AppIdentityMark(size: 72)
+            AppIdentityMark(size: 64)
 
             // 标题
             Text("Screen Capture Required")
@@ -94,7 +94,7 @@ struct PermissionGuideView: View {
             Text("Screen Recording permission allows screenshots, OCR, and screen recording.")
                 .multilineTextAlignment(.center)
                 .foregroundColor(.secondary)
-                .padding(.horizontal, 24)
+                .padding(.horizontal, 12)
 
             // 状态指示
             switch permissionState {
@@ -108,13 +108,55 @@ struct PermissionGuideView: View {
                 grantedSection
             }
 
-            Spacer()
+            // 同轮说明：同意系统权限不等于同意分析。建议是本机独立开关，
+            // 默认关闭，只在设置里由用户自己打开，不在这里捆绑勾选。
+            suggestionDisclosure
+
+            Spacer(minLength: 0)
         }
-        .padding(32)
-        .frame(width: 400, height: 360)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
+        .frame(width: 400, height: 470)
         .background(.regularMaterial)
         .cornerRadius(16)
         .shadow(radius: 8)
+    }
+
+    /// Names the separate choice in the same round as the screen permission.
+    ///
+    /// It deliberately carries no switch: consent belongs in one place, and a
+    /// second copy here would let the two disagree after a revocation.
+    private var suggestionDisclosure: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(DS.Semantic.orbitAccent)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Suggestions are a separate choice")
+                    .font(.caption.weight(.semibold))
+
+                Text(
+                    LocalizedStringKey(
+                        "Allowing screen capture does not let NewShot analyse anything. "
+                            + "Suggestions for this Mac stay off until you turn them on in "
+                            + "Settings › Intelligence, and every option there is its own switch."
+                    )
+                )
+                .font(.caption2)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(
+            DS.Semantic.orbitAccent.opacity(0.08),
+            in: RoundedRectangle(cornerRadius: DS.Corner.c8, style: .continuous)
+        )
+        .accessibilityElement(children: .combine)
     }
 
     /// 操作按钮组

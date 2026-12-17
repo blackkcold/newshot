@@ -42,6 +42,13 @@ public actor RecordingSessionLedger {
     let readOnly: Bool
     var state = LedgerState()
     var leases: [UUID: PreviewLease] = [:]
+    /// Short-lived evidence leases over published products, keyed by lease ID.
+    ///
+    /// They live beside the preview leases so one actor owns every claim on the
+    /// session's media, but they are a separate map: a preview lease only promises
+    /// the media is non-empty, while an evidence lease binds the segment's real
+    /// role, container track and time base.
+    var evidenceLeases: [UUID: EvidenceLease] = [:]
 
     /// Opens a ledger, replaying the session journal when one exists.
     ///

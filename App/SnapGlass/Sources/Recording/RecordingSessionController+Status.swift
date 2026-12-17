@@ -13,6 +13,10 @@ extension RecordingSessionController {
     func updateStatus(_ status: RecordingSessionStatus) {
         self.status = status
         onStatusChange?(status)
+        // Derived background work shares the encoders and disks with capture, so
+        // it pauses for every busy status and resumes on idle.
+        let pausesDerivedWork = Self.pausesDerivedWork(status)
+        Task { await DerivedWorkGate.shared.setRecordingActive(pausesDerivedWork) }
         guard !panelHiddenByUser else {
             logSuppressedHUDUpdate(status)
             return

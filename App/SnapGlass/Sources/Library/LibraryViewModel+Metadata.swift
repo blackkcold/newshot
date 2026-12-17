@@ -80,6 +80,11 @@ extension LibraryViewModel {
         if let index = recordingGroups.firstIndex(where: { $0.id == group.id }) {
             recordingGroups[index] = recordingGroups[index].withTitle(trimmed)
         }
+        // A name the user typed owns this row from now on. Marking it before the
+        // toast also stops the row from showing a stale suggestion for a frame.
+        if let item = allItems.first(where: { $0.id == group.id }) {
+            derived.markManualEdit(for: item)
+        }
         showToast(AppLocalization.string("Name updated"))
     }
 

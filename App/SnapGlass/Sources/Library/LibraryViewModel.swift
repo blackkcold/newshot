@@ -25,9 +25,27 @@ final class LibraryViewModel: ObservableObject {
     @Published var expandedGroupIDs: Set<String> = []
     @Published var isInspectorPresented = false
 
+    // MARK: - Search surface
+
+    /// Whether the box looks at names and tags (the existing lookup) or inside
+    /// the material itself. The ordinary lookup is never changed by this.
+    @Published var searchMode: LibrarySearchMode = .titles
+    /// Result the keyboard is on while the content surface is open.
+    @Published var selectedHitID: String?
+    @Published var isShowingIndexSheet = false
+    /// Row whose name evidence the inspector should open on next appearance.
+    @Published var pendingTitleEvidenceItemID: String?
+
     // MARK: - Data
 
     @Published var screenshots: [HistoryEntry] = []
+    /// Screenshots from the last unfiltered page load.
+    ///
+    /// `screenshots` becomes a search result while the box has words in it, and
+    /// the index must never be rebuilt from that subset — it would drop every
+    /// row the query did not match. This cache only grows with unfiltered loads
+    /// and never shrinks because of a search.
+    var unfilteredScreenshots: [HistoryEntry] = []
     @Published var recordingGroups: [LibraryRecordingGroup] = []
     @Published var sessionGroups: [LibraryRecordingGroup] = []
     @Published var colorEntries: [ColorHistoryEntry] = []
@@ -73,6 +91,14 @@ final class LibraryViewModel: ObservableObject {
     private let toastDeduplicator = ToastDeduplicator()
     var thumbnails: [String: NSImage] = [:]
 
+    // MARK: - Derived library
+
+    /// Every call into the on-device index goes through this one object.
+    let derived = LibraryDerivedSearch()
+    /// Locating a hit, and the playback lease that belongs to it.
+    let evidence = LibraryEvidenceJump()
+    private var derivedCancellables: Set<AnyCancellable> = []
+
     // MARK: - Paging state
 
     var searchTask: Task<Void, Never>?
@@ -97,6 +123,16 @@ final class LibraryViewModel: ObservableObject {
         self.exportService = LibraryExportService()
         self.mergeService = RecordingMergeService()
         self.viewMode = LibraryViewModePreference.mode()
+
+        // One observation point for the window: changes inside the derived
+        // search and the evidence jump redraw the library through this model,
+        // so no subview has to hold a second observable.
+        derived.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &derivedCancellables)
+        evidence.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &derivedCancellables)
     }
 
     // MARK: - Feedback

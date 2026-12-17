@@ -4,7 +4,9 @@ import SwiftUI
 
 struct PreferencesView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var router: PreferencesRouter
+    @ObservedObject private var flow = FlowPreferences.shared
     @AppStorage(PreferenceKeys.developerMode)
     private var developerMode = PreferenceDefaults.developerMode
     @State private var isSidebarCollapsed = false
@@ -172,11 +174,14 @@ struct PreferencesView: View {
     }
 
     private var sectionList: some View {
-        VStack(spacing: 6) {
+        let intelligenceIsActive = !flow.activeFeatures.isEmpty
+
+        return VStack(spacing: 6) {
             ForEach(visibleSections) { section in
                 PreferencesSidebarRow(
                     section: section,
                     isSelected: section == router.selectedSection,
+                    isActive: section == .intelligence && intelligenceIsActive,
                     collapsed: isSidebarCollapsed
                 ) {
                     highlightedEntry = nil
@@ -241,20 +246,26 @@ struct PreferencesView: View {
                 searchMatchBanner(for: highlightedEntry)
             }
 
-            Group {
-                switch router.selectedSection {
-                case .general: GeneralPreferencesView()
-                case .capture: CapturePreferencesView()
-                case .shelf: ShelfPreferencesView()
-                case .recording: RecordingPreferencesPage()
-                case .ocr: OCRPreferencesView()
-                case .shortcuts: ShortcutsPreferencesView()
-                case .history: HistoryPreferencesView()
-                case .developer: DeveloperPreferencesPage()
-                case .aboutAndUpdates: AboutAndUpdatesPreferencesPage()
+            ZStack(alignment: .topLeading) {
+                Group {
+                    switch router.selectedSection {
+                    case .general: GeneralPreferencesView()
+                    case .capture: CapturePreferencesView()
+                    case .shelf: ShelfPreferencesView()
+                    case .recording: RecordingPreferencesPage()
+                    case .ocr: OCRPreferencesView()
+                    case .intelligence: IntelligencePreferencesView()
+                    case .shortcuts: ShortcutsPreferencesView()
+                    case .history: HistoryPreferencesView()
+                    case .developer: DeveloperPreferencesPage()
+                    case .aboutAndUpdates: AboutAndUpdatesPreferencesPage()
+                    }
                 }
+                .id(router.selectedSection)
+                .transition(PreferencesMotion.pageTransition(reduceMotion))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(PreferencesMotion.page(reduceMotion), value: router.selectedSection)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -324,57 +335,6 @@ private struct PreferencesSearchResultRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(Text(LocalizedStringKey(entry.title)))
         .accessibilityHint(Text(LocalizedStringKey(entry.cardTitle)))
-    }
-}
-
-private struct PreferencesSidebarRow: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    let section: PreferencesSection
-    let isSelected: Bool
-    let collapsed: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: section.systemImage)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isSelected ? DS.Semantic.orbitAccent : Color.secondary)
-                    .frame(width: 26, height: 26)
-                    .accessibilityHidden(true)
-
-                if !collapsed {
-                    Text(section.title)
-                        .lineLimit(1)
-                        .font(.body.weight(isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-
-                    Spacer(minLength: 0)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: collapsed ? .center : .leading)
-            .padding(.horizontal, collapsed ? 0 : 8)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-            .background(
-                selectionBackground,
-                in: RoundedRectangle(cornerRadius: DS.Corner.c8, style: .continuous)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(section.title))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    /// Selection is carried by a quiet fill plus weight and icon colour, never by
-    /// transparency alone. Reduce Transparency uses a real system selection fill.
-    private var selectionBackground: Color {
-        guard isSelected else { return .clear }
-        if reduceTransparency {
-            return Color(nsColor: .unemphasizedSelectedContentBackgroundColor)
-        }
-        return DS.Semantic.orbitAccent.opacity(0.14)
     }
 }
 

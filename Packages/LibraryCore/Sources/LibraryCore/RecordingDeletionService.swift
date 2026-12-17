@@ -1,5 +1,6 @@
 import CaptureCore
 import Foundation
+import HistoryCore
 import LibraryCore
 import OSLog
 import SharedKit
@@ -87,6 +88,16 @@ public actor RecordingDeletionService {
                 failures: [LibraryLocalization.string("No recording files were found; the item was left untouched.")]
             )
         }
+
+        // Derived titles, passages and search entries are hidden before the first
+        // file moves. The door only drops memory, so it cannot delay or fail this
+        // deletion; a derived store that cannot record the change stops answering
+        // instead of serving a deleted recording.
+        DerivedInvalidationDoor.shared.invalidate(
+            [group.sessionID],
+            subject: .recording,
+            reason: .trash
+        )
 
         var trashed: [URL] = []
         var failures: [String] = []

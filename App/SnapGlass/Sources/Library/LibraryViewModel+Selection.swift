@@ -10,6 +10,15 @@ extension LibraryViewModel {
         selectedItemID = nil
         isInspectorPresented = false
         cancelSelection()
+        // Colours, recoverable material and the Trash are not part of the
+        // searchable library, so the content surface steps aside instead of
+        // showing a scope that can never match.
+        if searchMode == .content,
+            newSection == .colors || newSection == .recoverable || newSection == .recentlyDeleted
+        {
+            searchMode = .titles
+            searchModeChanged()
+        }
         if newSection == .colors {
             Task { await loadColors() }
         }
@@ -37,6 +46,7 @@ extension LibraryViewModel {
             || isShowingMergeSheet
             || isShowingRecoverableSheet
             || isShowingStorageSheet
+            || isShowingIndexSheet
     }
 
     /// Whether the section can meaningfully narrow by recording length or

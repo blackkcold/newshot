@@ -99,6 +99,28 @@ final class BarcodeResultPanel: NSVisualEffectView {
         return super.hitTest(point) ?? self
     }
 
+    /// 兜底点击会命中的具体控件矩形（浮层本地坐标）。
+    ///
+    /// 选区视图先在 `mouseDown` 记录这个矩形，等 `mouseUp` 仍落在同一控件内时
+    /// 才调用 ``handleClick(at:)``；这样从空白处按下、拖到按钮上松开不会误触。
+    ///
+    /// - Parameter point: 浮层本地坐标。
+    /// - Returns: 按钮或正文字段的矩形；卡片空白与卡片外均返回 `nil`（选区视图仍会吞掉这次点击）。
+    func fallbackHitFrame(at point: CGPoint) -> CGRect? {
+        guard !isHidden, bounds.contains(point) else { return nil }
+        if let button = allButtons.first(where: {
+            !$0.isHidden && $0.convert($0.bounds, to: self).contains(point)
+        }) {
+            return button.convert(button.bounds, to: self)
+        }
+        if let field = primaryPayloadField,
+            field.convert(field.bounds, to: self).contains(point)
+        {
+            return field.convert(field.bounds, to: self)
+        }
+        return nil
+    }
+
     /// 兜底点击分发。
     ///
     /// 浮层是 `.screenSaver` 级别的非激活面板，首次点击偶尔会绕过控件直接落到

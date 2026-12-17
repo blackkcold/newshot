@@ -23,6 +23,8 @@ extension CaptureViewModel {
         displayScale: CGFloat? = nil
     ) async {
         let rawImage = originalImage ?? image
+        // 每次普通发布开一个新代次：事件顺序与耗时只记种类，不记像素或文字。
+        CaptureEffectRecorder.shared.beginGeneration()
         let shelfCaptureID = screenshotShelfManager.captureCompleted(
             rawImage,
             presentedImage: image,
@@ -30,11 +32,13 @@ extension CaptureViewModel {
             sourceDisplayID: sourceDisplayID,
             displayScale: displayScale
         )
+        CaptureEffectRecorder.shared.record(.shelf)
         let modeDescription = historyModeOverride ?? Self.historyModeDescription(for: captureMode)
         let (shouldOpenEditor, shouldCopyImage) = resolveDestination(destination)
         // Report before the editor opens: the tutorial's next step is the editor
         // banner, and it has to be allowed to appear on the very frame the editor
         // shows, not one evaluation later.
+        CaptureEffectRecorder.shared.record(.publish)
         onCapturePublished?(shouldOpenEditor)
         let mockupStyleJSON = mockupStyle.flatMap { style in
             try? JSONEncoder().encode(style)
@@ -50,11 +54,13 @@ extension CaptureViewModel {
         )
 
         if destination == .pinOnly, let pinRect {
+            CaptureEffectRecorder.shared.record(.pin)
             presentPinnedImage(rawImage, pinRect: pinRect)
         }
 
         let imageCopySucceeded: Bool
         if shouldCopyImage {
+            CaptureEffectRecorder.shared.record(.clipboard)
             imageCopySucceeded = await writeImageToClipboard(image)
         } else {
             imageCopySucceeded = true
@@ -66,6 +72,7 @@ extension CaptureViewModel {
         )
 
         if shouldOpenEditor {
+            CaptureEffectRecorder.shared.record(.editor)
             openEditorAndFinish(
                 image: rawImage,
                 destination: destination,
@@ -76,6 +83,7 @@ extension CaptureViewModel {
             return
         }
 
+        CaptureEffectRecorder.shared.record(.ocr)
         let ocrResult = await runOCRAndSuggestions(
             on: rawImage,
             shouldOpenEditor: false,
@@ -84,6 +92,7 @@ extension CaptureViewModel {
 
         // Save before finishing for non-editor destinations: the caller has no
         // window to show while this runs, and pinned captures need the record.
+        CaptureEffectRecorder.shared.record(.history)
         let historyID = await saveIfNeeded(
             image: rawImage,
             ocrResult: ocrResult,
@@ -119,11 +128,13 @@ extension CaptureViewModel {
         )
         Task { [weak self] in
             guard let self else { return }
+            CaptureEffectRecorder.shared.record(.ocr)
             let ocrResult = await self.runOCRAndSuggestions(
                 on: image,
                 shouldOpenEditor: true,
                 destination: destination
             )
+            CaptureEffectRecorder.shared.record(.history)
             let historyEntryID = await self.saveIfNeeded(
                 image: image,
                 ocrResult: ocrResult,

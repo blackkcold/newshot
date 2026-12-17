@@ -7,6 +7,8 @@ struct LibraryContent: View {
     @ObservedObject var viewModel: LibraryViewModel
     let captureViewModel: CaptureViewModel
     let isInspectorSheetPresented: Bool
+    /// Points the "content search is off" notice at the privacy switch.
+    var openSearchSettings: (() -> Void)?
     @FocusState private var isGridFocused: Bool
 
     var body: some View {
@@ -37,7 +39,12 @@ struct LibraryContent: View {
     @ViewBuilder
     private var mediaContent: some View {
         Group {
-            if viewModel.isLoading, viewModel.allItems.isEmpty {
+            if viewModel.searchMode == .content {
+                LibraryContentSearchView(
+                    viewModel: viewModel,
+                    openSearchSettings: openSearchSettings
+                )
+            } else if viewModel.isLoading, viewModel.allItems.isEmpty {
                 ProgressView("Loading library…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = viewModel.errorMessage, viewModel.allItems.isEmpty {
@@ -70,8 +77,9 @@ struct LibraryContent: View {
         .onChange(of: viewModel.selectedItemID) { selected in
             // Keyboard commands follow the row the user just clicked, but the
             // grid only takes focus on an explicit selection: the search field
-            // keeps the keyboard until then.
-            if selected != nil {
+            // keeps the keyboard until then. The content results own their own
+            // keyboard, so a jump must not pull focus out of them.
+            if selected != nil, viewModel.searchMode == .titles {
                 isGridFocused = true
             }
         }
@@ -79,7 +87,9 @@ struct LibraryContent: View {
             // The list and gallery are different ScrollViews, so swapping them
             // can drop keyboard focus. Restore it so arrows and space keep
             // working immediately after a view switch.
-            isGridFocused = true
+            if viewModel.searchMode == .titles {
+                isGridFocused = true
+            }
         }
     }
 
@@ -101,6 +111,7 @@ struct LibraryContent: View {
                 || viewModel.isShowingMergeSheet
                 || viewModel.isShowingRecoverableSheet
                 || viewModel.isShowingStorageSheet
+                || viewModel.isShowingIndexSheet
         )
     }
 
@@ -119,6 +130,7 @@ struct LibraryContent: View {
             )
             .disabled(
                 !isGridFocused
+                    || viewModel.searchMode == .content
                     || !LibraryCommandRouter.isEnabled(command, context: commandContext)
             )
             .hidden()

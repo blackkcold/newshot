@@ -8,7 +8,7 @@ import SwiftUI
 
 // MARK: - CaptureViewModel Capture Operations
 
-private struct PreCapturedDisplays: Sendable {
+struct PreCapturedDisplays: Sendable {
     let images: [CGDirectDisplayID: CGImage]
     let displayFrames: [CGDirectDisplayID: CGRect]
 
@@ -24,6 +24,11 @@ private enum CaptureImageSource {
     case snapshot(CGImage)
 }
 
+private enum StaticSnapshotFailureReason {
+    case samplingUnavailable
+    case captureFailed
+}
+
 extension CaptureViewModel {
     /// Starts the area-selection overlay and captures the chosen region.
     public func captureArea() {
@@ -32,22 +37,31 @@ extension CaptureViewModel {
     }
 
     private func startAreaCapture() {
+        dismissSnapshotFailureFeedback()
         Task {
             guard !isCapturing, !isScrollCaptureActive else { return }
             isCapturing = true
             defer { isCapturing = false }
 
+            // 会话身份贯穿整条临时路径：票号、抑制令牌与安装都挂在它上面。
+            let sessionID = TransientCaptureCoordinator.shared.beginSession()
+            defer {
+                TransientCaptureCoordinator.shared.endSession(sessionID)
+                resetTransientPresentationLedger()
+            }
+
             let (selectionStyle, overlayMode) = Self.areaCapturePreferences()
             let setup = await preCaptureSetup(for: overlayMode)
             if overlayMode == .snapshot, !setup.displays.hasEveryDisplay {
-                showStaticSnapshotFailure()
+                showStaticSnapshotFailure(reason: setup.failure ?? .captureFailed)
                 return
             }
             let selection = await awaitAreaSelection(
                 style: selectionStyle,
                 overlayMode: overlayMode,
                 capturedFrames: setup.displays.images,
-                preCaptureTask: setup.task
+                preCaptureTask: setup.task,
+                sessionID: sessionID
             )
             setup.task?.cancel()
             guard let selection,
@@ -58,7 +72,8 @@ extension CaptureViewModel {
             await performAreaSelection(
                 captureSelection,
                 overlayMode: overlayMode,
-                capturedDisplays: setup.displays
+                capturedDisplays: setup.displays,
+                sessionID: sessionID
             )
         }
     }
@@ -70,25 +85,28 @@ extension CaptureViewModel {
         for overlayMode: CaptureOverlayMode
     ) async -> (
         displays: PreCapturedDisplays,
-        task: Task<PreCapturedDisplays, Never>?
+        task: Task<PreCapturedDisplays, Never>?,
+        failure: StaticSnapshotFailureReason?
     ) {
         let captureOptions = Self.currentCaptureOptions()
         if overlayMode == .snapshot {
-            return (await preCaptureAllScreens(options: captureOptions), nil)
+            let result = await preCaptureAllScreens(options: captureOptions)
+            return (result.displays, nil, result.failure)
         }
 
         let task = Task<PreCapturedDisplays, Never> { [weak self] in
             guard let self else { return .empty }
-            return await self.preCaptureAllScreens(options: captureOptions)
+            return await self.preCaptureAllScreens(options: captureOptions).displays
         }
-        return (.empty, task)
+        return (.empty, task, nil)
     }
 
     private func awaitAreaSelection(
         style: CaptureSelectionStyle,
         overlayMode: CaptureOverlayMode,
         capturedFrames: [CGDirectDisplayID: CGImage],
-        preCaptureTask: Task<PreCapturedDisplays, Never>?
+        preCaptureTask: Task<PreCapturedDisplays, Never>?,
+        sessionID: UUID
     ) async -> AreaSelectionResult? {
         await withCheckedContinuation { continuation in
             var didResume = false
@@ -104,12 +122,16 @@ extension CaptureViewModel {
                         guard let self else { return nil }
                         return await self.recaptureRegionForBarcodeScan(quartzRect)
                     },
+                    sessionID: sessionID,
+                    generation: TransientCaptureCoordinator.shared.nextGeneration(),
+                    allowsTransientCapture: allowsTransientCaptureForSelection,
                     onComplete: { result in
                         guard !didResume else { return }
                         didResume = true
                         continuation.resume(returning: result)
                     }
                 )
+                CaptureEffectRecorder.shared.record(.overlay)
 
                 if let preCaptureTask {
                     Task { @MainActor in
@@ -121,16 +143,38 @@ extension CaptureViewModel {
         }
     }
 
+    /// 选区打开时是否允许「摘取 / 收一组」。
+    ///
+    /// 三个条件同时成立才开：偏好打开、当前没有录屏、且不是复用会话本身。
+    /// 关掉时动作栏既没有新按钮，也没有新的命中区或快捷键。
+    private var allowsTransientCaptureForSelection: Bool {
+        FlowPreferences.shared.lift && !isTransientCaptureBlocked
+    }
+
     private func performAreaSelection(
         _ selection: AreaCaptureSelectionResult,
         overlayMode: CaptureOverlayMode,
-        capturedDisplays: PreCapturedDisplays
+        capturedDisplays: PreCapturedDisplays,
+        sessionID: UUID
     ) async {
+        // 临时意图在这里分流：返回后不再进入旧的 `performCapture`。
+        if let intent = selection.action.transientIntent {
+            await takeTransient(
+                selection,
+                intent: intent,
+                overlayMode: overlayMode,
+                capturedDisplays: capturedDisplays,
+                sessionID: sessionID
+            )
+            return
+        }
+
         let destination: CaptureDestination =
             switch selection.action {
             case .copy, .copyOriginal, .mockup: .clipboardOnly
             case .edit, .mockupEdit: .editorOnly
             case .pin: .pinOnly
+            case .lift, .collect, .askOnly: .clipboardOnly
             }
         let forceMockup: Bool
         switch selection.action {
@@ -146,25 +190,16 @@ extension CaptureViewModel {
 
         let imageSource: CaptureImageSource
         if overlayMode == .snapshot {
-            guard let displayID = selection.displayID,
-                let snapshot = capturedDisplays.images[displayID],
-                let displayFrame = capturedDisplays.displayFrames[displayID]
-            else {
-                showStaticSnapshotFailure()
-                return
-            }
-            do {
-                let croppedImage = try StaticSnapshotRegionCropper.crop(
-                    from: snapshot,
-                    areaRect: selection.screenRect,
-                    displayFrame: displayFrame
+            guard
+                let croppedImage = staticSnapshotImage(
+                    for: selection,
+                    capturedDisplays: capturedDisplays
                 )
-                imageSource = .snapshot(croppedImage)
-            } catch {
-                logger.warning("Unable to crop static snapshot for display \(displayID): \(error)")
-                showStaticSnapshotFailure()
+            else {
+                showStaticSnapshotFailure(reason: .captureFailed)
                 return
             }
+            imageSource = .snapshot(croppedImage)
         } else {
             imageSource = .live
         }
@@ -183,14 +218,50 @@ extension CaptureViewModel {
         )
     }
 
-    private func showStaticSnapshotFailure() {
-        showToast(
-            message: AppLocalization.string(
+    /// 从本轮冻结帧里裁出选区；缺帧直接失败，不为此重拍。
+    private func staticSnapshotImage(
+        for selection: AreaCaptureSelectionResult,
+        capturedDisplays: PreCapturedDisplays
+    ) -> CGImage? {
+        guard let displayID = selection.displayID,
+            let snapshot = capturedDisplays.images[displayID],
+            let displayFrame = capturedDisplays.displayFrames[displayID]
+        else { return nil }
+        do {
+            return try StaticSnapshotRegionCropper.crop(
+                from: snapshot,
+                areaRect: selection.screenRect,
+                displayFrame: displayFrame
+            )
+        } catch {
+            logger.warning("Unable to crop static snapshot for display \(displayID): \(error)")
+            return nil
+        }
+    }
+
+    /// Hides snapshot failure feedback before the next capture so it never enters a screenshot.
+    func dismissSnapshotFailureFeedback() {
+        snapshotFailurePanel?.dismiss()
+    }
+
+    private func showStaticSnapshotFailure(reason: StaticSnapshotFailureReason) {
+        let message: String
+        switch reason {
+        case .samplingUnavailable:
+            message = AppLocalization.string(
+                "Static snapshot couldn't start. Release the mouse button or close floating windows, then try again."
+            )
+        case .captureFailed:
+            message = AppLocalization.string(
                 "Static snapshot failed. Try again or switch to Live screen in Settings."
-            ),
-            type: .error,
+            )
+        }
+        let panel = snapshotFailurePanel ?? SnapshotFailurePanel()
+        snapshotFailurePanel = panel
+        panel.present(
+            message: message,
             actionLabel: AppLocalization.string("Retry"),
-            action: { [weak self] in self?.captureArea() }
+            onRetry: { [weak self] in self?.captureArea() }
         )
     }
 
@@ -224,7 +295,9 @@ extension CaptureViewModel {
     /// rect). AppKit screen.frame coordinates can diverge from Quartz bounds
     /// on secondary displays arranged above/left of the main screen. Sampling
     /// and snapshot previews share these frames at the requested resolution.
-    private func preCaptureAllScreens(options captureOptions: CaptureOptions) async -> PreCapturedDisplays {
+    private func preCaptureAllScreens(
+        options captureOptions: CaptureOptions
+    ) async -> (displays: PreCapturedDisplays, failure: StaticSnapshotFailureReason?) {
         let displays: [(id: CGDirectDisplayID, bounds: CGRect)] = NSScreen.screens.compactMap { screen in
             guard
                 let displayID = screen.deviceDescription[
@@ -233,14 +306,26 @@ extension CaptureViewModel {
             else { return nil }
             return (displayID, CGDisplayBounds(displayID))
         }
-        guard !displays.isEmpty else { return .empty }
+        guard !displays.isEmpty else { return (.empty, .captureFailed) }
         let displayFrames = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, $0.bounds) })
 
-        screenshotShelfManager.beginCaptureSuppression()
-        defer { screenshotShelfManager.endCaptureSuppression() }
+        // 预截和后续的实时/全屏/窗口/滚动/扫码一样，先从同一个租约里拿帧：
+        // 隐藏临时表面与已登记私密表面，并确认确实离屏；仅开发者明确允许入镜的
+        // 截图架是例外，不能假设所有浮窗始终被隐藏。拿不到租约就整批放弃，绝不
+        // “先拍一张”——快照模式下调用方会走 `showStaticSnapshotFailure(reason:)`，
+        // 实时模式下只是没有取色样本。
+        guard
+            let samplingLease = await acquireTransientSamplingLease(
+                requiresIdlePointer: true
+            )
+        else {
+            logger.warning("Pre-capture skipped: private surfaces could not be confirmed hidden")
+            return (.empty, .samplingUnavailable)
+        }
+        defer { releaseTransientSamplingLease(samplingLease) }
 
         let orchestrator = captureOrchestrator
-        return await withTaskGroup(
+        let capturedDisplays = await withTaskGroup(
             of: (id: CGDirectDisplayID, image: CGImage?, failure: String?).self,
             returning: PreCapturedDisplays.self
         ) { group in
@@ -270,6 +355,7 @@ extension CaptureViewModel {
             }
             return PreCapturedDisplays(images: capturedFrames, displayFrames: displayFrames)
         }
+        return (capturedDisplays, capturedDisplays.hasEveryDisplay ? nil : .captureFailed)
     }
 
     private func copyHexToClipboard(_ color: SampledColor) {
@@ -584,8 +670,11 @@ extension CaptureViewModel {
                 return
             }
 
-            screenshotShelfManager.beginCaptureSuppression()
-            defer { screenshotShelfManager.endCaptureSuppression() }
+            guard let samplingLease = await acquireTransientSamplingLease() else {
+                presentPrivateSurfaceFailure()
+                return
+            }
+            defer { releaseTransientSamplingLease(samplingLease) }
 
             let mode =
                 DisplayCanvasMode(
@@ -655,8 +744,11 @@ extension CaptureViewModel {
                 return
             }
 
-            screenshotShelfManager.beginCaptureSuppression()
-            defer { screenshotShelfManager.endCaptureSuppression() }
+            guard let samplingLease = await acquireTransientSamplingLease() else {
+                presentPrivateSurfaceFailure()
+                return
+            }
+            defer { releaseTransientSamplingLease(samplingLease) }
 
             do {
                 let results = try await captureOrchestrator.captureEachDisplay(
