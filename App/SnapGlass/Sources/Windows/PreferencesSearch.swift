@@ -392,6 +392,48 @@ enum PreferencesSearch {
             ]
         ),
 
+        // MARK: Intelligence
+        entry(
+            "intelligence.suggestions", .intelligence, "Suggestions",
+            "Suggest a next step after a capture",
+            [
+                "intelligence", "ai", "suggestion", "suggestions", "proactive", "on device",
+                "智能", "建议", "主动建议", "本机建议",
+            ]
+        ),
+        entry(
+            "intelligence.lift", .intelligence, "Lift",
+            "Lift, reuse, and collect captures",
+            [
+                "lift", "reuse", "parts", "batch", "group", "temporary", "selection",
+                "摘取", "复用", "局部", "成组", "临时", "选区",
+            ]
+        ),
+        entry(
+            "intelligence.titles", .intelligence, "Titles",
+            "Name recordings on this Mac",
+            [
+                "title", "name", "recording", "auto title", "rename",
+                "标题", "命名", "录音", "录屏", "自动命名",
+            ]
+        ),
+        entry(
+            "intelligence.search", .intelligence, "Content Search",
+            "Search inside this library",
+            [
+                "search", "content", "index", "transcript", "speech", "visual", "library",
+                "搜索", "检索", "内容", "索引", "转录", "语音", "视觉", "资料库",
+            ]
+        ),
+        entry(
+            "intelligence.cloud", .intelligence, "Cloud",
+            "Cloud intelligence and subscription",
+            [
+                "cloud", "hosted", "subscription", "plan", "purchase", "upgrade",
+                "云", "云端", "订阅", "会员", "付费", "升级",
+            ]
+        ),
+
         // MARK: About & Updates
         entry(
             "about.updates.autoCheck", .aboutAndUpdates, "Update",

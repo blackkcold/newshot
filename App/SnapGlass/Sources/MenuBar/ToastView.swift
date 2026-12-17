@@ -222,7 +222,8 @@ final class SnapshotFailurePanel: NSPanel {
         hostingView.rootView = SnapshotFailureToastView(message: toast, locale: locale)
         applyAppearance()
 
-        let visible = Self.screenUnderPointer()?.visibleFrame
+        let visible =
+            Self.screenUnderPointer()?.visibleFrame
             ?? CGRect(x: 0, y: 0, width: 1_440, height: 900)
         let maxPanelWidth = min(
             Self.cardMaxWidth + 2 * Self.shadowInset,
