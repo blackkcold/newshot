@@ -1,4 +1,5 @@
 import AppKit
+import PlusAPI
 import SharedKit
 
 @MainActor
@@ -21,6 +22,7 @@ final class SnapGlassApplicationDelegate: NSObject, NSApplicationDelegate {
             AgentRuntime.start()
             return
         }
+        NotificationCenter.default.post(name: PlusAppEvents.didFinishLaunching, object: nil)
         #if DEBUG
             ShowcaseImageExporter.runIfConfigured()
         #endif
@@ -39,9 +41,24 @@ final class SnapGlassApplicationDelegate: NSObject, NSApplicationDelegate {
     /// user leaves, grants it, and returns — this is the only moment the app can
     /// notice. Evaluating is idempotent, so the extra calls cost nothing.
     func applicationDidBecomeActive(_ notification: Notification) {
-        guard !AgentMode.isActive, let onboarding else { return }
+        guard !AgentMode.isActive else { return }
+        NotificationCenter.default.post(name: PlusAppEvents.didBecomeActive, object: nil)
+        guard let onboarding else { return }
         Task { @MainActor in
             await onboarding.applicationDidBecomeActive()
+        }
+    }
+
+    /// Forwards URL hand-offs (for example a subscription return link) through
+    /// the generic public lifecycle event; no private scheme or handler lives here.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard !AgentMode.isActive else { return }
+        for url in urls {
+            NotificationCenter.default.post(
+                name: PlusAppEvents.didOpenURL,
+                object: nil,
+                userInfo: [PlusAppEvents.urlKey: url]
+            )
         }
     }
 

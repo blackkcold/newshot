@@ -27,7 +27,7 @@ fi
 # 2. Forbidden private identifiers, URLs and secrets in tracked text files.
 # (Hosted UI copy for the free build's disabled cloud consent card is generic
 # text and does not match the class/identifier list below.)
-patterns='HostedBootstrap|HostedService|HostedClient|HostedGateway|HostedServiceContract|HostedComparisonView|HostedResultVerification|HostedJSONScanner|HostedPresentation|HostedPlanView|HostedFailure|FlowHostedChecks|PlusCore|newshot-plus|blackkcold/newshot-plus|output/AI-Plus-20261215|/v1/entitlement|STRIPE_|stripe_secret|sk_live_'
+patterns='HostedBootstrap|HostedService|HostedClient|HostedGateway|HostedServiceContract|HostedComparisonView|HostedResultVerification|HostedJSONScanner|HostedPresentation|HostedPlanView|HostedFailure|FlowHostedChecks|PlusCore|newshot-plus|blackkcold/newshot-plus|output/AI-Plus-20261215|/v1/entitlement|STRIPE_|stripe_secret|sk_live_|sk_test_|whsec_[A-Za-z0-9]|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY'
 if git grep -I -n -E "$patterns" -- ':!scripts/check-river-boundary.sh' > /tmp/river-boundary-grep.$$ 2>/dev/null; then
   report "private identifier or path in public tree"
   head -50 /tmp/river-boundary-grep.$$ >&2
