@@ -1,3 +1,5 @@
+> **River 公开核心发布说明**：本文件只适用于免费开源核心的公开版本。付费扩展、官方打包、签名环境与私有更新源不在本仓；跨仓交接见 [RIVER-HANDOFF.md](./RIVER-HANDOFF.md)。
+
 # SnapGlass Release Guide
 
 > 发版流程与产物目录规范

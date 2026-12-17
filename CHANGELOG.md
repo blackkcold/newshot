@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- River 公开核心拆分：公开仓聚合免费本机 Intelligence、FlowCLI 与 `PlusAPI` 扩展协议；官方闭源扩展与发布配置移至私有扩展仓。
+- 文档收口：新增跨仓协作与脱敏路由指南（`Docs/RIVER-HANDOFF.md`），同步本机 Intelligence 隐私、安全、架构与测试说明。
+
 ## [1.16.3] - 2026-12-10
 
 > 本版重组设置页：截图架与快捷菜单独立成页，资料库存储概览上线，并修复截图架顶部被菜单栏遮挡的问题。

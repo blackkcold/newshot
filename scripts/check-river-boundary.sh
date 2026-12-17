@@ -13,6 +13,11 @@ cd "$repo"
 fail=0
 report() { echo "RIVER_BOUNDARY_VIOLATION: $*" >&2; fail=1; }
 
+# 0. Required public routing/redaction doc must exist.
+for required in AGENTS.md Docs/RIVER-HANDOFF.md; do
+  if [ ! -f "$required" ]; then report "required public doc missing: $required"; fi
+done
+
 # 1. Tracked paths that only belong to the private River extension.
 if git ls-files | grep -Eq '(^|/)PlusCore/|(^|/)Server/|App/SnapGlass/Sources/Intelligence/Hosted[^/]*\.swift$|App/SnapGlass/Sources/FlowCLI/(FlowGroupF|FlowHostedChecks)\.swift$'; then
   report "private files present in public tree"
