@@ -1,3 +1,4 @@
+// swiftlint:disable file_length type_body_length
 import AppKit
 import CaptureCore
 import Testing
@@ -98,14 +99,16 @@ struct ScreenshotShelfManagerTests {
         _ = try #require(manager.captureCompleted(image))
         manager.show()
 
-        manager.beginCaptureSuppression()
+        let first = manager.beginCaptureSuppression()
+        #expect(first.didSuppressShelf)
         #expect(!manager.shouldPresentPanel)
-        manager.endCaptureSuppression()
+        manager.endCaptureSuppression(first)
         #expect(manager.shouldPresentPanel)
 
         manager.hide()
-        manager.beginCaptureSuppression()
-        manager.endCaptureSuppression()
+        let second = manager.beginCaptureSuppression()
+        #expect(second.didSuppressShelf)
+        manager.endCaptureSuppression(second)
         #expect(!manager.shouldPresentPanel)
     }
 
@@ -115,14 +118,47 @@ struct ScreenshotShelfManagerTests {
         _ = try #require(manager.captureCompleted(image))
         manager.show()
 
-        manager.beginCaptureSuppression()
-        manager.beginCaptureSuppression()
-        manager.endCaptureSuppression()
+        let first = manager.beginCaptureSuppression()
+        let second = manager.beginCaptureSuppression()
+        #expect(first.didSuppressShelf)
+        #expect(second.didSuppressShelf)
+        manager.endCaptureSuppression(first)
 
         #expect(!manager.shouldPresentPanel)
 
-        manager.endCaptureSuppression()
+        manager.endCaptureSuppression(second)
         #expect(manager.shouldPresentPanel)
+    }
+
+    @Test func unavailablePresentationHidesShelfDuringDisappearingPhase() throws {
+        let manager = try makeManager()
+        manager.phase = .disappearing
+
+        manager.hideForUnavailablePresentation(immediate: true)
+
+        #expect(manager.phase == .hidden)
+    }
+
+    @Test func unavailablePresentationOrdersOutRealPanelDuringDisappearingPhase() throws {
+        _ = NSApplication.shared
+        let manager = try makeManager()
+        let panel = ScreenshotShelfPanel(
+            contentRect: CGRect(x: -4000, y: -4000, width: 240, height: 120),
+            model: manager.viewModel
+        )
+        panel.isReleasedWhenClosed = false
+        manager.panel = panel
+        manager.phase = .disappearing
+        let generation = manager.presentationGeneration
+        panel.orderFrontRegardless()
+        #expect(panel.isVisible)
+
+        manager.hideForUnavailablePresentation(immediate: true)
+
+        #expect(!panel.isVisible)
+        #expect(manager.phase == .hidden)
+        #expect(manager.presentationGeneration == generation + 1)
+        panel.orderOut(nil)
     }
 
     @Test func editingSuppressionRestoresShownIntentAfterEditorCloses() throws {
@@ -519,6 +555,12 @@ struct ScreenshotShelfManagerTests {
                     )
             )
         )
+        let excluded = OverlayCapturePolicy.Configuration(
+            developerMode: false,
+            captureShowsOwnOverlays: false,
+            showcaseEnabled: false
+        )
+        manager.captureOverlayPolicy = { excluded }
         // Real window enumeration depends on whichever app is frontmost in the
         // test process; pin it so suppression assertions are repeatable.
         manager.frontmostAppCoversDisplay = { _ in false }
@@ -543,7 +585,250 @@ struct ScreenshotShelfManagerTests {
     }
 }
 
+@MainActor
+extension ScreenshotShelfManagerTests {
+    static func makeSamplingAdmissionManager() throws -> ScreenshotShelfManager {
+        try ScreenshotShelfManagerTests().makeManager()
+    }
+
+    static func makeSamplingAdmissionImage() throws -> CGImage {
+        try ScreenshotShelfManagerTests().makeImage()
+    }
+}
+
+@MainActor
+struct ScreenshotShelfSamplingAdmissionTests {
+    @Test func normalPolicySuppressesVisibleShelfBeforeAndAfterFirstCardAcrossRepeatedSamples() throws {
+        let manager = try ScreenshotShelfManagerTests.makeSamplingAdmissionManager()
+
+        #expect(!manager.hasItems)
+        let before = manager.beginCaptureSuppression()
+        #expect(before.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 1)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+        manager.endCaptureSuppression(before)
+        #expect(manager.captureSuppressionCount == 0)
+
+        _ = try #require(
+            manager.captureCompleted(try ScreenshotShelfManagerTests.makeSamplingAdmissionImage())
+        )
+        let panel = makeVisiblePanel(for: manager, phase: .visible)
+        defer { panel.orderOut(nil) }
+        #expect(manager.hasItems)
+        #expect(manager.isVisible)
+        #expect(panel.isVisible)
+
+        let first = manager.beginCaptureSuppression()
+        #expect(first.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 1)
+        #expect(manager.phase == .hidden)
+        #expect(!panel.isVisible)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+        manager.endCaptureSuppression(first)
+        #expect(manager.captureSuppressionCount == 0)
+        #expect(manager.shouldPresentPanel)
+
+        showForNextSample(panel, phase: .visible, on: manager)
+        let second = manager.beginCaptureSuppression()
+        #expect(second.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 1)
+        #expect(!panel.isVisible)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+        manager.endCaptureSuppression(second)
+        #expect(manager.captureSuppressionCount == 0)
+    }
+
+    @Test func singleSwitchOrShowcaseStillSuppressesVisibleShelf() throws {
+        let configurations = [
+            OverlayCapturePolicy.Configuration(
+                developerMode: true,
+                captureShowsOwnOverlays: false,
+                showcaseEnabled: false
+            ),
+            OverlayCapturePolicy.Configuration(
+                developerMode: false,
+                captureShowsOwnOverlays: true,
+                showcaseEnabled: false
+            ),
+            OverlayCapturePolicy.Configuration(
+                developerMode: false,
+                captureShowsOwnOverlays: false,
+                showcaseEnabled: true
+            ),
+        ]
+
+        for configuration in configurations {
+            let manager = try ScreenshotShelfManagerTests.makeSamplingAdmissionManager()
+            manager.captureOverlayPolicy = { configuration }
+            _ = try #require(
+                manager.captureCompleted(try ScreenshotShelfManagerTests.makeSamplingAdmissionImage())
+            )
+            let panel = makeVisiblePanel(for: manager, phase: .visible)
+            defer { panel.orderOut(nil) }
+
+            let token = manager.beginCaptureSuppression()
+            #expect(token.didSuppressShelf)
+            #expect(manager.captureSuppressionCount == 1)
+            #expect(!panel.isVisible)
+            #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+            manager.endCaptureSuppression(token)
+            #expect(manager.captureSuppressionCount == 0)
+        }
+    }
+
+    @Test func developerDiagnosticAllowsVisibleShelfButRejectsRevokedAuthorizationAndPrivateSurfaces() throws {
+        let allowed = OverlayCapturePolicy.Configuration(
+            developerMode: true,
+            captureShowsOwnOverlays: true,
+            showcaseEnabled: false
+        )
+        let revoked = OverlayCapturePolicy.Configuration(
+            developerMode: true,
+            captureShowsOwnOverlays: false,
+            showcaseEnabled: false
+        )
+        let manager = try ScreenshotShelfManagerTests.makeSamplingAdmissionManager()
+        manager.captureOverlayPolicy = { allowed }
+
+        // 首张卡片前：预截准入成功，私密表面仍不可放行。
+        let beforeCard = manager.beginCaptureSuppression()
+        #expect(!beforeCard.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 0)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: false) == .privateSurfacesStillVisible)
+        manager.endCaptureSuppression(beforeCard)
+        #expect(manager.captureSuppressionCount == 0)
+
+        _ = try #require(
+            manager.captureCompleted(try ScreenshotShelfManagerTests.makeSamplingAdmissionImage())
+        )
+        let panel = makeVisiblePanel(for: manager, phase: .visible)
+        defer { panel.orderOut(nil) }
+
+        // 首张后截图架真实可见：连续两次预截准入都成功且不泄漏抑制计数。
+        for _ in 0..<2 {
+            let token = manager.beginCaptureSuppression()
+            #expect(!token.didSuppressShelf)
+            #expect(manager.captureSuppressionCount == 0)
+            #expect(manager.shouldPresentPanel)
+            #expect(manager.isVisible)
+            #expect(panel.isVisible)
+            #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+            #expect(
+                manager.samplingSurfaceRejection(privateSurfacesHidden: false)
+                    == .privateSurfacesStillVisible
+            )
+            manager.endCaptureSuppression(token)
+            #expect(manager.captureSuppressionCount == 0)
+            #expect(manager.isVisible)
+            #expect(panel.isVisible)
+        }
+
+        // 中途撤销授权后，已可见的截图架不能继续通过准入。
+        let revokedToken = manager.beginCaptureSuppression()
+        #expect(!revokedToken.didSuppressShelf)
+        #expect(panel.isVisible)
+        manager.captureOverlayPolicy = { revoked }
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == .shelfStillLogicallyVisible)
+        manager.endCaptureSuppression(revokedToken)
+        #expect(manager.captureSuppressionCount == 0)
+
+        let suppressedToken = manager.beginCaptureSuppression()
+        #expect(suppressedToken.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 1)
+        #expect(!panel.isVisible)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+        manager.endCaptureSuppression(suppressedToken)
+        #expect(manager.captureSuppressionCount == 0)
+    }
+
+    @Test func actualVisiblePanelIsRejectedWhileLogicalPhaseIsHiddenOrDisappearing() throws {
+        let manager = try ScreenshotShelfManagerTests.makeSamplingAdmissionManager()
+        _ = try #require(
+            manager.captureCompleted(try ScreenshotShelfManagerTests.makeSamplingAdmissionImage())
+        )
+        let panel = makeVisiblePanel(for: manager, phase: .hidden)
+        defer { panel.orderOut(nil) }
+
+        #expect(panel.isVisible)
+        #expect(!manager.isVisible)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == .shelfWindowStillVisible)
+
+        manager.phase = .disappearing
+        #expect(!manager.isVisible)
+        #expect(panel.isVisible)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == .shelfWindowStillVisible)
+
+        manager.phase = .hidden
+        panel.orderOut(nil)
+        #expect(manager.samplingSurfaceRejection(privateSurfacesHidden: true) == nil)
+    }
+
+    @Test func nestedTokensAndToggleDuringSamplingKeepSuppressionBalanced() throws {
+        let allowed = OverlayCapturePolicy.Configuration(
+            developerMode: true,
+            captureShowsOwnOverlays: true,
+            showcaseEnabled: false
+        )
+        let manager = try ScreenshotShelfManagerTests.makeSamplingAdmissionManager()
+        _ = try #require(
+            manager.captureCompleted(try ScreenshotShelfManagerTests.makeSamplingAdmissionImage())
+        )
+        let panel = makeVisiblePanel(for: manager, phase: .visible)
+        defer { panel.orderOut(nil) }
+
+        let outer = manager.beginCaptureSuppression()
+        let inner = manager.beginCaptureSuppression()
+        #expect(outer.didSuppressShelf)
+        #expect(inner.didSuppressShelf)
+        #expect(manager.captureSuppressionCount == 2)
+
+        manager.endCaptureSuppression(outer)
+        #expect(manager.captureSuppressionCount == 1)
+        #expect(!manager.shouldPresentPanel)
+
+        // A setting change during the sampling await must not skip undoing the
+        // suppression this token actually acquired.
+        manager.captureOverlayPolicy = { allowed }
+        manager.endCaptureSuppression(inner)
+        #expect(manager.captureSuppressionCount == 0)
+        #expect(manager.shouldPresentPanel)
+
+        let allowedToken = manager.beginCaptureSuppression()
+        #expect(!allowedToken.didSuppressShelf)
+        manager.endCaptureSuppression(allowedToken)
+        #expect(manager.captureSuppressionCount == 0)
+        #expect(manager.shouldPresentPanel)
+    }
+
+    private func makeVisiblePanel(
+        for manager: ScreenshotShelfManager,
+        phase: ScreenshotShelfPhase
+    ) -> ScreenshotShelfPanel {
+        _ = NSApplication.shared
+        let panel = ScreenshotShelfPanel(
+            contentRect: CGRect(x: -4000, y: -4000, width: 240, height: 120),
+            model: manager.viewModel
+        )
+        panel.isReleasedWhenClosed = false
+        manager.panel = panel
+        panel.orderFrontRegardless()
+        manager.phase = phase
+        return panel
+    }
+
+    private func showForNextSample(
+        _ panel: ScreenshotShelfPanel,
+        phase: ScreenshotShelfPhase,
+        on manager: ScreenshotShelfManager
+    ) {
+        panel.orderFrontRegardless()
+        manager.phase = phase
+    }
+}
+
 private enum ScreenshotShelfManagerTestError: Error {
     case defaultsUnavailable
     case imageUnavailable
 }
+// swiftlint:enable file_length type_body_length

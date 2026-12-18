@@ -58,7 +58,7 @@ extension BarcodeResultPanel {
         lines: Int,
         maxWidth: CGFloat = contentWidth
     ) -> NSTextField {
-        let field = NSTextField(frame: .zero)
+        let field = FirstMouseTextField(frame: .zero)
         field.isEditable = false
         field.isBezeled = false
         field.drawsBackground = false
@@ -182,6 +182,10 @@ final class ClosureButton: NSButton {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
 
     @objc private func press() {
         onPress()

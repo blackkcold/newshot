@@ -78,7 +78,21 @@ struct LibraryView: View {
                     LibraryContent(
                         viewModel: viewModel,
                         captureViewModel: captureViewModel,
-                        isInspectorSheetPresented: detailsSheetIsPresented(isWide: isWide)
+                        isInspectorSheetPresented: detailsSheetIsPresented(isWide: isWide),
+                        openSearchSettings: {
+                            // The switch that turns this surface on lives on the
+                            // Intelligence page, in its "Content Search" card —
+                            // not on the Library page. The title is the card's
+                            // English base string, which is also its jump anchor.
+                            router.jump(to: .intelligence, cardTitle: "Library Search")
+                            if let openPreferences = router.openWindow {
+                                openPreferences("preferences")
+                            } else {
+                                AppWindowPresenter.present(id: "preferences") {
+                                    openWindow(id: "preferences")
+                                }
+                            }
+                        }
                     )
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -137,6 +151,9 @@ struct LibraryView: View {
             .sheet(isPresented: $viewModel.isShowingStorageSheet) {
                 LibraryStorageSheet(viewModel: viewModel)
             }
+            .sheet(isPresented: $viewModel.isShowingIndexSheet) {
+                LibraryIndexStatusSheet(viewModel: viewModel)
+            }
         }
         .task { await viewModel.load() }
         .onAppear {
@@ -169,6 +186,25 @@ struct LibraryView: View {
             // surface rather than leaving it pointing at something the list no
             // longer shows; the selection itself is kept.
             viewModel.closeDetailsIfSelectionIsHidden()
+            viewModel.restartContentSearch()
+        }
+        .onChange(of: viewModel.section) { _ in
+            // The content scope follows the left column, so a section change has
+            // to answer with the new scope instead of the old results.
+            viewModel.restartContentSearch()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .flowPreferencesChanged)
+        ) { _ in
+            viewModel.preferencesChanged()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .derivedLibraryTitlesDidChange)
+        ) { _ in
+            // A background pass finished a name. Redraw the visible name in
+            // place: no row moves, no cursor or scroll position changes.
+            viewModel.derived.noteTitleChange()
+            viewModel.refreshIndexStatus()
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .recordingLibraryDidChange)

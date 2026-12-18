@@ -1,3 +1,4 @@
+import AnnotationCore
 import AppKit
 import CaptureCore
 import SharedKit
@@ -9,11 +10,31 @@ enum AreaCaptureAction {
     case pin
     case mockup
     case mockupEdit
+    /// 摘取：临时使用本次选区，关闭后不保留。
+    case lift
+    /// 收一组：确认摘取并直接加入当前临时组。
+    case collect
+    /// 问选区：只用于一次提问，不产出可拖动的原图。
+    case askOnly
+    /// 截图时由本地识别结果生成的上下文动作（payload 在 result.contextAction）。
+    case context
+
+    /// 对应的临时意图；普通动作返回 `nil`。
+    var transientIntent: TransientIntent? {
+        switch self {
+        case .lift: .lift
+        case .collect: .collect
+        case .askOnly: .askOnly
+        case .copy, .copyOriginal, .edit, .pin, .mockup, .mockupEdit, .context: nil
+        }
+    }
 }
 
 enum AreaSelectionPurpose: Equatable {
     case capture
     case recordingRegion
+    /// 「再摘同处」：装预置空框，只显示实时透明框，不预截、不取色。
+    case reuseSelection
 }
 
 struct AreaCaptureSelectionResult {
@@ -22,6 +43,14 @@ struct AreaCaptureSelectionResult {
     let displayID: CGDirectDisplayID?
     let normalizedPath: [CGPoint]?
     let action: AreaCaptureAction
+    /// 本次确认的票号；临时意图靠它复核代次，普通路径可为 `nil`。
+    let ticket: SelectionTicket?
+    /// 当 action == .context 时点击的那一个动作。
+    var contextAction: CaptureContextAction?
+    /// 识别已完成、随基础动作一并带入落点表面的动作组。
+    var contextActions: [CaptureContextAction] = []
+    /// 截图时快速标注的节点（归一化坐标，线宽/字号在选区点坐标中计量）。
+    var annotations: [AnnotationNode] = []
 
     var isFreeform: Bool { normalizedPath != nil }
 }
@@ -40,6 +69,11 @@ enum AreaSelectionResult {
 private final class AreaSelectionSession {
     private static var retainedSessions: [AreaSelectionSession] = []
     private let purpose: AreaSelectionPurpose
+    private let sessionID: UUID
+    private let generation: UInt64
+    private let allowsTransientCapture: Bool
+    private let reuseSeed: LiftSeed?
+    private let reuseGroupLabel: String?
     private let onComplete: (AreaSelectionResult?) -> Void
     private var panels: [AreaSelectionPanel] = []
     private var didFinish = false
@@ -55,6 +89,11 @@ private final class AreaSelectionSession {
         capturedFrames: [CGDirectDisplayID: CGImage] = [:],
         onColorPicked: ((SampledColor) -> Void)? = nil,
         onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)? = nil,
+        sessionID: UUID = UUID(),
+        generation: UInt64 = 0,
+        allowsTransientCapture: Bool = false,
+        reuseSeed: LiftSeed? = nil,
+        reuseGroupLabel: String? = nil,
         onComplete: @escaping (AreaSelectionResult?) -> Void
     ) {
         let screens = screen.map { [$0] } ?? NSScreen.screens
@@ -62,9 +101,19 @@ private final class AreaSelectionSession {
             onComplete(nil)
             return
         }
-        let effectiveStyle = purpose == .recordingRegion ? .rectangle : style
-        let effectiveOverlayMode = purpose == .recordingRegion ? .live : overlayMode
-        let session = AreaSelectionSession(purpose: purpose, onComplete: onComplete)
+        let effectiveStyle: CaptureSelectionStyle =
+            purpose == .recordingRegion || purpose == .reuseSelection ? .rectangle : style
+        let effectiveOverlayMode: CaptureOverlayMode =
+            purpose == .recordingRegion || purpose == .reuseSelection ? .live : overlayMode
+        let session = AreaSelectionSession(
+            purpose: purpose,
+            sessionID: sessionID,
+            generation: generation,
+            allowsTransientCapture: allowsTransientCapture,
+            reuseSeed: reuseSeed,
+            reuseGroupLabel: reuseGroupLabel,
+            onComplete: onComplete
+        )
         session.capturedFrames = capturedFrames
         retainedSessions.append(session)
         session.present(
@@ -107,8 +156,21 @@ private final class AreaSelectionSession {
         }
     }
 
-    private init(purpose: AreaSelectionPurpose, onComplete: @escaping (AreaSelectionResult?) -> Void) {
+    private init(
+        purpose: AreaSelectionPurpose,
+        sessionID: UUID,
+        generation: UInt64,
+        allowsTransientCapture: Bool,
+        reuseSeed: LiftSeed?,
+        reuseGroupLabel: String?,
+        onComplete: @escaping (AreaSelectionResult?) -> Void
+    ) {
         self.purpose = purpose
+        self.sessionID = sessionID
+        self.generation = generation
+        self.allowsTransientCapture = allowsTransientCapture
+        self.reuseSeed = reuseSeed
+        self.reuseGroupLabel = reuseGroupLabel
         self.onComplete = onComplete
     }
 
@@ -120,14 +182,26 @@ private final class AreaSelectionSession {
         onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)?
     ) {
         panels = screens.map { screen in
-            AreaSelectionPanel(
+            let displayID =
+                screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+                as? CGDirectDisplayID
+            // 预置空框只装在目标屏上；其余屏不显示旧框，也不假装选中。
+            let seed = reuseSeed.flatMap { seed in
+                displayID == seed.displayID ? seed : nil
+            }
+            return AreaSelectionPanel(
                 screen: screen,
                 style: style,
                 purpose: purpose,
                 overlayMode: overlayMode,
                 capturedFrames: capturedFrames,
                 onColorPicked: onColorPicked,
-                onRecaptureRegion: onRecaptureRegion
+                onRecaptureRegion: onRecaptureRegion,
+                sessionID: sessionID,
+                generation: generation,
+                allowsTransientCapture: allowsTransientCapture,
+                reuseSeed: seed,
+                reuseGroupLabel: seed == nil ? nil : reuseGroupLabel
             ) { [weak self] result in
                 self?.finish(with: result)
             }
@@ -199,6 +273,11 @@ final class AreaSelectionPanel: NSPanel {
         capturedFrames: [CGDirectDisplayID: CGImage] = [:],
         onColorPicked: ((SampledColor) -> Void)? = nil,
         onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)? = nil,
+        sessionID: UUID = UUID(),
+        generation: UInt64 = 0,
+        allowsTransientCapture: Bool = false,
+        reuseSeed: LiftSeed? = nil,
+        reuseGroupLabel: String? = nil,
         onComplete: @escaping (AreaSelectionResult?) -> Void
     ) {
         AreaSelectionSession.show(
@@ -209,6 +288,11 @@ final class AreaSelectionPanel: NSPanel {
             capturedFrames: capturedFrames,
             onColorPicked: onColorPicked,
             onRecaptureRegion: onRecaptureRegion,
+            sessionID: sessionID,
+            generation: generation,
+            allowsTransientCapture: allowsTransientCapture,
+            reuseSeed: reuseSeed,
+            reuseGroupLabel: reuseGroupLabel,
             onComplete: onComplete
         )
     }
@@ -235,6 +319,11 @@ final class AreaSelectionPanel: NSPanel {
         capturedFrames: [CGDirectDisplayID: CGImage],
         onColorPicked: ((SampledColor) -> Void)?,
         onRecaptureRegion: (@MainActor (CGRect) async -> CGImage?)? = nil,
+        sessionID: UUID,
+        generation: UInt64,
+        allowsTransientCapture: Bool,
+        reuseSeed: LiftSeed?,
+        reuseGroupLabel: String?,
         onComplete: @escaping (AreaSelectionResult?) -> Void
     ) {
         let contentSize = screen.frame.size
@@ -246,7 +335,12 @@ final class AreaSelectionPanel: NSPanel {
             screen: screen,
             capturedFrames: capturedFrames,
             onColorPicked: onColorPicked,
-            onRecaptureRegion: onRecaptureRegion
+            onRecaptureRegion: onRecaptureRegion,
+            sessionID: sessionID,
+            generation: generation,
+            allowsTransientCapture: allowsTransientCapture,
+            reuseSeed: reuseSeed,
+            reuseGroupLabel: reuseGroupLabel
         )
         self.trackingView = trackingView
         self.onComplete = onComplete

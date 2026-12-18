@@ -92,13 +92,15 @@ extension RecordingSessionController {
     ///   - audioFailure: Why the audio track is missing, when it could not start.
     ///   - messageOverride: Replaces the default saved message when the caller has
     ///     something more specific to say.
+    ///   - sessionID: Session to announce after saving, or `nil` for a legacy single-file save.
     /// - Returns: `true` after the saved outcome is presented.
     private func finishScreenRecording(
         finalURL: URL,
         reason: String?,
         generation: UUID,
         audioFailure: String? = nil,
-        messageOverride: String? = nil
+        messageOverride: String? = nil,
+        sessionID: UUID? = nil
     ) -> Bool {
         _ = screenStartOwnership.stopConfirmed(generation: generation)
         screenReleaseDestination = nil
@@ -121,7 +123,18 @@ extension RecordingSessionController {
             message = AppLocalization.string("Recording saved: %@", finalURL.lastPathComponent)
         }
         onMessage?(message, .success)
+        // The candidate is announced only for the call that wrote the terminal
+        // outcome, and only when the stop reported its own session identity. A
+        // legacy single-file save has no session to verify, so it stays silent.
+        let wasFirstTerminal = outcomeState.terminalOutcome == nil
         finishSession(success: true)
+        if wasFirstTerminal, let sessionID {
+            announceFinishedProduct(
+                sessionID: sessionID,
+                kind: .screen,
+                generation: generation
+            )
+        }
         if RecordingHUDPreferences.revealsOnFinish(in: defaults) {
             revealInFinder(finalURL)
         }
@@ -186,7 +199,8 @@ extension RecordingSessionController {
                 finalURL: url,
                 reason: reason,
                 generation: generation,
-                audioFailure: outcome.audioFailure
+                audioFailure: outcome.audioFailure,
+                sessionID: outcome.sessionID
             )
         } catch {
             if let coordinatorError = error as? ScreenRecordingSessionCoordinatorError,
@@ -373,7 +387,8 @@ extension RecordingSessionController {
                 reason: context.stopReason,
                 generation: context.generation,
                 audioFailure: outcome.audioFailure,
-                messageOverride: stalledMessage
+                messageOverride: stalledMessage,
+                sessionID: outcome.sessionID
             )
         case let .failed(_, message):
             screenPipelineAdapter = nil

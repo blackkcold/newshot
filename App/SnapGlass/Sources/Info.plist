@@ -58,5 +58,7 @@
 	<string>Copyright © 2026 NewShot Contributors</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>NewShot uses the microphone only when you choose a recording source that includes it, or when you test your microphone in Settings.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>NewShot uses speech recognition on this Mac only for recordings you choose to name or search, and only after you turn that on in Settings. Audio is not uploaded.</string>
 </dict>
 </plist>

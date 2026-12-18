@@ -3,65 +3,143 @@ import SharedKit
 import Testing
 
 /// Pins the developer-only escape hatch that lets NewShot's own overlays appear
-/// in still screenshots.
-///
-/// The policy reads `UserDefaults.standard`, so the tests run serially and
-/// restore any previously stored values instead of leaving the machine's real
-/// developer preferences cleared.
-@Suite(.serialized)
+/// in still screenshots, and the shelf admission rule shared with sampling.
 struct OverlayCapturePolicyTests {
-    private let developerModeKey = PreferenceKeys.developerMode
-    private let overlaysKey = PreferenceKeys.devCaptureShowsOwnOverlays
+    private func configuration(
+        developerMode: Bool = false,
+        captureShowsOwnOverlays: Bool = false,
+        showcaseEnabled: Bool = false
+    ) -> OverlayCapturePolicy.Configuration {
+        OverlayCapturePolicy.Configuration(
+            developerMode: developerMode,
+            captureShowsOwnOverlays: captureShowsOwnOverlays,
+            showcaseEnabled: showcaseEnabled
+        )
+    }
 
     @Test func defaultsToExclusionWhenDeveloperModeIsOff() {
-        withCleanDefaults { defaults in
-            defaults.set(false, forKey: overlaysKey)
+        let policy = configuration()
 
-            #expect(OverlayCapturePolicy.showsOwnOverlaysInScreenshots == false)
-            #expect(OverlayCapturePolicy.sharingType == .none)
-        }
+        #expect(!OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: policy))
+        #expect(OverlayCapturePolicy.sharingType(for: policy) == .none)
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) == .shelfStillLogicallyVisible
+        )
     }
 
-    @Test func developerModeAloneKeepsOverlaysExcluded() {
-        withCleanDefaults { defaults in
-            defaults.set(true, forKey: developerModeKey)
-            defaults.set(false, forKey: overlaysKey)
+    @Test func developerModeAloneKeepsOverlaysExcludedAndShelfSuppressed() {
+        let policy = configuration(developerMode: true)
 
-            #expect(OverlayCapturePolicy.showsOwnOverlaysInScreenshots == false)
-            #expect(OverlayCapturePolicy.sharingType == .none)
-        }
+        #expect(!OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: policy))
+        #expect(OverlayCapturePolicy.sharingType(for: policy) == .none)
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) != nil
+        )
     }
 
-    @Test func developerModeAndFlagAllowOverlaysInScreenshots() {
-        withCleanDefaults { defaults in
-            defaults.set(true, forKey: developerModeKey)
-            defaults.set(true, forKey: overlaysKey)
+    @Test func captureFlagAloneKeepsOverlaysExcludedAndShelfSuppressed() {
+        let policy = configuration(captureShowsOwnOverlays: true)
 
-            #expect(OverlayCapturePolicy.showsOwnOverlaysInScreenshots == true)
-            #expect(OverlayCapturePolicy.sharingType == .readOnly)
-        }
+        #expect(!OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: policy))
+        #expect(OverlayCapturePolicy.sharingType(for: policy) == .none)
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) != nil
+        )
     }
 
-    /// Runs `body` with both keys absent, then puts back whatever was stored.
-    private func withCleanDefaults(_ body: (UserDefaults) -> Void) {
-        let defaults = UserDefaults.standard
-        let savedDeveloperMode = defaults.object(forKey: developerModeKey)
-        let savedOverlays = defaults.object(forKey: overlaysKey)
-        defer {
-            restore(savedDeveloperMode, forKey: developerModeKey, in: defaults)
-            restore(savedOverlays, forKey: overlaysKey, in: defaults)
-        }
+    @Test func showcaseAloneCannotAdmitVisibleShelf() {
+        let policy = configuration(showcaseEnabled: true)
 
-        defaults.removeObject(forKey: developerModeKey)
-        defaults.removeObject(forKey: overlaysKey)
-        body(defaults)
+        #expect(!OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: policy))
+        #expect(OverlayCapturePolicy.sharingType(for: policy) == .readOnly)
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) == .shelfStillLogicallyVisible
+        )
     }
 
-    private func restore(_ value: Any?, forKey key: String, in defaults: UserDefaults) {
-        if let value {
-            defaults.set(value, forKey: key)
-        } else {
-            defaults.removeObject(forKey: key)
-        }
+    @Test func bothDeveloperFlagsAllowVisibleShelfButNeverVisiblePrivateSurfaces() {
+        let policy = configuration(
+            developerMode: true,
+            captureShowsOwnOverlays: true
+        )
+
+        #expect(OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: policy))
+        #expect(OverlayCapturePolicy.sharingType(for: policy) == .readOnly)
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) == nil
+        )
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: false,
+                shelfLogicallyVisible: true,
+                shelfPanelVisible: true
+            ) == .privateSurfacesStillVisible
+        )
+    }
+
+    @Test func normalModeRejectsActualVisiblePanelWhenLogicalPhaseIsHidden() {
+        let policy = configuration()
+
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: false,
+                shelfPanelVisible: true
+            ) == .shelfWindowStillVisible
+        )
+        #expect(
+            OverlayCapturePolicy.samplingRejection(
+                configuration: policy,
+                privateSurfacesHidden: true,
+                shelfLogicallyVisible: false,
+                shelfPanelVisible: false
+            ) == nil
+        )
+    }
+
+    @Test func readsConfigurationFromInjectedDefaultsWithoutUsingStandardDefaults() throws {
+        let suiteName = "OverlayCapturePolicyTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let initial = OverlayCapturePolicy.loadConfiguration(in: defaults)
+        #expect(initial.developerMode == false)
+        #expect(initial.captureShowsOwnOverlays == false)
+        #expect(initial.showcaseEnabled == ShowcaseMode.isEnabled)
+
+        defaults.set(true, forKey: PreferenceKeys.developerMode)
+        defaults.set(true, forKey: PreferenceKeys.devCaptureShowsOwnOverlays)
+
+        let loaded = OverlayCapturePolicy.loadConfiguration(in: defaults)
+        #expect(loaded.developerMode == true)
+        #expect(loaded.captureShowsOwnOverlays == true)
+        #expect(loaded.showcaseEnabled == ShowcaseMode.isEnabled)
     }
 }

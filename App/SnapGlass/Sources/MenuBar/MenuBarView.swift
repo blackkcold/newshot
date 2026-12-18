@@ -12,6 +12,8 @@ struct MenuBarView: View {
     @EnvironmentObject private var onboarding: OnboardingRuntime
     @AppStorage(PreferenceKeys.fogMenuEnabled)
     private var fogMenuEnabled = PreferenceDefaults.fogMenuEnabled
+    /// The temporary lift card and group, so the menu can recall what is held.
+    @ObservedObject private var liftWorkspace = LiftWorkspace.shared
 
     var body: some View {
         if let update = updater.availableUpdate {
@@ -109,6 +111,18 @@ struct MenuBarView: View {
         }
         .globalKeyboardShortcut(.screenshotShelf)
         .disabled(!viewModel.canToggleScreenshotShelf)
+
+        // Brings back a temporary card or group the user lost track of: a surface with
+        // no room on screen, a window moved over it, or a display change. The row only
+        // exists while something is actually held, so it is never a permanent no-op,
+        // and it is disabled rather than silently ignored while a capture hides every
+        // private surface.
+        if liftWorkspace.hasContent {
+            Button(currentLiftMenuTitle) {
+                liftWorkspace.showCurrent()
+            }
+            .disabled(liftWorkspace.isSuppressed)
+        }
 
         Button("OCR from Clipboard") {
             viewModel.ocrFromClipboard()
@@ -281,6 +295,16 @@ struct MenuBarView: View {
         viewModel.isScreenshotShelfVisible
             ? LocalizedStringKey("Hide Screenshot Shelf")
             : LocalizedStringKey("Show Screenshot Shelf")
+    }
+
+    /// Which held surface the menu row can bring back.
+    ///
+    /// One row, not two: `showCurrent()` restores the card first and the group second,
+    /// so a second row would be a no-op whenever both exist.
+    private var currentLiftMenuTitle: LocalizedStringKey {
+        liftWorkspace.card != nil
+            ? LocalizedStringKey("Show Current Lift")
+            : LocalizedStringKey("Show Current Collection")
     }
 
     /// Why the screenshot shelf toggle is unavailable, when it is.

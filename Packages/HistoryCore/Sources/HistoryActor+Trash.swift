@@ -1,5 +1,99 @@
 import Foundation
 
+// MARK: - Derived invalidation door
+
+/// Which kind of library row a deletion belongs to.
+public enum DerivedInvalidationSubject: String, Sendable {
+    /// A recording session, deleted from the library or the CLI.
+    case recording
+    /// A screenshot, moved to the Trash or edited.
+    case screenshot
+}
+
+/// The point a source deletion passes before an original file moves.
+///
+/// The derived stores that keep titles, passages and search entries live above
+/// this package, so they register a handler here. Handlers must only drop
+/// in-memory state and return: a slow or failing handler must never delay or
+/// cancel the user's deletion, and a failed invalidation makes the derived store
+/// refuse to answer instead of serving text from a deleted item.
+public final class DerivedInvalidationDoor: @unchecked Sendable {
+    /// Why a source became unreadable.
+    public enum Reason: String, Sendable {
+        /// The item was moved to the Trash or deleted.
+        case trash
+        /// The image was replaced with an edited revision.
+        case imageRevision
+        /// The item was restored to its original image.
+        case restoreOriginal
+    }
+
+    /// Process-wide door.
+    public static let shared = DerivedInvalidationDoor()
+
+    private let lock = NSLock()
+    private var handlers: [UUID: @Sendable ([UUID], DerivedInvalidationSubject, Reason) -> Void] = [:]
+
+    /// Creates an empty door.
+    public init() {}
+
+    /// Registers a handler.
+    ///
+    /// Registration is synchronous so a store can claim a row before its first
+    /// deletion, and the handler is called synchronously so a deletion never has
+    /// to wait on another actor. Handlers must only drop in-memory state.
+    ///
+    /// - Parameter handler: Called with the identifiers that are about to become
+    ///   unreadable.
+    /// - Returns: A token used to unregister.
+    @discardableResult
+    public func register(
+        _ handler: @escaping @Sendable ([UUID], DerivedInvalidationSubject, Reason) -> Void
+    ) -> UUID {
+        let token = UUID()
+        lock.lock()
+        handlers[token] = handler
+        lock.unlock()
+        return token
+    }
+
+    /// Removes one handler.
+    ///
+    /// - Parameter token: Token returned by ``register(_:)``.
+    public func unregister(_ token: UUID) {
+        lock.lock()
+        handlers.removeValue(forKey: token)
+        lock.unlock()
+    }
+
+    /// Number of registered handlers, for diagnostics.
+    public var handlerCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return handlers.count
+    }
+
+    /// Tells every handler that `ids` are about to become unreadable.
+    ///
+    /// - Parameters:
+    ///   - ids: Item identifiers, without the library prefix.
+    ///   - subject: Kind of row the identifiers belong to.
+    ///   - reason: Why the row is going away.
+    public func invalidate(
+        _ ids: [UUID],
+        subject: DerivedInvalidationSubject,
+        reason: Reason
+    ) {
+        guard !ids.isEmpty else { return }
+        lock.lock()
+        let current = Array(handlers.values)
+        lock.unlock()
+        for handler in current {
+            handler(ids, subject, reason)
+        }
+    }
+}
+
 /// One screenshot waiting in the persistent Trash.
 ///
 /// The entry and its encrypted media stay inside `History/v2/trash/<uuid>/`.
@@ -33,6 +127,20 @@ extension HistoryActor {
         storageURL.appendingPathComponent("trash", isDirectory: true)
     }
 
+    /// Tells every derived store that one screenshot is about to change or go.
+    ///
+    /// This is deliberately non-throwing and synchronous: a deletion must complete
+    /// even when the derived store cannot record the change, and the store itself
+    /// turns a failed invalidation into a refusal to answer.
+    ///
+    /// - Parameters:
+    ///   - ids: Screenshot identifiers.
+    ///   - reason: Why they are becoming unreadable.
+    func invalidateDerivedData(for ids: [UUID], reason: DerivedInvalidationDoor.Reason) {
+        guard !ids.isEmpty else { return }
+        DerivedInvalidationDoor.shared.invalidate(ids, subject: .screenshot, reason: reason)
+    }
+
     /// Moves one screenshot (entry + all revisions + thumbnails) into the
     /// persistent Trash. The original `delete(id:)` remains the permanent
     /// delete path for callers that really want it.
@@ -41,6 +149,11 @@ extension HistoryActor {
         guard let entry = entries[id] ?? diskCache[id] ?? loadEntryFromDiskSync(id: id) else {
             throw HistoryError.entryNotFound(id: id)
         }
+
+        // Hide every derived title, passage and search entry before the files
+        // move. The door only drops memory, so a slow derived store can never
+        // delay or block this deletion.
+        invalidateDerivedData(for: [id], reason: .trash)
 
         let fileManager = FileManager.default
         let folder = trashDirectory.appendingPathComponent(id.uuidString, isDirectory: true)

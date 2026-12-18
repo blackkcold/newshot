@@ -15,8 +15,8 @@ settings:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     ALWAYS_SEARCH_USER_PATHS: NO
-    MARKETING_VERSION: "1.16.3"
-    CURRENT_PROJECT_VERSION: "30"
+    MARKETING_VERSION: "1.19.0"
+    CURRENT_PROJECT_VERSION: "33"
   configs:
     Debug:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
@@ -30,6 +30,8 @@ settings:
 packages:
   SharedKit:
     path: Packages/SharedKit
+  PlusAPI:
+    path: Packages/PlusAPI
   CaptureCore:
     path: Packages/CaptureCore
   SurfaceKit:
@@ -61,6 +63,9 @@ targets:
         excludes:
           - Routing
           - CLI
+          # The headless flow CLI has its own @main; compiling it into the app
+          # would give the product two entry points.
+          - FlowCLI
       - path: App/SnapGlass/Resources/AppIcon.icns
         buildPhase: resources
       - path: App/SnapGlass/Resources/MenuBarOrbitMark.svg
@@ -89,6 +94,7 @@ targets:
         CODE_SIGN_IDENTITY: "${CODE_SIGN_IDENTITY:--}"
     dependencies:
       - package: SharedKit
+      - package: PlusAPI
       - package: CaptureCore
       - package: SurfaceKit
       - package: OCRCore
@@ -167,6 +173,11 @@ targets:
       # The shelf applies the overlay sharing policy, so the policy must live
       # in this target's module too.
       - path: App/SnapGlass/Sources/Windows/OverlayCapturePolicy.swift
+      # Sampling leases and the private-surface registry are pure AppKit state;
+      # keep them compiled here so the regression tests can exercise real windows.
+      - path: App/SnapGlass/Sources/Intelligence/TransientSurfaceRegistry.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftPanels.swift
+      - path: App/SnapGlass/Sources/Overlays/AreaSelectionClickDeferral.swift
       # Settings search is pure logic; the index and the section enum it maps to
       # must be in this target's module so matching and ranking are testable.
       - path: App/SnapGlass/Sources/Windows/PreferencesNavigation.swift
@@ -182,6 +193,11 @@ targets:
           - EditorWorkspaceView.swift
       - path: App/SnapGlass/Sources/MenuBar/ToastMessage.swift
       - path: App/SnapGlass/Sources/MenuBar/OCRSettings.swift
+      # TCC callbacks arrive on a background queue; the nonisolated authorization
+      # bridge is compiled into this target so the trap regression can run.
+      - path: App/SnapGlass/Sources/Permissions/SpeechRecognitionAuthorization.swift
+      # Pure capture-time action ranking; no UI, network or preference state.
+      - path: App/SnapGlass/Sources/Intelligence/CaptureContextAction.swift
       # `ScreenshotShelfView` reads the tutorial hint, so the hint type must be in
       # this target's module; it lives under `Launch/` which is otherwise excluded.
       - path: App/SnapGlass/Sources/Launch/TutorialHints.swift
@@ -256,6 +272,7 @@ targets:
       - path: App/SnapGlass/Sources/Overlays/BarcodeResultPanel.swift
       - path: App/SnapGlass/Sources/Overlays/BarcodeResultPanel+Controls.swift
       - path: App/SnapGlass/Sources/Overlays/BarcodeScanState.swift
+      - path: App/SnapGlass/Sources/Overlays/FirstMouseButton.swift
       - path: App/SnapGlass/Sources/AppLocalization.swift
       - path: App/SnapGlass/Sources/AppLanguage.swift
       - path: App/SnapGlass/Sources/Recording/RecordingStorage.swift
@@ -305,11 +322,83 @@ targets:
       base:
         PRODUCT_NAME: SnapGlassLibraryCLI
         GENERATE_INFOPLIST_FILE: YES
+  # Headless verification harness for the pure logic of the Intelligence slice.
+  # Every source is listed one file at a time: the views, the workspaces and the
+  # hosted service stay out of this target on purpose, so a compile failure here
+  # is about logic rather than about AppKit.
+  SnapGlassFlowCLI:
+    type: tool
+    platform: macOS
+    sources:
+      - path: App/SnapGlass/Sources/FlowCLI
+      - path: App/SnapGlass/Sources/AppLocalization.swift
+      - path: App/SnapGlass/Sources/AppLanguage.swift
+      # `AppLocalization` formats free-space messages on this path; the helpers
+      # are pure and the localization test targets already compile them.
+      - path: App/SnapGlass/Sources/Recording/RecordingStorage.swift
+      - path: App/SnapGlass/Sources/Overlays/CaptureChromeLayout.swift
+      - path: App/SnapGlass/Sources/Overlays/CaptureOverlayPointerPolicy.swift
+      - path: App/SnapGlass/Sources/Overlays/QuickAnnotationModel.swift
+      - path: App/SnapGlass/Sources/Editor/EditorChromeState.swift
+      - path: App/SnapGlass/Sources/Intelligence/InlineTablePanelPlacement.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableEditorPresentation.swift
+      - path: App/SnapGlass/Sources/Intelligence/FlowFeature.swift
+      - path: App/SnapGlass/Sources/Intelligence/FlowPreferences.swift
+      - path: App/SnapGlass/Sources/Intelligence/CaptureContextAction.swift
+      - path: App/SnapGlass/Sources/Intelligence/FlowCloudStatus.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedSearch.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedTitles.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedIndex.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedConsent.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedVault.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedWork.swift
+      - path: App/SnapGlass/Sources/Intelligence/DerivedProcessor.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftModels.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftPlacement.swift
+      - path: App/SnapGlass/Sources/Intelligence/TransientLiftPlacement.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftCardModel.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftCollectionModel.swift
+      - path: App/SnapGlass/Sources/Intelligence/LiftImageCodec.swift
+      - path: App/SnapGlass/Sources/Intelligence/TransientCaptureCoordinator.swift
+      - path: App/SnapGlass/Sources/Intelligence/TransientSafePayload.swift
+      - path: App/SnapGlass/Sources/Intelligence/TransientSelectionIdentity.swift
+      - path: App/SnapGlass/Sources/Intelligence/TransientCaptureIntent.swift
+      - path: App/SnapGlass/Sources/Intelligence/MediaTimeline.swift
+      - path: App/SnapGlass/Sources/Intelligence/MediaPassage.swift
+      - path: App/SnapGlass/Sources/Intelligence/MediaFrameSampler.swift
+      - path: App/SnapGlass/Sources/Intelligence/MediaEvidenceReader.swift
+      - path: App/SnapGlass/Sources/Intelligence/MediaSpeechAdapter.swift
+      - path: App/SnapGlass/Sources/Intelligence/ColumnTemplate.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableLayout.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableTransfer.swift
+      - path: App/SnapGlass/Sources/Intelligence/PartPixels.swift
+      - path: App/SnapGlass/Sources/Intelligence/PartCandidates.swift
+      - path: App/SnapGlass/Sources/Intelligence/PartPreview.swift
+      - path: App/SnapGlass/Sources/Intelligence/PartSegmentation.swift
+      - path: App/SnapGlass/Sources/Intelligence/PartPickerModel.swift
+      - path: App/SnapGlass/Sources/Intelligence/ReviewModel.swift
+    dependencies:
+      - package: SharedKit
+      - package: PlusAPI
+      - package: CaptureCore
+      - package: HistoryCore
+      - package: LibraryCore
+      - package: OCRCore
+      - package: BarcodeCore
+      - package: AnnotationCore
+    settings:
+      base:
+        PRODUCT_NAME: SnapGlassFlowCLI
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   SnapGlassLibraryCLI:
     build:
       targets:
         SnapGlassLibraryCLI: build
+  SnapGlassFlowCLI:
+    build:
+      targets:
+        SnapGlassFlowCLI: build
   EditorInteractionTests:
     build:
       targets:

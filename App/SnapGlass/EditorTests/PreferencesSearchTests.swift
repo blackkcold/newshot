@@ -47,6 +47,25 @@ struct PreferencesSearchTests {
         #expect(chinese == english)
     }
 
+    @Test func liftEntriesAreRemovedFromSearch() {
+        for query in ["lift", "temporary lift", "临时提取", "摘取"] {
+            let results = PreferencesSearch.results(for: query)
+            #expect(!results.contains { $0.id == "intelligence.lift" })
+        }
+    }
+
+    /// 智能页的中文入口：「摘取」与「智能」是这一页自己的说法，必须命中
+    /// Intelligence 条目，而不是只在英文关键词上碰巧可用。
+    @Test func chineseIntelligenceQueriesFindTheIntelligenceEntries() {
+        let quickActions = PreferencesSearch.results(for: "智能截图增强")
+        #expect(quickActions.contains { $0.section == .intelligence })
+        let table = PreferencesSearch.results(for: "表格")
+        #expect(table.contains { $0.id == "intelligence.quickActions" })
+
+        let allIntelligence = PreferencesSearch.results(for: "智能")
+        #expect(allIntelligence.allSatisfy { $0.section == .intelligence })
+    }
+
     @Test func materialQueryFindsTheShelfMaterialSetting() {
         let results = PreferencesSearch.results(for: "material")
 

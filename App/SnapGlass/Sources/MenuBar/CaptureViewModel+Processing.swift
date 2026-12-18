@@ -1,3 +1,4 @@
+import AnnotationCore
 import AppKit
 import BarcodeCore
 import CaptureCore
@@ -9,6 +10,7 @@ import SwiftUI
 // MARK: - Capture Processing
 
 extension CaptureViewModel {
+    // swiftlint:disable:next function_body_length
     func processCapturedImage(
         _ image: CGImage,
         originalImage: CGImage? = nil,
@@ -20,9 +22,17 @@ extension CaptureViewModel {
         destination: CaptureDestination = .configured,
         pinRect: CGRect? = nil,
         sourceDisplayID: CGDirectDisplayID? = nil,
-        displayScale: CGFloat? = nil
+        displayScale: CGFloat? = nil,
+        contextAction: CaptureContextAction? = nil,
+        contextActions: [CaptureContextAction] = [],
+        quickAnnotations: [AnnotationNode] = [],
+        recognitionImage: CGImage? = nil
     ) async {
         let rawImage = originalImage ?? image
+        let recognition = recognitionImage ?? rawImage
+        let storedImage = quickAnnotations.isEmpty ? rawImage : image
+        // 每次普通发布开一个新代次：事件顺序与耗时只记种类，不记像素或文字。
+        CaptureEffectRecorder.shared.beginGeneration()
         let shelfCaptureID = screenshotShelfManager.captureCompleted(
             rawImage,
             presentedImage: image,
@@ -30,11 +40,13 @@ extension CaptureViewModel {
             sourceDisplayID: sourceDisplayID,
             displayScale: displayScale
         )
+        CaptureEffectRecorder.shared.record(.shelf)
         let modeDescription = historyModeOverride ?? Self.historyModeDescription(for: captureMode)
         let (shouldOpenEditor, shouldCopyImage) = resolveDestination(destination)
         // Report before the editor opens: the tutorial's next step is the editor
         // banner, and it has to be allowed to appear on the very frame the editor
         // shows, not one evaluation later.
+        CaptureEffectRecorder.shared.record(.publish)
         onCapturePublished?(shouldOpenEditor)
         let mockupStyleJSON = mockupStyle.flatMap { style in
             try? JSONEncoder().encode(style)
@@ -49,12 +61,38 @@ extension CaptureViewModel {
             mockupStyleJSON: mockupStyleJSON
         )
 
+        if destination == .contextActionOnly {
+            let historyID = await saveIfNeeded(
+                image: storedImage,
+                ocrResult: nil,
+                destination: destination,
+                imageCopySucceeded: true,
+                context: historyContext
+            )
+            if let shelfCaptureID, let historyID {
+                screenshotShelfManager.linkHistory(captureID: shelfCaptureID, historyID: historyID)
+            }
+            if let contextAction {
+                executeContextAction(contextAction, image: recognition, anchorRect: pinRect)
+            }
+            return
+        }
+
+        scheduleContextFollowUp(
+            image: recognition,
+            initialActions: contextActions,
+            destination: destination,
+            anchorRect: pinRect
+        )
+
         if destination == .pinOnly, let pinRect {
-            presentPinnedImage(rawImage, pinRect: pinRect)
+            CaptureEffectRecorder.shared.record(.pin)
+            presentPinnedImage(quickAnnotations.isEmpty ? rawImage : image, pinRect: pinRect)
         }
 
         let imageCopySucceeded: Bool
         if shouldCopyImage {
+            CaptureEffectRecorder.shared.record(.clipboard)
             imageCopySucceeded = await writeImageToClipboard(image)
         } else {
             imageCopySucceeded = true
@@ -66,8 +104,10 @@ extension CaptureViewModel {
         )
 
         if shouldOpenEditor {
+            CaptureEffectRecorder.shared.record(.editor)
             openEditorAndFinish(
                 image: rawImage,
+                annotations: quickAnnotations,
                 destination: destination,
                 historyContext: historyContext,
                 imageCopySucceeded: imageCopySucceeded,
@@ -76,16 +116,18 @@ extension CaptureViewModel {
             return
         }
 
+        CaptureEffectRecorder.shared.record(.ocr)
         let ocrResult = await runOCRAndSuggestions(
-            on: rawImage,
+            on: recognition,
             shouldOpenEditor: false,
             destination: destination
         )
 
         // Save before finishing for non-editor destinations: the caller has no
         // window to show while this runs, and pinned captures need the record.
+        CaptureEffectRecorder.shared.record(.history)
         let historyID = await saveIfNeeded(
-            image: rawImage,
+            image: storedImage,
             ocrResult: ocrResult,
             destination: destination,
             imageCopySucceeded: imageCopySucceeded,
@@ -104,8 +146,9 @@ extension CaptureViewModel {
     /// Opens the editor immediately, then runs OCR/barcode detection and the
     /// history write in the background. The record id is linked afterwards so
     /// "overwrite original" still works.
-    private func openEditorAndFinish(
+    private func openEditorAndFinish(  // swiftlint:disable:this function_parameter_count
         image: CGImage,
+        annotations: [AnnotationNode],
         destination: CaptureDestination,
         historyContext: HistorySaveContext,
         imageCopySucceeded: Bool,
@@ -115,15 +158,18 @@ extension CaptureViewModel {
             with: image,
             captureMode: historyContext.modeDescription,
             sourceEntryID: nil,
-            mockupStyle: historyContext.mockupStyle
+            mockupStyle: historyContext.mockupStyle,
+            annotations: annotations
         )
         Task { [weak self] in
             guard let self else { return }
+            CaptureEffectRecorder.shared.record(.ocr)
             let ocrResult = await self.runOCRAndSuggestions(
                 on: image,
                 shouldOpenEditor: true,
                 destination: destination
             )
+            CaptureEffectRecorder.shared.record(.history)
             let historyEntryID = await self.saveIfNeeded(
                 image: image,
                 ocrResult: ocrResult,
@@ -177,6 +223,7 @@ extension CaptureViewModel {
             case .clipboardOnly: imageCopySucceeded
             case .editorOnly: true
             case .pinOnly: true
+            case .contextActionOnly: true
             }
         guard shouldSaveToHistory else { return nil }
         return await saveToHistoryAndWait(
@@ -223,6 +270,39 @@ extension CaptureViewModel {
         return ocrResult
     }
 
+    /// Schedules result-driven actions after a confirmed capture. Base capture
+    /// flow never waits on this; when no action is recognized, nothing appears.
+    private func scheduleContextFollowUp(
+        image: CGImage,
+        initialActions: [CaptureContextAction],
+        destination: CaptureDestination,
+        anchorRect: CGRect? = nil
+    ) {
+        guard FlowPreferences.shared.isActive(.suggestions),
+            destination != .pinOnly,
+            destination != .contextActionOnly
+        else { return }
+        let show: ([CaptureContextAction]) -> Void = { [weak self] actions in
+            guard !actions.isEmpty else { return }
+            CaptureContextPresenter.shared.showFollowUp(
+                actions: actions,
+                anchorRect: anchorRect
+            ) { [weak self] action in
+                self?.executeContextAction(action, image: image, anchorRect: anchorRect)
+            }
+        }
+        if !initialActions.isEmpty {
+            show(initialActions)
+            return
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            let actions = await self.detectContextActions(in: image)
+            guard !Task.isCancelled else { return }
+            show(actions)
+        }
+    }
+
     /// 根据目标解析是否打开编辑器与是否复制图片。
     private func resolveDestination(_ destination: CaptureDestination) -> (openEditor: Bool, copyImage: Bool) {
         switch destination {
@@ -243,6 +323,8 @@ extension CaptureViewModel {
             return (true, false)
         case .pinOnly:
             return (false, false)
+        case .contextActionOnly:
+            return (false, false)
         }
     }
 
@@ -252,7 +334,7 @@ extension CaptureViewModel {
         shouldOpenEditor: Bool,
         destination: CaptureDestination
     ) {
-        guard destination != .pinOnly else { return }
+        guard destination != .pinOnly, destination != .contextActionOnly else { return }
         // Opening the editor is itself the success feedback, so suppress the
         // success toast to avoid it overlapping the editor UI. Failure to copy
         // (when copying was requested) is still surfaced as an error toast.

@@ -241,6 +241,21 @@ extension CaptureViewModel {
         recordingSessionController.isSaving
     }
 
+    /// 录屏是否已进入「会录到桌面上东西」的阶段。
+    ///
+    /// 首版在录屏期间不接受新的临时采集，也不展示私密表面：宁可少一个入口，
+    /// 也不让用户的私密内容进到自己的录像里。
+    var isTransientCaptureBlocked: Bool {
+        isAudioRecordingActive || isScreenRecordingActive
+    }
+
+    /// 屏幕录制当前是否真的在取画面（含准备与保存阶段）。
+    var isScreenRecordingActive: Bool {
+        recordingStatus == .starting
+            || recordingStatus == .recording
+            || recordingStatus == .saving
+    }
+
     /// Starts a screen-recording session after checking capture mutual exclusion.
     public func startRecording() {
         guard canStartRecording, closeFogMenuForCapture() else { return }
@@ -513,7 +528,10 @@ extension CaptureViewModel {
             recordingStatus == .starting
             || recordingStatus == .recording
             || recordingStatus == .saving
-        setRecordingShelfVisibility(isRecording: isAudioRecordingActive || statusIsRecording)
+        let isRecording = isAudioRecordingActive || statusIsRecording
+        setRecordingShelfVisibility(isRecording: isRecording)
+        // 录屏期间首版不展示临时表面；停止后按原意图恢复。
+        TransientRecordingSuppression.shared.update(isRecording: isRecording)
     }
 
     private func setRecordingShelfVisibility(isRecording: Bool) {

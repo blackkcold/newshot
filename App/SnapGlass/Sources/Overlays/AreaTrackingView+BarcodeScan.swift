@@ -32,6 +32,8 @@ extension AreaTrackingView {
     /// - Parameter liveCapture: `true` 时重新截屏（「重新识别」，能拿到动画码的
     ///   最新帧）；`false` 时用遮罩弹出前的预截原图，无时差、无闪烁。
     func scanSelectedRegion(liveCapture: Bool = false) {
+        // 复用会话没有扫码入口：不取色、不扫码、不置顶。
+        guard purpose != .reuseSelection else { return }
         guard phase == .selected,
             selectionRect.width > 5, selectionRect.height > 5,
             !scanState.isScanning
@@ -166,45 +168,30 @@ extension AreaTrackingView {
     func positionBarcodePanel() {
         guard !barcodePanel.isHidden else { return }
         let size = barcodePanel.preferredSize
-        let inset: CGFloat = 8
-        let margin: CGFloat = 8
-        let barFrame = actionBar.frame
-
-        let preferredX = barFrame.midX - size.width / 2
-        let maximumX = max(bounds.minX + inset, bounds.maxX - size.width - inset)
-        let originX = min(max(preferredX, bounds.minX + inset), maximumX)
-
-        let spaceBelowBar = barFrame.minY - margin - (bounds.minY + inset)
-        let spaceAboveBar = (bounds.maxY - inset) - (barFrame.maxY + margin)
-        let spaceAboveSelection = (bounds.maxY - inset) - (selectionRect.maxY + margin)
-        let spaceBelowSelection = selectionRect.minY - margin - (bounds.minY + inset)
-        let barIsBelowSelection = barFrame.midY < selectionRect.midY
-
-        let originY: CGFloat
-        if barIsBelowSelection, spaceBelowBar >= size.height {
-            originY = barFrame.minY - margin - size.height
-        } else if !barIsBelowSelection, spaceAboveBar >= size.height {
-            originY = barFrame.maxY + margin
-        } else if barIsBelowSelection, spaceAboveSelection >= size.height {
-            // 动作栏挤在选区下方、下面放不下时，翻到选区上方，避免压住选区。
-            originY = selectionRect.maxY + margin
-        } else if !barIsBelowSelection, spaceBelowSelection >= size.height {
-            originY = selectionRect.minY - margin - size.height
-        } else if spaceAboveBar >= size.height {
-            originY = barFrame.maxY + margin
-        } else if spaceBelowBar >= size.height {
-            originY = barFrame.minY - margin - size.height
-        } else {
-            originY = bounds.midY - size.height / 2
-        }
-        let maximumY = max(bounds.minY + inset, bounds.maxY - size.height - inset)
-        barcodePanel.frame = CGRect(
-            origin: CGPoint(
-                x: originX,
-                y: min(max(originY, bounds.minY + inset), maximumY)
-            ),
-            size: size
+        let dockSize: CGSize =
+            actionBar.isHidden
+            ? CGSize(width: 1, height: 1)
+            : actionBar.dockFittingSize
+        let result = CaptureChromeLayout.resolve(
+            CaptureChromeLayoutInput(
+                bounds: bounds,
+                selection: selectionRect.isEmpty
+                    ? CGRect(x: bounds.midX, y: bounds.midY, width: 1, height: 1) : selectionRect,
+                dockSize: dockSize,
+                barcodeSize: size
+            )
         )
+        // When the dock is hidden, do not invent a fake dock frame; place the
+        // barcode panel using the same safe-area math around a zero dock.
+        if let frame = result.barcodeFrame {
+            barcodePanel.frame = frame
+        } else {
+            let width = min(max(size.width, 1), bounds.width - 16)
+            let height = min(max(size.height, 1), bounds.height - 16)
+            let originX = min(max(selectionRect.midX - width / 2, bounds.minX + 8), bounds.maxX - width - 8)
+            let originY = min(max(selectionRect.midY - height / 2, bounds.minY + 8), bounds.maxY - height - 8)
+            barcodePanel.frame = CGRect(x: originX, y: originY, width: width, height: height)
+        }
     }
 
     /// `s` 识别、`r` 重新识别（仅浮层可见时）。

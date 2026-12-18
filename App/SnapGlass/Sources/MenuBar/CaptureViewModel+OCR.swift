@@ -25,7 +25,7 @@ extension CaptureViewModel {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.text, forType: .string)
                 showToast(message: AppLocalization.string("Text copied to clipboard"), type: .success)
-            } else {
+            } else if !FlowPreferences.shared.isActive(.suggestions) {
                 presentOCRActionSuggestion(for: result.text)
             }
             return result
@@ -125,6 +125,7 @@ extension CaptureViewModel {
     }
 
     func showBarcodeCopySuggestion(payload: String) {
+        guard !FlowPreferences.shared.isActive(.suggestions) else { return }
         showToast(
             message: AppLocalization.string("One barcode detected"),
             type: .info,

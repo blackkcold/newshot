@@ -6,7 +6,14 @@ import QuartzCore
 import SharedKit
 import SwiftUI
 
+/// Records whether one capture actually registered shelf suppression, so begin/end balance
+/// even if the developer diagnostic switches change while a sampling lease is awaited.
+struct ScreenshotShelfCaptureSuppression: Equatable, Sendable {
+    let didSuppressShelf: Bool
+}
+
 @MainActor
+// swiftlint:disable:next type_body_length
 final class ScreenshotShelfManager {
     static let maximumThumbnailBytes = 16 * 1_024 * 1_024
     static let maximumPendingAssetWrites = 2
@@ -138,6 +145,11 @@ final class ScreenshotShelfManager {
     var wallpaperRefreshTask: Task<Void, Never>?
     var isWallpaperCaptureInFlight = false
     var captureSuppressionCount = 0
+    /// Developer overlay diagnostic policy used by capture suppression and lease validation.
+    /// Tests inject a fixed configuration instead of reading real preferences.
+    var captureOverlayPolicy: () -> OverlayCapturePolicy.Configuration = {
+        OverlayCapturePolicy.currentConfiguration
+    }
     var isRecordingActive = false
     var isRecordingShelfHidden = false
     var isFullScreenSuppressed = false
@@ -380,6 +392,9 @@ final class ScreenshotShelfManager {
             state.entries.contains(where: { $0.captureID == captureID })
         else { return }
 
+        // The visible version is about to change; anything lifted from the old one is revoked.
+        LiftWorkspace.shared.invalidateSource(.shelf(captureID))
+
         cachedThumbnailBytes = max(0, cachedThumbnailBytes - (card.thumbnailData?.count ?? 0))
         card.mockupStyle = style
         card.thumbnailData = rendered.assets.thumbnailData
@@ -461,23 +476,27 @@ final class ScreenshotShelfManager {
         scheduleCollapseIfNeeded()
     }
 
-    func beginCaptureSuppression() {
-        // Developer diagnostic: leave the shelf on screen so a still capture can
-        // photograph NewShot's own chrome. Recordings never use this path and keep
-        // excluding the shelf through their content filter.
-        guard !OverlayCapturePolicy.showsOwnOverlaysInScreenshots else { return }
+    @discardableResult
+    func beginCaptureSuppression() -> ScreenshotShelfCaptureSuppression {
+        // Developer diagnostic: only when both developer switches are on, leave the shelf on
+        // screen so a still capture can photograph NewShot's own chrome. Recordings never use
+        // this path and keep excluding the shelf through their content filter.
+        guard !OverlayCapturePolicy.allowsOwnOverlaysInScreenshots(for: captureOverlayPolicy()) else {
+            return ScreenshotShelfCaptureSuppression(didSuppressShelf: false)
+        }
         captureSuppressionCount += 1
         guard captureSuppressionCount == 1 else {
             updateModeSuppression()
-            return
+            return ScreenshotShelfCaptureSuppression(didSuppressShelf: true)
         }
         presentationState.beginSuppression(.capture)
         updateModeSuppression()
         refreshPresentation(immediate: true)
+        return ScreenshotShelfCaptureSuppression(didSuppressShelf: true)
     }
 
-    func endCaptureSuppression() {
-        guard !OverlayCapturePolicy.showsOwnOverlaysInScreenshots else { return }
+    func endCaptureSuppression(_ token: ScreenshotShelfCaptureSuppression) {
+        guard token.didSuppressShelf else { return }
         guard captureSuppressionCount > 0 else { return }
         captureSuppressionCount -= 1
         guard captureSuppressionCount == 0 else {
@@ -488,6 +507,18 @@ final class ScreenshotShelfManager {
         updateModeSuppression()
         refreshPresentation()
         scheduleCollapseIfNeeded()
+    }
+
+    /// Validates the shelf against the same policy that decided whether this capture suppressed it.
+    func samplingSurfaceRejection(
+        privateSurfacesHidden: Bool
+    ) -> OverlayCapturePolicy.SamplingRejection? {
+        OverlayCapturePolicy.samplingRejection(
+            configuration: captureOverlayPolicy(),
+            privateSurfacesHidden: privateSurfacesHidden,
+            shelfLogicallyVisible: isVisible,
+            shelfPanelVisible: panel?.isVisible == true
+        )
     }
 
     func setRecordingActive(_ active: Bool, hideShelf: Bool = false) {

@@ -214,9 +214,9 @@ extension ScreenshotShelfManager {
 
     func hideForUnavailablePresentation(immediate: Bool) {
         switch phase {
-        case .visible, .appearing:
+        case .visible, .appearing, .disappearing:
             hidePanel(immediate: immediate)
-        case .hidden, .disappearing:
+        case .hidden:
             break
         }
         displayFollower.stop()

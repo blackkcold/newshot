@@ -392,6 +392,44 @@ enum PreferencesSearch {
             ]
         ),
 
+        // MARK: Intelligence
+        entry(
+            "intelligence.quickActions", .intelligence, "Quick Actions",
+            "Enable quick actions after a screenshot",
+            [
+                "intelligence", "capture enhancements", "quick actions", "suggestions", "table", "qr", "link",
+                "智能截图增强", "截图快捷操作", "下一步建议", "建议", "表格", "二维码", "链接",
+            ]
+        ),
+        entry(
+            "intelligence.recordingNames", .intelligence, "Recording Names",
+            "Name new recordings",
+            [
+                "recording", "title", "name", "auto name", "录制自动命名", "录音", "录屏", "自动命名", "标题",
+            ]
+        ),
+        entry(
+            "intelligence.speech", .intelligence, "Speech Recognition",
+            "Enable on-device speech recognition",
+            ["speech", "voice", "transcription", "语音识别", "语音转文字", "本机语音"]
+        ),
+        entry(
+            "intelligence.librarySearch", .intelligence, "Library Search",
+            "Search screenshots and recordings",
+            [
+                "library", "content search", "search", "index", "transcript", "text",
+                "资料库搜索", "内容搜索", "检索", "索引", "转录", "资料库", "文字",
+            ]
+        ),
+        entry(
+            "intelligence.cloud", .intelligence, "Cloud Comparison",
+            "Cloud text analysis and cloud image analysis",
+            [
+                "cloud", "hosted", "subscription", "plan", "points", "upgrade",
+                "云端对比", "云端增强", "云端", "订阅", "点数", "升级",
+            ]
+        ),
+
         // MARK: About & Updates
         entry(
             "about.updates.autoCheck", .aboutAndUpdates, "Update",

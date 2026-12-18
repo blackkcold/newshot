@@ -140,4 +140,27 @@ struct BarcodeResultPanelTests {
         #expect(panel.hitTest(NSPoint(x: panel.bounds.midX, y: panel.bounds.midY)) != nil)
         #expect(panel.hitTest(NSPoint(x: -10, y: 10)) == nil)
     }
+
+    @Test("兜底点击能锁定按下时的具体按钮")
+    func fallbackHitFrameIsScopedToThePressedControl() throws {
+        let panel = makePanel(results([(linkPayload, .qr)]))
+        let copy = try #require(button("Copy Content", in: panel))
+        let open = try #require(button("Open Link", in: panel))
+        let copyPoint = center(of: copy, in: panel)
+        let openPoint = center(of: open, in: panel)
+
+        let frame = try #require(panel.fallbackHitFrame(at: copyPoint))
+        let blankPoint = NSPoint(x: panel.bounds.midX, y: panel.bounds.minY + 2)
+
+        #expect(frame.contains(copyPoint))
+        #expect(!frame.contains(openPoint))
+        #expect(panel.fallbackHitFrame(at: blankPoint) == nil)
+    }
+
+    @Test("非激活浮层控件接受首次点击")
+    func overlayControlsAcceptFirstMouse() {
+        #expect(FirstMouseButton().acceptsFirstMouse(for: nil))
+        #expect(FirstMouseTextField().acceptsFirstMouse(for: nil))
+        #expect(ClosureButton(title: "Test", onPress: {}).acceptsFirstMouse(for: nil))
+    }
 }

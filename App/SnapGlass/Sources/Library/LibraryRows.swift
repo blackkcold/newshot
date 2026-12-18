@@ -123,6 +123,24 @@ private struct LibraryListRow: View {
                     Text(itemTitle(item))
                         .font(DS.Typography.bodyStrong)
                         .lineLimit(1)
+                    // The badge names the actual origin: a live suggestion is
+                    // not the same thing as a name the user kept or typed.
+                    switch libraryTitleSource(item) {
+                    case .suggested:
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .help("Suggested on this Mac")
+                            .accessibilityLabel(Text("Suggested on this Mac"))
+                    case .user:
+                        Image(systemName: "pencil")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .help("You named this")
+                            .accessibilityLabel(Text("You named this"))
+                    case .none:
+                        EmptyView()
+                    }
                     if let group = item.recordingGroup, group.isGrouped {
                         Text(AppLocalization.string("%@ segments", String(group.segmentCount)))
                             .font(DS.Typography.caption)
@@ -223,6 +241,38 @@ private struct LibraryListRow: View {
         } label: {
             Label("Show Details", systemImage: "info.circle")
         }
+        if libraryOverlayTitle(item) != nil || !allowsAutomaticTitle {
+            Divider()
+            if libraryTitleSource(item) == .suggested {
+                Button {
+                    viewModel.presentTitleEvidence(for: item)
+                } label: {
+                    Label("Why this name", systemImage: "text.quote")
+                }
+            }
+            if libraryOverlayTitle(item) != nil {
+                Button {
+                    Task { await viewModel.restoreDefaultTitle(for: item) }
+                } label: {
+                    Label("Reset name to date", systemImage: "arrow.uturn.backward")
+                }
+            }
+            // The two halves of automatic naming are a pair: whatever one turns
+            // off, the other offers back, so a row is never stuck.
+            if allowsAutomaticTitle {
+                Button {
+                    viewModel.stopAutomaticTitle(for: item)
+                } label: {
+                    Label("Don't suggest a name", systemImage: "hand.raised")
+                }
+            } else {
+                Button {
+                    viewModel.resumeAutomaticTitle(for: item)
+                } label: {
+                    Label("Resume automatic naming", systemImage: "arrow.clockwise")
+                }
+            }
+        }
         Button {
             viewModel.revealInFinder(item)
         } label: {
@@ -252,6 +302,11 @@ private struct LibraryListRow: View {
         } label: {
             Label("Delete…", systemImage: "trash")
         }
+    }
+
+    /// Whether automatic naming may still run for this row.
+    private var allowsAutomaticTitle: Bool {
+        LibraryDerivedBridge.allowsAutomaticTitle(item)
     }
 
     private func openItem() {

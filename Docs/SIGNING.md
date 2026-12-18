@@ -1,3 +1,5 @@
+> **River 公开核心**：本文件只描述公开核心/公开版本的构建与签名流程。官方闭源扩展的签名、Bundle ID/DR 共用与更新源配置由私有扩展仓管理，不在本仓；跨仓交接见 [RIVER-HANDOFF.md](./RIVER-HANDOFF.md)。
+
 # 代码签名与更新密钥
 
 SnapGlass 不使用 Developer ID：发布包由固定的自签名证书 `SnapGlass Code Signing` 签名，自动更新由 Sparkle 2 的 EdDSA 签名保证。这份文档记录材料在哪、为什么不能换、以及换机器时怎么恢复。

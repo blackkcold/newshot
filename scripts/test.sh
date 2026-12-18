@@ -5,6 +5,9 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_ROOT"
 
+echo "=== River boundary check ==="
+bash scripts/check-river-boundary.sh
+
 PACKAGES=(SharedKit CaptureCore OCRCore BarcodeCore AnnotationCore ScrollCore HistoryCore LibraryCore AutomationCore)
 ERRORS=0
 
@@ -65,6 +68,25 @@ if command -v xcodebuild >/dev/null 2>&1; then
             ERRORS=$((ERRORS + 1))
         fi
     done
+fi
+
+echo ""
+echo "=== Flow CLI automation ==="
+FLOW_DERIVED="$PROJECT_ROOT/.build/flowcli-test"
+if output="$(cd "$PROJECT_ROOT" && xcodebuild -project SnapGlass.xcodeproj -scheme SnapGlassFlowCLI -configuration Debug -destination 'platform=macOS' -derivedDataPath "$FLOW_DERIVED" build 2>&1)"; then
+    FLOW_BIN="$FLOW_DERIVED/Build/Products/Debug/SnapGlassFlowCLI"
+    mkdir -p "$FLOW_DERIVED/tmp"
+    if flow_output="$("$FLOW_BIN" --group all --temp-root "$FLOW_DERIVED/tmp" 2>&1)"; then
+        echo "  ✅ SnapGlassFlowCLI: $(echo "$flow_output" | tail -1)"
+    else
+        echo "  ❌ SnapGlassFlowCLI checks failed"
+        echo "$flow_output" | tail -12 | sed 's/^/     /'
+        ERRORS=$((ERRORS + 1))
+    fi
+else
+    echo "  ❌ SnapGlassFlowCLI build failed"
+    echo "$output" | grep -E "error:|BUILD FAILED" | head -8 | sed 's/^/     /'
+    ERRORS=$((ERRORS + 1))
 fi
 
 echo ""

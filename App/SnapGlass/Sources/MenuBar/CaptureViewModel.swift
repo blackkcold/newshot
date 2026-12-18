@@ -72,6 +72,9 @@ public final class CaptureViewModel: ObservableObject {
     @Published public var toastMessage: ToastMessage?
     private let toastDeduplicator = ToastDeduplicator()
 
+    /// Floating failure feedback for static snapshot failures.
+    var snapshotFailurePanel: SnapshotFailurePanel?
+
     /// Whether a manual scrolling capture session is active.
     @Published public internal(set) var isScrollCaptureActive = false
 
@@ -135,6 +138,8 @@ public final class CaptureViewModel: ObservableObject {
         case clipboardOnly
         case editorOnly
         case pinOnly
+        /// 由截图时情境动作直接触发；保留截图但不打开编辑器/不复制整张图。
+        case contextActionOnly
     }
 
     /// Initializes a new CaptureViewModel.
