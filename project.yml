@@ -338,6 +338,7 @@ targets:
       - path: App/SnapGlass/Sources/Recording/RecordingStorage.swift
       - path: App/SnapGlass/Sources/Intelligence/FlowFeature.swift
       - path: App/SnapGlass/Sources/Intelligence/FlowPreferences.swift
+      - path: App/SnapGlass/Sources/Intelligence/CaptureContextAction.swift
       - path: App/SnapGlass/Sources/Intelligence/FlowCloudStatus.swift
       - path: App/SnapGlass/Sources/Intelligence/DerivedSearch.swift
       - path: App/SnapGlass/Sources/Intelligence/DerivedTitles.swift
@@ -377,6 +378,7 @@ targets:
       - package: HistoryCore
       - package: LibraryCore
       - package: OCRCore
+      - package: BarcodeCore
     settings:
       base:
         PRODUCT_NAME: SnapGlassFlowCLI

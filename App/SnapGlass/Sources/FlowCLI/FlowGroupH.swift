@@ -1,0 +1,200 @@
+import BarcodeCore
+import CoreGraphics
+import Foundation
+
+/// Group H: capture-time context actions, consent switches and the direct table
+/// review-board path. Pure logic and in-memory fixtures only; no screen, TCC or
+/// network access.
+enum FlowGroupH {
+    @MainActor
+    static func run(tempRoot: URL) async throws -> FlowGroupReport {
+        let recorder = FlowRecorder(group: "h", title: "capture quick actions and preferences")
+        checkPreferences(recorder)
+        checkBuilder(recorder)
+        await checkReviewBoardPath(recorder)
+        return recorder.report()
+    }
+
+    // MARK: - Preferences
+
+    @MainActor
+    private static func checkPreferences(_ recorder: FlowRecorder) {
+        let defaults = FlowEphemeralDefaults()
+        let prefs = FlowPreferences(defaults: defaults)
+
+        recorder.check(
+            "所有增强默认关闭",
+            FlowFeature.allCases.allSatisfy { !prefs.isOn($0) }
+        )
+        recorder.check(
+            "截图快捷操作已在本版提供且不再依赖 Lift",
+            FlowFeature.suggestions.isOfferedInThisBuild
+                && FlowFeature.suggestions.requirements.isEmpty
+        )
+        recorder.check(
+            "按画面查找相似图片仍是不可开启的实验占位",
+            !FlowFeature.visualIndex.isOfferedInThisBuild
+        )
+        recorder.check(
+            "截图快捷操作可在未开启 Lift 时启用",
+            prefs.set(.suggestions, to: true) && prefs.suggestions
+        )
+
+        let relaunched = FlowPreferences(defaults: defaults)
+        recorder.check(
+            "截图快捷操作偏好跨启动保留",
+            relaunched.suggestions
+        )
+        recorder.check(
+            "实验占位无法被写入为开启",
+            !prefs.set(.visualIndex, to: true) && !prefs.isOn(.visualIndex)
+        )
+        recorder.check(
+            "未配置云端时云端开关被拒绝",
+            !prefs.set(.hostedText, to: true) && !prefs.isOn(.hostedText)
+        )
+
+        recorder.check(
+            "Lift 关闭时子项不能独立开启",
+            !prefs.set(.reuse, to: true) && !prefs.reuse
+        )
+        recorder.check(
+            "开启 Lift 后子项可独立开启",
+            prefs.set(.lift, to: true) && prefs.set(.reuse, to: true) && prefs.reuse
+        )
+        prefs.set(.lift, to: false)
+        recorder.check(
+            "关闭 Lift 会级联关闭依赖项",
+            !prefs.reuse && !prefs.isOn(.reuse)
+        )
+
+        prefs.turnEverythingOff()
+        recorder.check(
+            "关闭全部增强不残留开关状态",
+            FlowFeature.allCases.allSatisfy { !prefs.isOn($0) }
+        )
+    }
+
+    // MARK: - Action builder
+
+    private static func checkBuilder(_ recorder: FlowRecorder) {
+        let code = "验证码 481920，详见 https://example.com 或 help@example.com"
+        let actions = CaptureContextActionBuilder.build(
+            hasTable: false,
+            ocrText: code,
+            barcodePayloads: []
+        )
+        recorder.check(
+            "验证码动作优先于链接与邮箱",
+            actions.first?.kind == .copyVerificationCode("481920")
+        )
+        recorder.check(
+            "同一截图最多内联三个动作",
+            CaptureContextActionBuilder.maximumInlineActions == 3
+                && actions.count == 3
+        )
+
+        let table = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "https://example.com",
+            barcodePayloads: []
+        )
+        recorder.check(
+            "检测到表格版式时排在最前",
+            table.first?.kind == .reviewTable
+        )
+
+        let barcodeURL = "https://example.com"
+        let barcode = CaptureContextActionBuilder.build(
+            hasTable: false,
+            ocrText: "链接：\(barcodeURL)",
+            barcodePayloads: [.classify(barcodeURL, type: .qr)]
+        )
+        let linkCount = barcode.filter { action in
+            switch action.kind {
+            case .openURL, .openBarcodeURL: true
+            default: false
+            }
+        }.count
+        recorder.equal(
+            "二维码链接与 OCR 链接去重",
+            linkCount,
+            1
+        )
+
+        let barcodeText = CaptureContextActionBuilder.build(
+            hasTable: false,
+            ocrText: "",
+            barcodePayloads: [.classify("plain payload", type: .qr)]
+        )
+        recorder.check(
+            "普通条码载荷只生成复制动作",
+            barcodeText.count == 1 && barcodeText.first?.kind == .copyBarcodePayload("plain payload")
+        )
+
+        let contextual = CaptureContextActionBuilder.build(
+            hasTable: false,
+            ocrText: "OTP 4821 expires in 5 minutes",
+            barcodePayloads: []
+        )
+        recorder.check(
+            "上下文中的四位验证码可识别",
+            contextual.first?.kind == .copyVerificationCode("4821")
+        )
+
+        let text = CaptureContextActionBuilder.build(
+            hasTable: false,
+            ocrText: "A paragraph worth copying from a screenshot.",
+            barcodePayloads: []
+        )
+        recorder.check(
+            "没有高优先级动作时提供复制文字兜底",
+            text.count == 1 && text.first?.kind == .copyRecognizedText("A paragraph worth copying from a screenshot.")
+        )
+        recorder.check(
+            "空内容或过短文字不显示任何额外动作",
+            CaptureContextActionBuilder.build(hasTable: false, ocrText: "  ", barcodePayloads: []).isEmpty
+                && CaptureContextActionBuilder.build(hasTable: false, ocrText: "OK", barcodePayloads: []).isEmpty
+        )
+        recorder.check(
+            "动作 id、标题和图标完整且不重复",
+            actions.count == Set(actions.map(\.id)).count
+                && actions.allSatisfy { !$0.titleKey.isEmpty && !$0.symbolName.isEmpty }
+        )
+    }
+
+    // MARK: - Direct table review board
+
+    @MainActor
+    private static func checkReviewBoardPath(_ recorder: FlowRecorder) async {
+        let image: CGImage
+        do {
+            image = try FlowGroupC.makeTableFixture()
+        } catch {
+            recorder.check("合成表格图可创建", false, "\(error)")
+            return
+        }
+
+        let direct = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil)
+        recorder.check(
+            "截图直达核对板不显示临时组结束入口",
+            !direct.canEndGroup
+        )
+        direct.start()
+        var waited = 0.0
+        while waited < 20 {
+            if direct.status == .ready { break }
+            if case .failed(let reason) = direct.status {
+                recorder.check("截图直达核对板可识别表格", false, "status failed: \(reason)")
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+            waited += 0.1
+        }
+        recorder.check(
+            "截图直达核对板可识别出至少两列",
+            (direct.template?.columns.count ?? 0) >= 2,
+            "columns=\(direct.template?.columns.count ?? 0)"
+        )
+    }
+}

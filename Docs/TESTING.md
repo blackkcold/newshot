@@ -64,6 +64,7 @@ env HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp/" \
 | `d` | 标题证据、授权与范围、缓存失效、加密分片重读、任务让位与取消 |
 | `e` | 48 kHz 时间映射、缺口、音轨角色、抽帧与语音采样计划、缺语音用途说明时拒绝 |
 | `g` | 测试密钥权限、加密往返、错钥拒绝 |
+| `h` | 截图快捷操作规则、同意开关默认/独立/级联、直达核对板模型 |
 
 配套定向测试：`swift test --package-path Packages/<包> --filter <套件> --no-parallel --disable-automatic-resolution`，分别使用 `SharedKit/PreferenceKeysIntelligenceTests`、`HistoryCore/DerivedInvalidationDoorTests`、`CaptureCore/EvidenceLeaseTests`、`LibraryCore/PublishedSegmentAccessTests`。设置搜索用 `EditorInteractionTests` scheme 加 `-only-testing:EditorInteractionTests/PreferencesSearchTests`。该目标中的 `LiftWorkspaceTestDouble` 只满足截图架编译依赖，不作为摘取行为的通过证据。
 
