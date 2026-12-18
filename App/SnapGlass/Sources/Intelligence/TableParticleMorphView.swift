@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Deterministic lightweight particle refresh. Only 36 points are drawn for
 /// ~320 ms; Reduce Motion bypasses it entirely.
-private struct TableParticleMorphView: View {
+struct TableParticleMorphView: View {
     let progress: Double
 
     var body: some View {
