@@ -91,11 +91,14 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
     private var followUpGeneration = 0
     private var followUpDismissTask: Task<Void, Never>?
     private var reviewPanels: [ObjectIdentifier: NSPanel] = [:]
+    private var inlineTablePanel: NSPanel?
+    private var inlineTableModel: ReviewBoardModel?
 
     /// Shows the result-driven action bar near the top-right of the active screen.
     /// Empty actions are ignored: no placeholder UI is created.
     func showFollowUp(
         actions: [CaptureContextAction],
+        anchorRect: CGRect? = nil,
         onAction: @escaping (CaptureContextAction) -> Void
     ) {
         dismissFollowUp()
@@ -136,7 +139,11 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         panel.contentView = hosting
         panel.setContentSize(size)
 
-        let screenFrame = NSScreen.main?.visibleFrame ?? .zero
+        let screen =
+            anchorRect.flatMap { rect in
+                NSScreen.screens.first { $0.frame.intersects(rect) }
+            } ?? NSScreen.main
+        let screenFrame = screen?.visibleFrame ?? .zero
         let origin = CGPoint(
             x: screenFrame.maxX - size.width - 16,
             y: screenFrame.maxY - size.height - 16
@@ -187,9 +194,117 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         SystemApplicationActivationController().requestActivation()
     }
 
+    // MARK: - In-place table (capture-time morph)
+
+    /// Converts the captured image at its original screen location into an
+    /// editable table card. The screenshot is the visual starting point; once
+    /// OCR finishes the card fades in through the lightweight particle morph.
+    func showInlineTable(image: CGImage, anchorRect: CGRect? = nil) {
+        dismissInlineTable()
+        let model = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil)
+        inlineTableModel = model
+        let screen =
+            anchorRect.flatMap { rect in
+                NSScreen.screens.first { $0.frame.intersects(rect) }
+            } ?? NSScreen.main
+        let visible = screen?.visibleFrame ?? .zero
+        let targetSize = CGSize(
+            width: min(max((anchorRect?.width ?? 560) + 120, 560), min(visible.width - 32, 760)),
+            height: min(max((anchorRect?.height ?? 300) + 80, 340), min(visible.height - 32, 560))
+        )
+        let anchor =
+            anchorRect
+            ?? CGRect(
+                x: visible.midX - targetSize.width / 2,
+                y: visible.midY - targetSize.height / 2,
+                width: targetSize.width,
+                height: targetSize.height
+            )
+        var origin = CGPoint(x: anchor.minX, y: anchor.maxY - targetSize.height)
+        origin.x = min(max(origin.x, visible.minX + 16), max(visible.minX + 16, visible.maxX - targetSize.width - 16))
+        origin.y = min(max(origin.y, visible.minY + 16), max(visible.minY + 16, visible.maxY - targetSize.height - 16))
+
+        let panel = CaptureTablePanel(
+            contentRect: CGRect(origin: origin, size: targetSize),
+            styleMask: [.borderless, .nonactivatingPanel, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isFloatingPanel = true
+        panel.becomesKeyOnlyIfNeeded = false
+        panel.level = .floating
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.sharingType = .none
+        panel.isMovableByWindowBackground = true
+        let root = InlineTableEditorView(
+            model: model,
+            image: image,
+            isInline: true,
+            onOpenFullEditor: { [weak self] in
+                guard let self else { return }
+                self.dismissInlineTable()
+                self.showTableEditor(model: model, image: image)
+            },
+            onClose: { [weak self] in self?.dismissInlineTable() }
+        )
+        panel.contentView = NSHostingView(rootView: root)
+        panel.setFrame(CGRect(origin: origin, size: targetSize), display: false)
+        panel.makeKeyAndOrderFront(nil)
+        inlineTablePanel = panel
+        SystemApplicationActivationController().requestActivation()
+    }
+
+    func dismissInlineTable() {
+        inlineTablePanel?.orderOut(nil)
+        inlineTablePanel?.close()
+        inlineTablePanel = nil
+        inlineTableModel = nil
+    }
+
+    /// Expands the same table draft into the full table editor; edits and model
+    /// state are preserved because the same ReviewBoardModel instance is hosted.
+    func showTableEditor(model: ReviewBoardModel, image: CGImage) {
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = AppLocalization.string("Table Editor")
+        panel.isReleasedWhenClosed = false
+        panel.center()
+        panel.delegate = self
+        let root = InlineTableEditorView(
+            model: model,
+            image: image,
+            isInline: false,
+            onOpenFullEditor: nil,
+            onClose: { [weak panel] in panel?.close() }
+        )
+        panel.contentView = NSHostingView(rootView: root)
+        let key = ObjectIdentifier(panel)
+        reviewPanels[key] = panel
+        panel.makeKeyAndOrderFront(nil)
+        SystemApplicationActivationController().requestActivation()
+    }
+
     func windowWillClose(_ notification: Notification) {
         guard let panel = notification.object as? NSPanel else { return }
         let key = ObjectIdentifier(panel)
         reviewPanels.removeValue(forKey: key)
+        if panel === inlineTablePanel {
+            inlineTablePanel = nil
+            inlineTableModel = nil
+        }
     }
+}
+
+@MainActor
+private final class CaptureTablePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
 }

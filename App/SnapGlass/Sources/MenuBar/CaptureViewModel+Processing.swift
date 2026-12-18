@@ -1,3 +1,4 @@
+import AnnotationCore
 import AppKit
 import BarcodeCore
 import CaptureCore
@@ -22,9 +23,13 @@ extension CaptureViewModel {
         sourceDisplayID: CGDirectDisplayID? = nil,
         displayScale: CGFloat? = nil,
         contextAction: CaptureContextAction? = nil,
-        contextActions: [CaptureContextAction] = []
+        contextActions: [CaptureContextAction] = [],
+        quickAnnotations: [AnnotationNode] = [],
+        recognitionImage: CGImage? = nil
     ) async {
         let rawImage = originalImage ?? image
+        let recognition = recognitionImage ?? rawImage
+        let storedImage = quickAnnotations.isEmpty ? rawImage : image
         // 每次普通发布开一个新代次：事件顺序与耗时只记种类，不记像素或文字。
         CaptureEffectRecorder.shared.beginGeneration()
         let shelfCaptureID = screenshotShelfManager.captureCompleted(
@@ -57,7 +62,7 @@ extension CaptureViewModel {
 
         if destination == .contextActionOnly {
             let historyID = await saveIfNeeded(
-                image: rawImage,
+                image: storedImage,
                 ocrResult: nil,
                 destination: destination,
                 imageCopySucceeded: true,
@@ -67,20 +72,21 @@ extension CaptureViewModel {
                 screenshotShelfManager.linkHistory(captureID: shelfCaptureID, historyID: historyID)
             }
             if let contextAction {
-                executeContextAction(contextAction, image: rawImage)
+                executeContextAction(contextAction, image: recognition, anchorRect: pinRect)
             }
             return
         }
 
         scheduleContextFollowUp(
-            image: rawImage,
+            image: recognition,
             initialActions: contextActions,
-            destination: destination
+            destination: destination,
+            anchorRect: pinRect
         )
 
         if destination == .pinOnly, let pinRect {
             CaptureEffectRecorder.shared.record(.pin)
-            presentPinnedImage(rawImage, pinRect: pinRect)
+            presentPinnedImage(quickAnnotations.isEmpty ? rawImage : image, pinRect: pinRect)
         }
 
         let imageCopySucceeded: Bool
@@ -100,6 +106,7 @@ extension CaptureViewModel {
             CaptureEffectRecorder.shared.record(.editor)
             openEditorAndFinish(
                 image: rawImage,
+                annotations: quickAnnotations,
                 destination: destination,
                 historyContext: historyContext,
                 imageCopySucceeded: imageCopySucceeded,
@@ -110,7 +117,7 @@ extension CaptureViewModel {
 
         CaptureEffectRecorder.shared.record(.ocr)
         let ocrResult = await runOCRAndSuggestions(
-            on: rawImage,
+            on: recognition,
             shouldOpenEditor: false,
             destination: destination
         )
@@ -119,7 +126,7 @@ extension CaptureViewModel {
         // window to show while this runs, and pinned captures need the record.
         CaptureEffectRecorder.shared.record(.history)
         let historyID = await saveIfNeeded(
-            image: rawImage,
+            image: storedImage,
             ocrResult: ocrResult,
             destination: destination,
             imageCopySucceeded: imageCopySucceeded,
@@ -140,6 +147,7 @@ extension CaptureViewModel {
     /// "overwrite original" still works.
     private func openEditorAndFinish(
         image: CGImage,
+        annotations: [AnnotationNode],
         destination: CaptureDestination,
         historyContext: HistorySaveContext,
         imageCopySucceeded: Bool,
@@ -149,7 +157,8 @@ extension CaptureViewModel {
             with: image,
             captureMode: historyContext.modeDescription,
             sourceEntryID: nil,
-            mockupStyle: historyContext.mockupStyle
+            mockupStyle: historyContext.mockupStyle,
+            annotations: annotations
         )
         Task { [weak self] in
             guard let self else { return }
@@ -265,7 +274,8 @@ extension CaptureViewModel {
     private func scheduleContextFollowUp(
         image: CGImage,
         initialActions: [CaptureContextAction],
-        destination: CaptureDestination
+        destination: CaptureDestination,
+        anchorRect: CGRect? = nil
     ) {
         guard FlowPreferences.shared.isActive(.suggestions),
             destination != .pinOnly,
@@ -273,8 +283,9 @@ extension CaptureViewModel {
         else { return }
         let show: ([CaptureContextAction]) -> Void = { [weak self] actions in
             guard !actions.isEmpty else { return }
-            CaptureContextPresenter.shared.showFollowUp(actions: actions) { [weak self] action in
-                self?.executeContextAction(action, image: image)
+            CaptureContextPresenter.shared.showFollowUp(actions: actions, anchorRect: anchorRect) {
+                [weak self] action in
+                self?.executeContextAction(action, image: image, anchorRect: anchorRect)
             }
         }
         if !initialActions.isEmpty {

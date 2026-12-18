@@ -84,9 +84,9 @@ public enum FlowFeature: String, CaseIterable, Identifiable, Sendable {
     /// cascade one into existence.
     public var isOfferedInThisBuild: Bool {
         switch self {
-        case .visualIndex: false
-        case .lift, .reuse, .parts, .batch, .suggestions, .autoTitle, .localIndex, .speech,
-            .searchableText, .hostedText, .hostedImage:
+        case .lift, .reuse, .parts, .batch, .visualIndex: false
+        case .suggestions, .autoTitle, .localIndex, .speech, .searchableText, .hostedText,
+            .hostedImage:
             true
         }
     }

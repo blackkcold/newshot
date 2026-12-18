@@ -75,6 +75,7 @@ extension AreaTrackingView {
             onSelectionComplete?(nil)
             return
         }
+        if cancelQuickAnnotationEditing() { return }
         if actionBar.hasKeyFocusInside {
             window?.makeFirstResponder(self)
             return

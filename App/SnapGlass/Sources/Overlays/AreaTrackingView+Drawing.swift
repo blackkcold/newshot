@@ -18,6 +18,7 @@ extension AreaTrackingView {
             drawSnapshotBackground(in: context)
         }
 
+        drawQuickAnnotations(in: context)
         drawSelectionOutline(in: context)
 
         if !selectionRect.isEmpty {

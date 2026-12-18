@@ -27,6 +27,7 @@ extension AreaTrackingView {
         actionBar.frame = placement.frame
         actionBarAbove = placement.side == .above
         positionBarcodePanel()
+        positionQuickAnnotationBar()
     }
 
     /// 按当前会话类型重排动作栏。
@@ -42,6 +43,8 @@ extension AreaTrackingView {
         pendingPreviousSelection = nil
         dismissBarcodePanel()
         cancelContextDetection()
+        cancelQuickAnnotationEditing()
+        annotationBar.isHidden = true
         actionBar.isHidden = true
         hoveredHandle = nil
         phase = .idle

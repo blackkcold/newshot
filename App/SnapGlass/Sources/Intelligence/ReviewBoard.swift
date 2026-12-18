@@ -26,6 +26,13 @@ struct ReviewBoard: View {
         self.onClose = onClose
     }
 
+    /// Hosts an existing table draft (capture card → full table editor) without
+    /// rescanning or losing edits.
+    init(model: ReviewBoardModel, onClose: @escaping () -> Void) {
+        _model = StateObject(wrappedValue: model)
+        self.onClose = onClose
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header

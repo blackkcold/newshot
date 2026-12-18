@@ -65,7 +65,6 @@ struct ScreenshotShelfCardView: View {
             .accessibilityAction(named: Text("Move Right")) {
                 if canMoveRight { onMoveRight() }
             }
-            .accessibilityAction(named: Text("Lift")) { onLift() }
             .accessibilityAction(named: Text("Remove from Shelf")) { onRemove() }
     }
 
@@ -261,11 +260,6 @@ struct ScreenshotShelfCardView: View {
         Button(action: onShareAppearance) {
             Label("Beautify…", systemImage: "sparkles")
         }
-
-        Button(action: onLift) {
-            Label("Lift", systemImage: "rectangle.portrait.and.arrow.right")
-        }
-        .disabled(!FlowPreferences.shared.lift)
 
         Divider()
 

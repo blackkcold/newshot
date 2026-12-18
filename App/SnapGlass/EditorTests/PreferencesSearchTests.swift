@@ -50,11 +50,6 @@ struct PreferencesSearchTests {
     /// 智能页的中文入口：「摘取」与「智能」是这一页自己的说法，必须命中
     /// Intelligence 条目，而不是只在英文关键词上碰巧可用。
     @Test func chineseIntelligenceQueriesFindTheIntelligenceEntries() {
-        let lift = PreferencesSearch.results(for: "临时提取")
-        #expect(lift.contains { $0.id == "intelligence.lift" })
-        #expect(lift.contains { $0.section == .intelligence })
-        #expect(lift.allSatisfy { $0.section == .intelligence })
-
         let quickActions = PreferencesSearch.results(for: "智能截图增强")
         #expect(quickActions.contains { $0.section == .intelligence })
         let table = PreferencesSearch.results(for: "表格")

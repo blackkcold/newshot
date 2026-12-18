@@ -566,7 +566,7 @@
 "This will permanently delete all %lld color entries." = "全 %lld 件のカラー記録を完全に削除します。";
 "This will permanently delete all color entries." = "すべてのカラー記録を完全に削除します。";
 "Area" = "範囲";
-"Editor" = "エディタ";
+"Editor" = "エディター";
 "Color History" = "カラー履歴";
 "Record picked colors" = "ピックしたカラーを記録";
 "Maximum color entries" = "カラー履歴の最大件数";
@@ -2107,3 +2107,23 @@
 
 "Review Table" = "表を認識";
 "Write Email" = "メールを作成";
+
+"%d rows × %d columns" = "%d 行 × %d 列";
+"Add text" = "テキストを追加";
+"Copied selected cells" = "選択したセルをコピーしました";
+"Copied the whole table" = "テーブル全体をコピーしました";
+"Edit in full editor" = "フルエディターで編集";
+"Quick annotations" = "クイック注釈";
+"Table Editor" = "テーブルエディター";
+"Open table editor" = "テーブルエディターを開く";
+"Reading table…" = "テーブルを整理中…";
+"Copy text" = "テキストをコピー";
+"Markup" = "注釈";
+"Privacy" = "プライバシー";
+"Framing" = "フレーミング";
+"Ellipse" = "楕円";
+
+"Copied selected text" = "選択したテキストをコピーしました";
+"Include source" = "ソースを含める";
+"Undo last correction" = "最後の修正を元に戻す";
+"Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "既定では表全体をコピーし、セルやテキストを選択している場合はその部分だけをコピーします。Excel、Google Sheets、Numbers、HTML アプリ向けに HTML 表と TSV を含みます。";

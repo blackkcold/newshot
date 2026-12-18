@@ -15,7 +15,7 @@ struct EditorWorkspaceView: View {
                 tabStrip
             }
             if let tab = workspace.activeTab {
-                EditorView(viewModel: tab.viewModel, context: tab.context)
+                EditorView(viewModel: tab.viewModel, context: tab.context, title: tab.title)
                     .id(tab.id)
                     .onAppear {
                         tab.viewModel.onClose = { workspace.requestClose(tab.id) }

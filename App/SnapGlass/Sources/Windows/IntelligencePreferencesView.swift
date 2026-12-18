@@ -19,7 +19,6 @@ struct IntelligencePreferencesView: View {
 
     /// Card titles double as search anchors and as the highlight key.
     private enum Card {
-        static let temporaryLift = "Temporary Lift"
         static let recordingNames = "Recording Names"
         static let speech = "Speech Recognition"
         static let librarySearch = "Library Search"
@@ -43,10 +42,6 @@ struct IntelligencePreferencesView: View {
                         title: "Local Enhancements",
                         detail: "Only on this Mac"
                     )
-
-                    IntelligenceLiftCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.temporaryLift)
-                        .preferencesSearchHighlight(highlightedCard == Card.temporaryLift)
 
                     IntelligenceTitlesCard(flow: flow, reduceMotion: reduceMotion)
                         .id(Card.recordingNames)

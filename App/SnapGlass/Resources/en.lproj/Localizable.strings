@@ -2107,3 +2107,23 @@
 
 "Review Table" = "Review Table";
 "Write Email" = "Write Email";
+
+"%d rows × %d columns" = "%d rows × %d columns";
+"Add text" = "Add text";
+"Copied selected cells" = "Copied selected cells";
+"Copied the whole table" = "Copied the whole table";
+"Edit in full editor" = "Edit in full editor";
+"Quick annotations" = "Quick annotations";
+"Table Editor" = "Table Editor";
+"Open table editor" = "Open table editor";
+"Reading table…" = "Reading table…";
+"Copy text" = "Copy text";
+"Markup" = "Markup";
+"Privacy" = "Privacy";
+"Framing" = "Framing";
+"Ellipse" = "Ellipse";
+
+"Copied selected text" = "Copied selected text";
+"Include source" = "Include source";
+"Undo last correction" = "Undo last correction";
+"Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps";
