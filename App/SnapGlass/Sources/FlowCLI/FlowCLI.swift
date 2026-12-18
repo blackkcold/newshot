@@ -26,16 +26,16 @@ struct SnapGlassFlowCLI {
 // MARK: - Options
 
 struct FlowCLIOptions {
-    /// `a`…`g`, or `all`.
+    /// `a`…`h`, or `all`.
     var group = "all"
     var json = false
     var keepTemp = false
     var tempRoot: URL?
 
-    static let groupIDs = ["a", "b", "c", "d", "e", "g"]
+    static let groupIDs = ["a", "b", "c", "d", "e", "g", "h"]
 
     static let usage = """
-        usage: SnapGlassFlowCLI --group <a|b|c|d|e|g|all> [--json] [--keep-temp] [--temp-root <dir>]
+        usage: SnapGlassFlowCLI --group <a|b|c|d|e|g|h|all> [--json] [--keep-temp] [--temp-root <dir>]
 
           a  transient safe payload, lift card deadlines, capture coordinator
           b  lift collection budget and expiry
@@ -43,6 +43,7 @@ struct FlowCLIOptions {
           d  local search, derived scope, encrypted derived vault
           e  media timeline time bases and missing audio
           g  key-backed crypto service
+          h  capture quick actions, consent switches and direct table board
         """
 
     init(arguments: [String]) throws {
@@ -160,6 +161,7 @@ enum FlowCLIRunner {
             case "d": return try await FlowGroupD.run(tempRoot: tempRoot)
             case "e": return try FlowGroupE.run(tempRoot: tempRoot)
             case "g": return try FlowGroupG.run(tempRoot: tempRoot)
+            case "h": return try await FlowGroupH.run(tempRoot: tempRoot)
             default: throw FlowCLIError.usage("unknown group \(id)")
             }
         } catch {
@@ -185,6 +187,7 @@ enum FlowCLIRunner {
         "d": "local search, derived scope, derived vault",
         "e": "media timeline time bases",
         "g": "key-backed crypto service",
+        "h": "capture quick actions and preferences",
     ]
 
     private static func writeJSON(_ receipt: FlowCLIReceipt) {
