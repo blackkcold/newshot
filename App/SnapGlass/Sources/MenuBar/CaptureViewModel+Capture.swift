@@ -174,6 +174,7 @@ extension CaptureViewModel {
             case .copy, .copyOriginal, .mockup: .clipboardOnly
             case .edit, .mockupEdit: .editorOnly
             case .pin: .pinOnly
+            case .context: .contextActionOnly
             case .lift, .collect, .askOnly: .clipboardOnly
             }
         let forceMockup: Bool
@@ -214,7 +215,9 @@ extension CaptureViewModel {
             sourceDisplayID: selection.displayID,
             forceMockup: forceMockup,
             forceOriginal: forceOriginal,
-            managesCaptureState: false
+            managesCaptureState: false,
+            contextAction: selection.contextAction,
+            contextActions: selection.contextActions
         )
     }
 
@@ -514,6 +517,8 @@ extension CaptureViewModel {
     ///   - forceMockup: Applies the share treatment even when the preference is off.
     ///   - forceOriginal: Skips the share treatment even when the preference is on.
     ///   - managesCaptureState: Takes the `isCapturing` guard and clears it on exit.
+    ///   - contextAction: The explicit capture-time action that triggered this capture, if any.
+    ///   - contextActions: Recognition results already collected for the follow-up surface.
     private func performCapture(
         mode: CaptureCore.CaptureMode,
         imageSource: CaptureImageSource = .live,
@@ -526,7 +531,9 @@ extension CaptureViewModel {
         sourceDisplayID: CGDirectDisplayID? = nil,
         forceMockup: Bool = false,
         forceOriginal: Bool = false,
-        managesCaptureState: Bool = true
+        managesCaptureState: Bool = true,
+        contextAction: CaptureContextAction? = nil,
+        contextActions: [CaptureContextAction] = []
     ) async {
         if managesCaptureState {
             guard !isCapturing, !isScrollCaptureActive else { return }
@@ -588,7 +595,9 @@ extension CaptureViewModel {
                 destination: destination,
                 pinRect: pinRect,
                 sourceDisplayID: capturedDisplayID,
-                displayScale: displayScale
+                displayScale: displayScale,
+                contextAction: contextAction,
+                contextActions: contextActions
             )
         } catch CaptureError.permissionDenied {
             openWindow?("permission")

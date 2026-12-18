@@ -82,6 +82,10 @@ final class AreaTrackingView: NSView {
     let barcodeEngine = VisionBarcodeEngine()
     var scanTask: Task<Void, Never>?
     var scanGeneration = 0
+    /// Result-driven capture actions for the current frozen selection.
+    var contextActions: [CaptureContextAction] = []
+    var contextTask: Task<Void, Never>?
+    var contextGeneration = 0
 
     init(
         frame frameRect: NSRect,
@@ -129,6 +133,9 @@ final class AreaTrackingView: NSView {
         actionBar.onLift = { [weak self] in self?.completeSelection(action: .lift) }
         actionBar.onCollectGroup = { [weak self] in self?.completeSelection(action: .collect) }
         actionBar.onAskSelection = { [weak self] in self?.completeSelection(action: .askOnly) }
+        actionBar.onContextAction = { [weak self] action in
+            self?.completeContextAction(action)
+        }
         addSubview(actionBar)
 
         reuseBar.isHidden = true
@@ -432,8 +439,12 @@ final class AreaTrackingView: NSView {
     /// 结束一次移动/缩放。
     private func finishAdjustingSelection() {
         positionActiveBar()
-        guard purpose == .reuseSelection else { return }
         contentRevision += 1
+        if purpose == .capture {
+            startContextDetection()
+            return
+        }
+        guard purpose == .reuseSelection else { return }
         syncReuseBarAvailability()
     }
 
@@ -466,6 +477,7 @@ final class AreaTrackingView: NSView {
         dragAction = nil
         hoveredHandle = nil
         contentRevision += 1
+        cancelContextDetection()
         actionBar.isHidden = true
         if purpose == .reuseSelection {
             // 专用小栏留在原处，但在新框画成之前不能「加入本组」。
@@ -552,6 +564,7 @@ extension AreaTrackingView {
         actionBar.isHidden = false
         actionBar.updatePinShortcutHint()
         positionActionBar()
+        startContextDetection()
         // 方向键微调依赖 overlay 保持 first responder；不把焦点交给按钮。
         window?.makeFirstResponder(self)
         needsDisplay = true
@@ -572,22 +585,18 @@ extension AreaTrackingView {
         }
 
         dismissBarcodePanel()
-        onSelectionComplete?(makeSelectionResult(action: action))
+        let result = makeSelectionResult(action: action, contextActions: contextActions)
+        cancelContextDetection()
+        onSelectionComplete?(result)
     }
 
     /// 同时产出 Quartz 选区矩形（截图用）与 AppKit 点矩形（置顶面板用）。
-    func makeSelectionResult(action: AreaCaptureAction) -> AreaSelectionResult {
-        let normalizedPath: [CGPoint]?
-        if style == .freeform {
-            normalizedPath = freeformPoints.map {
-                CGPoint(
-                    x: ($0.x - selectionRect.minX) / selectionRect.width,
-                    y: ($0.y - selectionRect.minY) / selectionRect.height
-                )
-            }
-        } else {
-            normalizedPath = nil
-        }
+    func makeSelectionResult(
+        action: AreaCaptureAction,
+        contextAction: CaptureContextAction? = nil,
+        contextActions: [CaptureContextAction] = []
+    ) -> AreaSelectionResult {
+        let normalizedPath = currentNormalizedSelectionPath()
         let rects = selectionRects()
         let displayID =
             screen.deviceDescription[
@@ -612,7 +621,9 @@ extension AreaTrackingView {
                 displayID: displayID,
                 normalizedPath: normalizedPath,
                 action: action,
-                ticket: ticket
+                ticket: ticket,
+                contextAction: contextAction,
+                contextActions: contextActions
             ))
     }
 

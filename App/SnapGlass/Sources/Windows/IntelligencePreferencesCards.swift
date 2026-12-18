@@ -1,18 +1,17 @@
 import SharedKit
 import SwiftUI
 
-// The Intelligence page is one card per stage of the pipeline. Each card owns its
-// own copy and its own switches, so a change to one stage never reshapes another.
+// The capture enhancement page is grouped by what the user gains. Every card
+// keeps its controls on the left and one concrete picture of the result on the
+// right, so an unfamiliar switch never has to be imagined from prose alone.
 
-/// One Intelligence switch, its caption, and why it may be unavailable.
-///
-/// The reason is shown as text, not only as a disabled control: a greyed switch
-/// with no explanation is the most common complaint about permission pages.
+/// One enhancement switch, its short caption, and the reason it is unavailable.
 struct IntelligenceFeatureRow: View {
     @ObservedObject var flow: FlowPreferences
     let feature: FlowFeature
     let title: LocalizedStringKey
     var caption: LocalizedStringKey?
+    var systemImage: String?
     var reason: LocalizedStringKey?
     var isIndented = false
     var reduceMotion = false
@@ -49,16 +48,16 @@ struct IntelligenceFeatureRow: View {
 
     private var toggle: some View {
         Toggle(isOn: binding) {
-            Text(title)
+            if let systemImage {
+                Label(title, systemImage: systemImage)
+            } else {
+                Text(title)
+            }
         }
         .disabled(!isAvailable)
         .accessibilityHint(isAvailable ? Text(caption ?? "") : Text(reason ?? ""))
     }
 
-    /// A requirement is satisfied only by its own switch, never by a child.
-    ///
-    /// A switch this build does not implement is never available, whatever its
-    /// parents say, so no parent can cascade a placeholder into existence.
     private var isAvailable: Bool {
         guard feature.isOfferedInThisBuild else { return false }
         if feature.isCloud {
@@ -81,13 +80,9 @@ struct IntelligenceFeatureRow: View {
     }
 }
 
-/// A quiet marker for a card whose switch this build cannot honour.
-///
-/// It repeats what the disabled row says, in the place the eye lands first, so a
-/// card is never read as "available, just off".
 struct IntelligenceBuildBadge: View {
     var body: some View {
-        Text("Not in this build")
+        Text("Test")
             .font(.caption2.weight(.semibold))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
@@ -97,7 +92,6 @@ struct IntelligenceBuildBadge: View {
     }
 }
 
-/// A small icon-and-sentence line used for facts and permission states.
 struct IntelligenceStatusLine: View {
     let systemImage: String
     let text: LocalizedStringKey
@@ -118,343 +112,384 @@ struct IntelligenceStatusLine: View {
     }
 }
 
-// MARK: - How it works
+/// A small native drawing for each card. Shapes stay crisp in light/dark mode,
+/// scale with the preview frame, and never depend on bitmap assets.
+struct IntelligenceFeatureIllustration: View {
+    enum Kind {
+        case temporaryLift
+        case recordingNames
+        case speech
+        case librarySearch
+        case quickActions
+        case cloud
+        case experiment
+    }
 
-/// The page's opening card: one picture, three promises, and the current count.
-struct IntelligenceHowItWorksCard: View {
-    @ObservedObject var flow: FlowPreferences
-    let reduceMotion: Bool
+    let kind: Kind
 
     var body: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "lightbulb", title: "How It Works")
+        ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
 
-            PreferencesPreviewCard(
-                controls: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        PreferencesCardCaption(
-                            text: """
-                                NewShot reads only a capture you have already confirmed. Nothing on \
-                                this page runs until you turn it on, and each switch is its own choice.
-                                """
-                        )
-
-                        IntelligenceStatusLine(
-                            systemImage: "switch.2",
-                            text: activeSummary,
-                            tint: isAnythingOn ? DS.Semantic.orbitAccent : .secondary
-                        )
-
-                        if let unavailableSummary {
-                            IntelligenceStatusLine(
-                                systemImage: "wrench.and.screwdriver",
-                                text: unavailableSummary,
-                                tint: .secondary
-                            )
-                        }
-
-                        IntelligenceStatusLine(
-                            systemImage: "laptopcomputer",
-                            text: "Runs on this Mac",
-                            tint: DS.Semantic.orbitAccent
-                        )
-                        IntelligenceStatusLine(
-                            systemImage: "wifi.slash",
-                            text: "Works without a network",
-                            tint: DS.Semantic.orbitAccent
-                        )
-                        IntelligenceStatusLine(
-                            systemImage: "hand.raised",
-                            text: "Off until you choose it",
-                            tint: DS.Semantic.orbitAccent
-                        )
-                    }
-                },
-                preview: {
-                    IntelligencePreviewCard(reduceMotion: reduceMotion)
-                }
-            )
-        }
-    }
-
-    private var isAnythingOn: Bool {
-        offeredActiveCount > 0
-    }
-
-    /// Placeholders are never counted: "N of 12" would claim eleven real choices
-    /// plus two that cannot be turned on at all.
-    private var offeredActiveCount: Int {
-        flow.activeFeatures.filter(\.isOfferedInThisBuild).count
-    }
-
-    private var offeredTotal: Int {
-        FlowFeature.offeredInThisBuild.count
-    }
-
-    private var unavailableTotal: Int {
-        FlowFeature.allCases.count - offeredTotal
-    }
-
-    private var activeSummary: LocalizedStringKey {
-        isAnythingOn
-            ? "\(offeredActiveCount) of \(offeredTotal) choices available in this build are on."
-            : "Nothing is on yet."
-    }
-
-    private var unavailableSummary: LocalizedStringKey? {
-        unavailableTotal > 0
-            ? "\(unavailableTotal) choices are not available in this build yet."
-            : nil
-    }
-}
-
-// MARK: - Suggestions
-
-/// One suggestion, offered only where the user already is.
-struct IntelligenceSuggestionsCard: View {
-    @ObservedObject var flow: FlowPreferences
-    let reduceMotion: Bool
-
-    @AppStorage(PreferenceKeys.flowSuggestionsIntroSeen)
-    private var introSeen = PreferenceDefaults.flowSuggestionsIntroSeen
-
-    var body: some View {
-        PreferencesCard {
-            PreferencesCardHeader(systemImage: "sparkles", title: "Suggestions") {
-                IntelligenceBuildBadge()
+            switch kind {
+            case .temporaryLift:
+                temporaryLift
+            case .recordingNames:
+                recordingNames
+            case .speech:
+                speech
+            case .librarySearch:
+                librarySearch
+            case .quickActions:
+                quickActions
+            case .cloud:
+                cloud
+            case .experiment:
+                experiment
             }
+        }
+        .frame(width: 260, height: 160)
+        .clipped()
+        .accessibilityHidden(true)
+    }
 
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .suggestions,
-                title: "Suggest a next step after a capture",
-                caption: """
-                    For example, a table with a unit that does not add up is marked \
-                    for review instead of being filled in for you.
-                    """,
-                reason: "Not available in this build yet — it has no local engine here.",
-                reduceMotion: reduceMotion
-            )
+    private var accent: Color { DS.Semantic.orbitAccent }
 
-            if flow.suggestions, !introSeen {
-                FeatureIntroCard(
-                    title: "Suggestions stay on this Mac",
-                    message: """
-                        Only the capture you just confirmed is read — not other windows, \
-                        your clipboard, or older screenshots. Nothing is uploaded.
-                        """,
-                    content: { EmptyView() },
-                    onDismiss: {
-                        withAnimation(PreferencesMotion.reveal(reduceMotion)) {
-                            introSeen = true
-                        }
-                    }
+    private var temporaryLift: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(
+                    accent,
+                    style: StrokeStyle(lineWidth: 1.4, dash: [4, 3])
                 )
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
+                .frame(width: 104, height: 62)
+                .offset(x: -40, y: -20)
 
-            PreferencesCardCaption(
-                text: """
-                    A suggestion appears only in a surface you already opened. It never takes \
-                    focus, moves the button under the pointer, or interrupts a drag.
-                    """
-            )
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.08))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
+                }
+                .frame(width: 98, height: 58)
+                .offset(x: 28, y: 14)
+
+            Image(systemName: "arrow.up.right.square")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(accent)
+                .offset(x: 60, y: -18)
+
+            Image(systemName: "xmark.circle")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .offset(x: 72, y: 24)
         }
-        .animation(PreferencesMotion.reveal(reduceMotion), value: flow.suggestions)
+    }
+
+    private var recordingNames: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
+                    .frame(width: 72, height: 46)
+                    .overlay {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(accent)
+                    }
+                VStack(alignment: .leading, spacing: 5) {
+                    Capsule().fill(Color.primary.opacity(0.22)).frame(width: 68, height: 5)
+                    Capsule().fill(Color.primary.opacity(0.12)).frame(width: 46, height: 5)
+                    HStack(spacing: 4) {
+                        Image(systemName: "tag")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(accent)
+                        Capsule().fill(accent.opacity(0.24)).frame(width: 44, height: 6)
+                    }
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 4)
+                    .background(accent.opacity(0.12), in: Capsule())
+                }
+            }
+            Text("Auto-named")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var speech: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center, spacing: 4) {
+                ForEach([8, 18, 28, 14, 24, 12, 20, 9], id: \.self) { height in
+                    Capsule()
+                        .fill(accent.opacity(0.75))
+                        .frame(width: 4, height: CGFloat(height))
+                }
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Capsule().fill(Color.primary.opacity(0.22)).frame(width: 80, height: 5)
+                    Capsule().fill(Color.primary.opacity(0.12)).frame(width: 58, height: 5)
+                }
+            }
+        }
+    }
+
+    private var librarySearch: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(accent)
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+                    .frame(width: 134, height: 24)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
+                    }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    HStack(spacing: 6) {
+                        Image(systemName: index == 1 ? "text.magnifyingglass" : "doc.text")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(index == 1 ? accent : .secondary)
+                        Capsule()
+                            .fill(index == 1 ? accent.opacity(0.35) : Color.primary.opacity(0.12))
+                            .frame(width: index == 1 ? 112 : 86, height: 5)
+                    }
+                }
+            }
+            .padding(10)
+            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 7))
+        }
+    }
+
+    private var quickActions: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "viewfinder")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accent)
+                Capsule().fill(Color.primary.opacity(0.18)).frame(width: 66, height: 5)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .frame(width: 184, height: 28)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+
+            HStack(spacing: 6) {
+                previewChip("tablecells", title: "Table")
+                previewChip("qrcode", title: "QR")
+                previewChip("link", title: "Link")
+            }
+        }
+    }
+
+    private func previewChip(_ symbol: String, title: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+        }
+        .foregroundStyle(accent)
+        .padding(.horizontal, 8)
+        .frame(height: 26)
+        .background(accent.opacity(0.12), in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(accent.opacity(0.35), lineWidth: 0.6)
+        }
+    }
+
+    private var cloud: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "cloud")
+                    .font(.system(size: 30, weight: .regular))
+                    .foregroundStyle(accent)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                VStack(spacing: 5) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "text.alignleft")
+                        Text("Text")
+                    }
+                    HStack(spacing: 5) {
+                        Image(systemName: "photo")
+                        Text("Image")
+                    }
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 5) {
+                Image(systemName: "checkmark.shield")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(accent)
+                Capsule().fill(Color.primary.opacity(0.18)).frame(width: 80, height: 5)
+                Capsule().fill(accent.opacity(0.24)).frame(width: 50, height: 5)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color.primary.opacity(0.04), in: Capsule())
+        }
+    }
+
+    private var experiment: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "flask")
+                .font(.system(size: 26, weight: .regular))
+                .foregroundStyle(.secondary)
+            Capsule().fill(Color.primary.opacity(0.14)).frame(width: 86, height: 5)
+            Capsule().fill(Color.primary.opacity(0.08)).frame(width: 58, height: 5)
+        }
+        .padding(20)
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
     }
 }
 
-// MARK: - Lift
+// MARK: - Temporary lift
 
-/// Temporary capture work, with its dependent choices under one rail.
 struct IntelligenceLiftCard: View {
     @ObservedObject var flow: FlowPreferences
     let reduceMotion: Bool
 
     var body: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "rectangle.dashed", title: "Lift")
+            PreferencesCardHeader(systemImage: "rectangle.dashed", title: "Temporary Lift")
 
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .lift,
-                title: "Lift a capture without saving it",
-                caption: """
-                    A lifted copy stays in memory and is gone when you close it or quit. \
-                    It is never added to the library.
-                    """,
-                reduceMotion: reduceMotion
-            )
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .lift,
+                            title: "Enable temporary lift",
+                            caption: "Captures stay in a temporary card and are not saved after closing.",
+                            systemImage: "rectangle.dashed",
+                            reduceMotion: reduceMotion
+                        )
 
-            HStack(alignment: .top, spacing: 10) {
-                Rectangle()
-                    .fill(Color.secondary.opacity(0.20))
-                    .frame(width: 1)
-                    .padding(.leading, 6)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    IntelligenceFeatureRow(
-                        flow: flow,
-                        feature: .reuse,
-                        title: "Reuse the same area",
-                        caption: "Offers the last confirmed area again on the same display.",
-                        reason: "Turn on Lift first.",
-                        isIndented: true,
-                        reduceMotion: reduceMotion
-                    )
-                    IntelligenceFeatureRow(
-                        flow: flow,
-                        feature: .parts,
-                        title: "Pick parts of an image",
-                        caption: "Selects regions inside the capture you just confirmed.",
-                        reason: "Turn on Lift first.",
-                        isIndented: true,
-                        reduceMotion: reduceMotion
-                    )
-                    IntelligenceFeatureRow(
-                        flow: flow,
-                        feature: .batch,
-                        title: "Collect several captures in a group",
-                        caption: "Keeps up to eight captures together until you finish with them.",
-                        reason: "Turn on Lift first.",
-                        isIndented: true,
-                        reduceMotion: reduceMotion
-                    )
+                        VStack(alignment: .leading, spacing: 10) {
+                            IntelligenceFeatureRow(
+                                flow: flow,
+                                feature: .reuse,
+                                title: "Reuse last selection",
+                                caption: "Use the same selection area as last time.",
+                                systemImage: "rectangle.dashed.and.paperclip",
+                                reason: "Turn on Temporary Lift first.",
+                                isIndented: true,
+                                reduceMotion: reduceMotion
+                            )
+                            IntelligenceFeatureRow(
+                                flow: flow,
+                                feature: .parts,
+                                title: "Pick parts",
+                                caption: "Take only part of a capture.",
+                                systemImage: "crop",
+                                reason: "Turn on Temporary Lift first.",
+                                isIndented: true,
+                                reduceMotion: reduceMotion
+                            )
+                            IntelligenceFeatureRow(
+                                flow: flow,
+                                feature: .batch,
+                                title: "Collect captures",
+                                caption: "Keep up to 8 captures in one temporary group.",
+                                systemImage: "square.stack.3d.up",
+                                reason: "Turn on Temporary Lift first.",
+                                isIndented: true,
+                                reduceMotion: reduceMotion
+                            )
+                        }
+                        .opacity(flow.lift ? 1 : 0.62)
+                        .animation(PreferencesMotion.state(reduceMotion), value: flow.lift)
+                    }
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .temporaryLift)
                 }
-            }
-            .opacity(flow.lift ? 1 : 0.62)
-            .animation(PreferencesMotion.state(reduceMotion), value: flow.lift)
-
-            PreferencesCardCaption(
-                text: "Turning the first switch off also turns off the options below it."
             )
         }
         .animation(PreferencesMotion.reveal(reduceMotion), value: flow.lift)
     }
 }
 
-// MARK: - Titles
+// MARK: - Recording names
 
-/// Naming new recordings without touching the files or the manual name field.
 struct IntelligenceTitlesCard: View {
     @ObservedObject var flow: FlowPreferences
     let reduceMotion: Bool
 
     var body: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "textformat", title: "Titles")
+            PreferencesCardHeader(systemImage: "textformat", title: "Recording Names")
 
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .autoTitle,
-                title: "Name new recordings on this Mac",
-                caption: """
-                    Your own title always wins. Clearing a title keeps it empty instead of \
-                    filling it again.
-                    """,
-                reduceMotion: reduceMotion
-            )
-
-            IntelligenceStatusLine(
-                systemImage: flow.speech ? "waveform" : "text.viewfinder",
-                text: flow.speech
-                    ? "Uses speech and what is on the screen."
-                    : "Speech is off, so titles use what is on the screen.",
-                tint: flow.autoTitle ? DS.Semantic.orbitAccent : .secondary
-            )
-            .animation(PreferencesMotion.state(reduceMotion), value: flow.speech)
-
-            PreferencesCardCaption(
-                text: """
-                    A title is a suggestion until you keep it. It never renames the file, \
-                    the folder, or a name you typed yourself.
-                    """
+            PreferencesPreviewCard(
+                controls: {
+                    IntelligenceFeatureRow(
+                        flow: flow,
+                        feature: .autoTitle,
+                        title: "Name new recordings",
+                        caption: "Names are only suggestions and never change the original file.",
+                        systemImage: "tag",
+                        reduceMotion: reduceMotion
+                    )
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .recordingNames)
+                }
             )
         }
     }
 }
 
-// MARK: - Content search
+// MARK: - Speech
 
-/// The local index and the two signals it may keep.
-struct IntelligenceSearchCard: View {
+struct IntelligenceSpeechCard: View {
     @ObservedObject var flow: FlowPreferences
     @ObservedObject private var speech = SpeechRecognitionPermission.shared
     let reduceMotion: Bool
 
     var body: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "magnifyingglass", title: "Content Search")
+            PreferencesCardHeader(systemImage: "waveform", title: "Speech Recognition")
 
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .localIndex,
-                title: "Search inside this library",
-                caption: """
-                    Search stays on this Mac and never goes to the internet. Ordinary \
-                    search keeps working exactly as it does today.
-                    """,
-                reduceMotion: reduceMotion
-            )
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Toggle(isOn: speechBinding) {
+                            Label("Enable on-device speech recognition", systemImage: "waveform")
+                        }
+                        .accessibilityHint(Text("Turns speech in recordings into text for naming and search."))
 
-            HStack(alignment: .top, spacing: 10) {
-                Rectangle()
-                    .fill(Color.secondary.opacity(0.20))
-                    .frame(width: 1)
-                    .padding(.leading, 6)
+                        Text("Turns speech in recordings into text for naming and search.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    IntelligenceFeatureRow(
-                        flow: flow,
-                        feature: .searchableText,
-                        title: "Keep searchable transcripts",
-                        caption: "Stores the words and where they were said.",
-                        reason: "Turn on search first.",
-                        isIndented: true,
-                        reduceMotion: reduceMotion
-                    )
-                    IntelligenceFeatureRow(
-                        flow: flow,
-                        feature: .visualIndex,
-                        title: "Compare images by appearance",
-                        caption: "Stores a small feature set, not the original image.",
-                        reason: "Not available in this build yet — it produces no visual features.",
-                        isIndented: true,
-                        reduceMotion: reduceMotion
-                    )
+                        if flow.speech || speech.access != .notDetermined {
+                            speechStatus
+                        }
+                    }
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .speech)
                 }
-            }
-            .opacity(flow.localIndex ? 1 : 0.62)
-            .animation(PreferencesMotion.state(reduceMotion), value: flow.localIndex)
-
-            Divider()
-
-            speechRow
-
-            PreferencesCardCaption(
-                text: """
-                    Turning search off hides the text and features it produced. Your files, \
-                    recordings, and titles are not changed.
-                    """
             )
-        }
-        .animation(PreferencesMotion.reveal(reduceMotion), value: flow.localIndex)
-    }
-
-    private var speechRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle(isOn: speechBinding) {
-                Text("Use speech recognition on this Mac")
-            }
-            .accessibilityHint(Text("macOS asks for permission only when you turn this on."))
-
-            Text("Also used for automatic titles when both are on.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            if flow.speech || speech.access != .notDetermined {
-                speechStatus
-            }
         }
         .animation(PreferencesMotion.state(reduceMotion), value: speech.access)
         .animation(PreferencesMotion.reveal(reduceMotion), value: flow.speech)
@@ -477,7 +512,7 @@ struct IntelligenceSearchCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 IntelligenceStatusLine(
                     systemImage: "exclamationmark.triangle.fill",
-                    text: "Not allowed in System Settings.",
+                    text: "System permission not granted.",
                     tint: .orange
                 )
                 Button("Open System Settings") {
@@ -488,7 +523,6 @@ struct IntelligenceSearchCard: View {
         }
     }
 
-    /// The system prompt is requested from this switch only, never on appear.
     private var speechBinding: Binding<Bool> {
         Binding(
             get: { flow.speech },
@@ -504,112 +538,164 @@ struct IntelligenceSearchCard: View {
     }
 }
 
-// MARK: - Cloud
+// MARK: - Library search
 
-/// Cloud choices stay off and unpurchasable until a service is configured.
+struct IntelligenceSearchCard: View {
+    @ObservedObject var flow: FlowPreferences
+    let reduceMotion: Bool
+
+    var body: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "magnifyingglass", title: "Library Search")
+
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .localIndex,
+                            title: "Search screenshots and recordings",
+                            caption: "Builds the text index only on this Mac.",
+                            systemImage: "magnifyingglass",
+                            reduceMotion: reduceMotion
+                        )
+
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .searchableText,
+                            title: "Keep searchable text",
+                            caption: "Used for later searches.",
+                            systemImage: "doc.text.magnifyingglass",
+                            reason: "Turn on Library Search first.",
+                            isIndented: true,
+                            reduceMotion: reduceMotion
+                        )
+                        .opacity(flow.localIndex ? 1 : 0.62)
+                        .animation(PreferencesMotion.state(reduceMotion), value: flow.localIndex)
+                    }
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .librarySearch)
+                }
+            )
+        }
+        .animation(PreferencesMotion.reveal(reduceMotion), value: flow.localIndex)
+    }
+}
+
+// MARK: - Quick actions (formerly Suggestions)
+
+struct IntelligenceQuickActionsCard: View {
+    @ObservedObject var flow: FlowPreferences
+    let reduceMotion: Bool
+
+    var body: some View {
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "sparkles", title: "Quick Actions")
+
+            PreferencesPreviewCard(
+                controls: {
+                    IntelligenceFeatureRow(
+                        flow: flow,
+                        feature: .suggestions,
+                        title: "Enable quick actions after a screenshot",
+                        caption:
+                            "Shows actions from the screenshot content; nothing is shown when nothing is recognized.",
+                        systemImage: "sparkles",
+                        reduceMotion: reduceMotion
+                    )
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .quickActions)
+                }
+            )
+        }
+        .animation(PreferencesMotion.reveal(reduceMotion), value: flow.suggestions)
+    }
+}
+
+// MARK: - Cloud comparison
+
 struct IntelligenceCloudCard: View {
     @ObservedObject var flow: FlowPreferences
     let reduceMotion: Bool
 
-    private var isConfigured: Bool { FlowCloudStatus.current.isAvailable }
-
     var body: some View {
         PreferencesCard {
-            PreferencesCardHeader(systemImage: "cloud", title: "Cloud")
+            PreferencesCardHeader(systemImage: "cloud", title: "Cloud Comparison")
 
-            if !isConfigured {
-                IntelligenceStatusLine(
-                    systemImage: "cloud.slash",
-                    text: "No cloud service is configured in this build.",
-                    tint: .secondary
-                )
-            }
-
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .hostedText,
-                title: "Send chosen evidence for cloud text",
-                caption: "One request at a time, only for the evidence you select.",
-                reason: "Needs a configured service and a subscription.",
-                reduceMotion: reduceMotion
-            )
-            IntelligenceFeatureRow(
-                flow: flow,
-                feature: .hostedImage,
-                title: "Send chosen evidence for cloud image analysis",
-                caption: "Never runs as a background job or from a search.",
-                reason: "Needs a configured service and a subscription.",
-                reduceMotion: reduceMotion
-            )
-
-            PreferencesCardCaption(
-                text: """
-                    Everything that runs on this Mac keeps working without a service. \
-                    Nothing is purchased or charged from this page.
-                    """
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .hostedText,
+                            title: "Cloud text analysis",
+                            caption: "Allow selected text to be sent for cloud analysis.",
+                            systemImage: "text.alignleft",
+                            reason: "Needs a configured service and a subscription.",
+                            reduceMotion: reduceMotion
+                        )
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .hostedImage,
+                            title: "Cloud image analysis",
+                            caption: "Allow selected images to be sent for cloud analysis.",
+                            systemImage: "photo",
+                            reason: "Needs a configured service and a subscription.",
+                            reduceMotion: reduceMotion
+                        )
+                        PreferencesCardCaption(
+                            text: "Only runs after you confirm the quote; text and image must both be on."
+                        )
+                    }
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .cloud)
+                }
             )
         }
     }
 }
 
-// MARK: - Where it runs
+// MARK: - Experiment
 
-/// One glance at what stays local and what would need a service.
-struct IntelligenceWhereItRunsCard: View {
+struct IntelligenceExperimentCard: View {
+    @ObservedObject var flow: FlowPreferences
+    let reduceMotion: Bool
+
     var body: some View {
-        let cloudReady = FlowCloudStatus.current.isAvailable
+        PreferencesCard {
+            PreferencesCardHeader(systemImage: "flask", title: "Experiment") {
+                IntelligenceBuildBadge()
+            }
 
-        return PreferencesCard {
-            PreferencesCardHeader(systemImage: "map", title: "Where It Runs")
-
-            row(
-                tint: .green,
-                title: "Lift, reuse, titles, and content search",
-                detail: "On this Mac"
+            PreferencesPreviewCard(
+                controls: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Not released yet; not part of the shipping feature set.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        IntelligenceFeatureRow(
+                            flow: flow,
+                            feature: .visualIndex,
+                            title: "Find similar images by appearance",
+                            caption: "Test — not available yet",
+                            reason: "Not available in this build yet.",
+                            reduceMotion: reduceMotion
+                        )
+                    }
+                },
+                preview: {
+                    IntelligenceFeatureIllustration(kind: .experiment)
+                }
             )
-            row(
-                tint: .secondary,
-                title: "Suggestions and visual similarity",
-                detail: "Not in this build yet"
-            )
-            row(
-                tint: cloudReady ? Color(nsColor: .systemBlue) : Color.secondary,
-                title: "Cloud text and image requests",
-                detail: cloudReady ? "Only when you ask" : "Not available in this build"
-            )
-
-            PreferencesCardCaption(
-                text: """
-                    No usage data and no questions leave this Mac. Nothing on this page is \
-                    counted, sampled, or shared for research.
-                    """
-            )
-        }
-    }
-
-    private func row(tint: Color, title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Circle()
-                .fill(tint)
-                .frame(width: 7, height: 7)
-                .accessibilityHidden(true)
-
-            Text(title)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Spacer(minLength: 8)
-
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.trailing)
         }
     }
 }
 
 // MARK: - Turn everything off
 
-/// One action for "stop using this", without deleting anything the user owns.
 struct IntelligenceTurnOffCard: View {
     @ObservedObject var flow: FlowPreferences
 
@@ -621,16 +707,13 @@ struct IntelligenceTurnOffCard: View {
         PreferencesCard {
             PreferencesCardHeader(systemImage: "power", title: "Turn Off")
 
-            Button("Turn all Intelligence features off") {
+            Button("Turn off all enhancements") {
                 flow.turnEverythingOff()
             }
             .disabled(!hasAnyChoice)
 
             PreferencesCardCaption(
-                text: """
-                    This only turns the choices off. Titles you wrote, files, and captures \
-                    already saved stay where they are.
-                    """
+                text: "This only turns switches off. Existing screenshots, recordings, and titles are kept."
             )
         }
     }

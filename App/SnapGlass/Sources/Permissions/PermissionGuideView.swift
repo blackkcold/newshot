@@ -134,14 +134,13 @@ struct PermissionGuideView: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("Suggestions are a separate choice")
+                Text("Capture enhancements are off by default")
                     .font(.caption.weight(.semibold))
 
                 Text(
                     LocalizedStringKey(
-                        "Allowing screen capture does not let NewShot analyse anything. "
-                            + "Suggestions for this Mac stay off until you turn them on in "
-                            + "Settings › Intelligence, and every option there is its own switch."
+                        "Screen recording permission only allows capturing. "
+                            + "Every capture enhancement is its own switch in Settings and stays off until you turn it on."
                     )
                 )
                 .font(.caption2)

@@ -15,6 +15,8 @@ enum AreaCaptureAction {
     case collect
     /// 问选区：只用于一次提问，不产出可拖动的原图。
     case askOnly
+    /// 截图时由本地识别结果生成的上下文动作（payload 在 result.contextAction）。
+    case context
 
     /// 对应的临时意图；普通动作返回 `nil`。
     var transientIntent: TransientIntent? {
@@ -22,7 +24,7 @@ enum AreaCaptureAction {
         case .lift: .lift
         case .collect: .collect
         case .askOnly: .askOnly
-        case .copy, .copyOriginal, .edit, .pin, .mockup, .mockupEdit: nil
+        case .copy, .copyOriginal, .edit, .pin, .mockup, .mockupEdit, .context: nil
         }
     }
 }
@@ -42,6 +44,10 @@ struct AreaCaptureSelectionResult {
     let action: AreaCaptureAction
     /// 本次确认的票号；临时意图靠它复核代次，普通路径可为 `nil`。
     let ticket: SelectionTicket?
+    /// 当 action == .context 时点击的那一个动作。
+    var contextAction: CaptureContextAction? = nil
+    /// 识别已完成、随基础动作一并带入落点表面的动作组。
+    var contextActions: [CaptureContextAction] = []
 
     var isFreeform: Bool { normalizedPath != nil }
 }

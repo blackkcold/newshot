@@ -76,7 +76,7 @@ final class SpeechRecognitionPermission: ObservableObject {
         guard access == .notDetermined, !isRequesting else { return }
 
         isRequesting = true
-        let rawValue = await Self.requestAuthorization()
+        let rawValue = await SpeechRecognitionAuthorization.systemAuthorization()
         isRequesting = false
 
         access = SpeechAccess(rawValue: rawValue)
@@ -96,16 +96,6 @@ final class SpeechRecognitionPermission: ObservableObject {
     }
 
     // MARK: - Internals
-
-    /// Bridges the callback to a raw `Int`, which is `Sendable` and needs no
-    /// assumption about the imported enum crossing a continuation.
-    private static func requestAuthorization() async -> Int {
-        await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { status in
-                continuation.resume(returning: status.rawValue)
-            }
-        }
-    }
 
     /// Turns the stored choice off when the system no longer allows it.
     private func revokeStoredChoice() {

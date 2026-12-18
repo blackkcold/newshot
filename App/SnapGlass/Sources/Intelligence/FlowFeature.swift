@@ -64,9 +64,9 @@ public enum FlowFeature: String, CaseIterable, Identifiable, Sendable {
     /// choice from silently granting a wider one.
     public var requirements: [FlowFeature] {
         switch self {
-        case .reuse, .parts, .batch, .suggestions: [.lift]
+        case .reuse, .parts, .batch: [.lift]
         case .searchableText, .visualIndex: [.localIndex]
-        case .autoTitle, .lift, .localIndex, .speech, .hostedText, .hostedImage: []
+        case .autoTitle, .lift, .localIndex, .speech, .suggestions, .hostedText, .hostedImage: []
         }
     }
 
@@ -77,16 +77,16 @@ public enum FlowFeature: String, CaseIterable, Identifiable, Sendable {
 
     /// Whether this build actually implements the capability behind the switch.
     ///
-    /// Two entries are placeholders on purpose: this build has no suggestion
-    /// engine and produces no visual similarity features. Their switches stay in
-    /// the page so a stored choice survives a future build, but they can never be
-    /// turned on here — and a placeholder is never satisfied by its parent, so a
-    /// parent switch cannot cascade one into existence.
+    /// One placeholder remains on purpose: this build produces no visual
+    /// similarity features. Its switch stays in the page so a stored choice
+    /// survives a future build, but it can never be turned on here — and a
+    /// placeholder is never satisfied by its parent, so a parent switch cannot
+    /// cascade one into existence.
     public var isOfferedInThisBuild: Bool {
         switch self {
-        case .suggestions, .visualIndex: false
-        case .lift, .reuse, .parts, .batch, .autoTitle, .localIndex, .speech, .searchableText,
-            .hostedText, .hostedImage:
+        case .visualIndex: false
+        case .lift, .reuse, .parts, .batch, .suggestions, .autoTitle, .localIndex, .speech,
+            .searchableText, .hostedText, .hostedImage:
             true
         }
     }

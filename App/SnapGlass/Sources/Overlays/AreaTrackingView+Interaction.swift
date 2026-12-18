@@ -106,8 +106,7 @@ extension AreaTrackingView {
         guard phase == .selected,
             !actionBar.isHidden,
             barcodePanel.isHidden,
-            dragAction == nil,
-            allowsTransientCapture
+            dragAction == nil
         else { return false }
         let buttons = actionBar.keyNavigableButtons
         guard !buttons.isEmpty else { return false }

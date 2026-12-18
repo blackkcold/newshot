@@ -221,7 +221,7 @@ In one sentence: a confirmed capture can be lifted as a temporary copy, the same
 
 **Where to turn it on**
 
-Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** in the sidebar. The page lists 12 choices, all off by default; only your own action turns one on, and a parent switch gates its children. **This build offers 10 of them. Suggestions and Compare images by appearance are explicitly marked unavailable here and cannot be turned on**; each card states why, and Settings search still jumps to the card. The two Cloud choices are counted among the 10 but stay unavailable without a configured service (see below).
+Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** (shown as 智能截图增强 in Simplified Chinese) in the sidebar. The page is grouped into Local, Cloud and Experiment sections, all off by default; every card pairs its switches with a small illustration and concise copy. **Quick Actions** uses local recognition on the current screenshot to show only the options that matched (table, QR/barcode, verification code, link, email, or text); no extra options appear when nothing is recognized. **Find similar images by appearance** remains an unavailable experiment shown only in developer mode/test builds. The two Cloud choices need a configured hosted service (see below).
 
 | Turn this on | To use |
 |---|---|
@@ -230,7 +230,7 @@ Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** in the sidebar. Th
 | Name new recordings on this Mac | On-device automatic titles |
 | Use speech recognition on this Mac | On-device speech (macOS asks only when you turn it on) |
 
-**Turn all Intelligence features off** at the bottom turns every choice off at once. It does not delete files, recordings, or names you wrote. The index and automatic titles that depended on those choices are cleared; names you typed or kept from a suggestion stay.
+**Turn off all enhancements** at the bottom turns every choice off at once. It does not delete files, recordings, or names you wrote. The index and automatic titles that depended on those choices are cleared; names you typed or kept from a suggestion stay.
 
 **Lift**
 
@@ -364,7 +364,7 @@ Open **System Settings → Privacy & Security**, click **Open Anyway** in the se
 
 - **Screen Recording**: screenshots, scrolling capture, screen recording, and system audio.
 - **Microphone**: only when the microphone is selected as an audio source.
-- **Speech Recognition** (public core, unreleased): only after you enable the on-device speech switch in **Settings → Intelligence**; audio is transcribed on this Mac and is not uploaded.
+- **Speech Recognition** (public core, unreleased): only after you enable the on-device speech switch in **Settings → Intelligence / 智能截图增强**; audio is transcribed on this Mac and is not uploaded.
 
 Denying a permission disables only the related feature. Turning the on-device speech switch off does not revoke the system permission; revoke that separately in System Settings.
 
@@ -399,7 +399,7 @@ Only the sources marked above are encrypted (history `History/v2` images / entri
 <details>
 <summary><strong>Where is the Intelligence page, and why is it missing from the release?</strong></summary>
 
-On-device Intelligence is part of this public core: **Settings → Intelligence**, with all 12 choices off; this build offers 10, while Suggestions and Compare images by appearance are marked unavailable and cannot be turned on. Even in a source build you must turn each choice on yourself; read "In development: on-device Intelligence" and the [Privacy Statement](Docs/PRIVACY.md) first.
+On-device Intelligence is part of this public core: **Settings → Intelligence / 智能截图增强**, with every enhancement off by default. Quick Actions, when enabled, shows only locally recognized options at capture time and shows nothing when nothing matches; appearance similarity remains an unavailable experiment. Even in a source build you must turn each choice on yourself; read "In development: on-device Intelligence" and the [Privacy Statement](Docs/PRIVACY.md) first.
 
 Cloud text / image requests and the subscription UI are unavailable in this public core build: there is no service address, account, or purchase flow, and Purchase / Restore are disabled. Do not pay for these entries, and there is no plan to buy.
 
