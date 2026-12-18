@@ -208,24 +208,14 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
                 NSScreen.screens.first { $0.frame.intersects(rect) }
             } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? .zero
-        let targetSize = CGSize(
-            width: min(max((anchorRect?.width ?? 560) + 120, 560), min(visible.width - 32, 760)),
-            height: min(max((anchorRect?.height ?? 300) + 80, 340), min(visible.height - 32, 560))
-        )
-        let anchor =
-            anchorRect
-            ?? CGRect(
-                x: visible.midX - targetSize.width / 2,
-                y: visible.midY - targetSize.height / 2,
-                width: targetSize.width,
-                height: targetSize.height
+        let placement = InlineTablePanelPlacement.resolve(
+            InlineTablePanelPlacement.Input(
+                anchorRect: anchorRect,
+                visibleFrame: visible
             )
-        var origin = CGPoint(x: anchor.minX, y: anchor.maxY - targetSize.height)
-        origin.x = min(max(origin.x, visible.minX + 16), max(visible.minX + 16, visible.maxX - targetSize.width - 16))
-        origin.y = min(max(origin.y, visible.minY + 16), max(visible.minY + 16, visible.maxY - targetSize.height - 16))
-
+        )
         let panel = CaptureTablePanel(
-            contentRect: CGRect(origin: origin, size: targetSize),
+            contentRect: placement.frame,
             styleMask: [.borderless, .nonactivatingPanel, .resizable],
             backing: .buffered,
             defer: false
@@ -243,7 +233,6 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         let root = InlineTableEditorView(
             model: model,
             image: image,
-            isInline: true,
             onOpenFullEditor: { [weak self] in
                 guard let self else { return }
                 self.dismissInlineTable()
@@ -252,7 +241,7 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
             onClose: { [weak self] in self?.dismissInlineTable() }
         )
         panel.contentView = NSHostingView(rootView: root)
-        panel.setFrame(CGRect(origin: origin, size: targetSize), display: false)
+        panel.setFrame(placement.frame, display: false)
         panel.makeKeyAndOrderFront(nil)
         inlineTablePanel = panel
         SystemApplicationActivationController().requestActivation()
@@ -278,14 +267,11 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.center()
         panel.delegate = self
-        let root = InlineTableEditorView(
+        let board = ReviewBoard(
             model: model,
-            image: image,
-            isInline: false,
-            onOpenFullEditor: nil,
             onClose: { [weak panel] in panel?.close() }
         )
-        panel.contentView = NSHostingView(rootView: root)
+        panel.contentView = NSHostingView(rootView: board)
         let key = ObjectIdentifier(panel)
         reviewPanels[key] = panel
         panel.makeKeyAndOrderFront(nil)

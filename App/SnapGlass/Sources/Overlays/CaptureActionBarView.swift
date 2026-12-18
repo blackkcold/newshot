@@ -4,6 +4,11 @@ import SwiftUI
 
 // MARK: - CaptureActionBarView
 
+// swiftlint:disable type_body_length
+/// The unified capture dock: primary actions, result-driven context actions
+/// and the collapsible markup tray share one HUD surface. There is no separate
+/// left annotation rail, so small selections cannot produce two overlapping
+/// panels.
 final class CaptureActionBarView: NSVisualEffectView {
     var onCopy: (() -> Void)?
     var onCopyOriginal: (() -> Void)?
@@ -20,6 +25,14 @@ final class CaptureActionBarView: NSVisualEffectView {
     var onAskSelection: (() -> Void)?
     /// 结果驱动的截图时动作；没有任何识别结果时不会创建按钮。
     var onContextAction: ((CaptureContextAction) -> Void)?
+    /// Unified dock callbacks for the collapsible markup tray.
+    var onToggleMarkup: (() -> Void)?
+    var onSelectQuickTool: ((QuickAnnotationTool) -> Void)?
+    var onUndoQuickAnnotation: (() -> Void)?
+    var onRedoQuickAnnotation: (() -> Void)?
+    var onCycleQuickColor: (() -> Void)?
+    var onCycleQuickWidth: (() -> Void)?
+    var onMoreQuickEdit: (() -> Void)?
 
     /// 「摘取」是否可用（偏好开启、非录屏、非复用会话）。
     var allowsTransientActions = false {
@@ -37,19 +50,40 @@ final class CaptureActionBarView: NSVisualEffectView {
         }
     }
 
+    /// Compact mode hides verbose button titles when the screen safe area is
+    /// narrower than the ideal dock width.
+    private(set) var isCompact = false
+
     private let copyButton = FirstMouseButton()
     private let copyMenuButton = FirstMouseButton()
+    /// Kept for compatibility with callers; the manual scan button is no
+    /// longer in the primary row because barcode detection is part of the
+    /// automatic local recognition pass.
     private let scanButton = FirstMouseButton()
     private let editButton = FirstMouseButton()
     private let pinButton = FirstMouseButton()
+    private let markupToggleButton = FirstMouseButton()
     private let liftButton = FirstMouseButton()
     private let stack = NSStackView()
     private let outerStack = NSStackView()
     private let contextStack = NSStackView()
+    private let markupRow = NSStackView()
     private var contextActions: [CaptureContextAction] = []
     private var contextButtons: [FirstMouseButton] = []
     private var overflowButton: FirstMouseButton?
     private var overflowActions: [CaptureContextAction] = []
+    private var markupToolButtons: [QuickAnnotationTool: FirstMouseButton] = [:]
+    private let quickColorButton = FirstMouseButton()
+    private let quickWidthButton = FirstMouseButton()
+    private let quickUndoButton = FirstMouseButton()
+    private let quickRedoButton = FirstMouseButton()
+    private let quickMoreButton = FirstMouseButton()
+    private var markupExpanded = false
+    private var lastQuickState = QuickAnnotationState()
+
+    static let markupTools: [QuickAnnotationTool] = [
+        .arrow, .rect, .ellipse, .pen, .highlight, .text,
+    ]
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -67,9 +101,10 @@ final class CaptureActionBarView: NSVisualEffectView {
         layer?.masksToBounds = true
 
         configureActionButtons()
+        configureMarkupControls()
 
         stack.setViews(
-            [copyButton, copyMenuButton, scanButton, editButton, pinButton, liftButton],
+            [copyButton, copyMenuButton, editButton, pinButton, markupToggleButton, liftButton],
             in: .leading
         )
         stack.orientation = .horizontal
@@ -85,12 +120,21 @@ final class CaptureActionBarView: NSVisualEffectView {
         contextStack.translatesAutoresizingMaskIntoConstraints = false
         contextStack.isHidden = true
 
+        markupRow.orientation = .horizontal
+        markupRow.alignment = .centerY
+        markupRow.distribution = .fill
+        markupRow.spacing = DS.Space.s4
+        markupRow.translatesAutoresizingMaskIntoConstraints = false
+        markupRow.isHidden = true
+
         outerStack.orientation = .vertical
         outerStack.alignment = .centerX
         outerStack.distribution = .fill
         outerStack.spacing = DS.Space.s6
         outerStack.translatesAutoresizingMaskIntoConstraints = false
-        outerStack.setViews([stack], in: .top)
+        outerStack.addArrangedSubview(stack)
+        outerStack.addArrangedSubview(contextStack)
+        outerStack.addArrangedSubview(markupRow)
         addSubview(outerStack)
 
         NSLayoutConstraint.activate([
@@ -116,14 +160,30 @@ final class CaptureActionBarView: NSVisualEffectView {
     var ordinaryFittingWidth: CGFloat {
         let base = stack.fittingSize.width
         let context = contextStack.isHidden ? 0 : contextStack.fittingSize.width
-        let full = max(base, context) + DS.Space.s10 * 2
+        let markup = markupRow.isHidden ? 0 : markupRow.fittingSize.width
+        let full = max(base, context, markup) + DS.Space.s10 * 2
         return liftButton.isHidden ? full : max(0, full - LiftActionBarLayout.liftSlotWidth)
+    }
+
+    /// Measured size of the whole unified dock including context actions and
+    /// the expanded markup tray.
+    var dockFittingSize: CGSize {
+        layoutSubtreeIfNeeded()
+        let width =
+            max(
+                stack.fittingSize.width,
+                contextStack.isHidden ? 0 : contextStack.fittingSize.width,
+                markupRow.isHidden ? 0 : markupRow.fittingSize.width
+            ) + DS.Space.s10 * 2
+        let height = outerStack.fittingSize.height + DS.Space.s8 * 2
+        return CGSize(width: ceil(max(width, 1)), height: ceil(max(height, 44)))
     }
 
     /// 可由 Tab 依次进入的按钮；顺序与视觉顺序一致。
     var keyNavigableButtons: [NSButton] {
-        [copyButton, scanButton, editButton, pinButton, liftButton]
+        [copyButton, editButton, pinButton, markupToggleButton, liftButton]
             .filter { !$0.isHidden } + contextButtons.filter { !$0.isHidden }
+            + (markupExpanded ? markupRow.arrangedSubviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden } : [])
     }
 
     /// 把键盘焦点交给第 `index` 个按钮；返回是否成功。
@@ -141,6 +201,7 @@ final class CaptureActionBarView: NSVisualEffectView {
         return keyNavigableButtons.contains { $0 === responder }
     }
 
+    // swiftlint:disable:next function_body_length
     private func configureActionButtons() {
         configure(
             copyButton,
@@ -150,6 +211,7 @@ final class CaptureActionBarView: NSVisualEffectView {
             action: #selector(copyImage)
         )
         copyButton.keyEquivalent = "\r"
+        copyButton.setAccessibilityLabel(AppLocalization.string("Copy Image"))
 
         copyMenuButton.bezelStyle = .inline
         copyMenuButton.isBordered = false
@@ -201,6 +263,17 @@ final class CaptureActionBarView: NSVisualEffectView {
         // user-configured; a `keyEquivalent` here would bypass that and shadow it.
 
         configure(
+            markupToggleButton,
+            title: AppLocalization.string("Markup"),
+            symbol: "pencil.tip",
+            toolTip: AppLocalization.string("Markup"),
+            action: #selector(markupToggleClicked)
+        )
+        markupToggleButton.title = ""
+        markupToggleButton.imagePosition = .imageOnly
+        markupToggleButton.setAccessibilityLabel(AppLocalization.string("Markup"))
+
+        configure(
             liftButton,
             title: AppLocalization.string("Lift"),
             symbol: "arrow.up.right.square",
@@ -221,9 +294,169 @@ final class CaptureActionBarView: NSVisualEffectView {
         ])
     }
 
+    private func configureMarkupControls() {
+        for tool in Self.markupTools {
+            let button = FirstMouseButton()
+            configureIcon(
+                button,
+                symbol: tool.symbolName,
+                label: AppLocalization.string(tool.titleKey),
+                action: #selector(markupToolClicked(_:))
+            )
+            button.tag = Self.markupTools.firstIndex(of: tool) ?? 0
+            button.widthAnchor.constraint(equalToConstant: 26).isActive = true
+            button.heightAnchor.constraint(equalToConstant: 26).isActive = true
+            markupToolButtons[tool] = button
+            markupRow.addArrangedSubview(button)
+        }
+        configureIcon(
+            quickColorButton,
+            symbol: "circle.fill",
+            label: AppLocalization.string("Annotation color"),
+            action: #selector(quickColorClicked)
+        )
+        quickColorButton.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        quickColorButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        markupRow.addArrangedSubview(quickColorButton)
+
+        configureIcon(
+            quickWidthButton,
+            symbol: "line.3.horizontal",
+            label: AppLocalization.string("Stroke width"),
+            action: #selector(quickWidthClicked)
+        )
+        quickWidthButton.title = "M"
+        quickWidthButton.imagePosition = .noImage
+        quickWidthButton.font = .systemFont(ofSize: 11, weight: .semibold)
+        quickWidthButton.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        quickWidthButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        markupRow.addArrangedSubview(quickWidthButton)
+
+        configureIcon(
+            quickUndoButton,
+            symbol: "arrow.uturn.backward",
+            label: AppLocalization.string("Undo (⌘Z)"),
+            action: #selector(quickUndoClicked)
+        )
+        quickUndoButton.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        quickUndoButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        markupRow.addArrangedSubview(quickUndoButton)
+
+        configureIcon(
+            quickRedoButton,
+            symbol: "arrow.uturn.forward",
+            label: AppLocalization.string("Redo (⇧⌘Z)"),
+            action: #selector(quickRedoClicked)
+        )
+        quickRedoButton.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        quickRedoButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        markupRow.addArrangedSubview(quickRedoButton)
+
+        configureIcon(
+            quickMoreButton,
+            symbol: "square.and.pencil",
+            label: AppLocalization.string("Edit in full editor"),
+            action: #selector(quickMoreClicked)
+        )
+        quickMoreButton.widthAnchor.constraint(equalToConstant: 26).isActive = true
+        quickMoreButton.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        markupRow.addArrangedSubview(quickMoreButton)
+
+        updateQuickAnnotation(state: QuickAnnotationState(), expanded: false)
+    }
+
+    private func configure(
+        _ button: NSButton,
+        title: String,
+        symbol: String,
+        toolTip: String,
+        action: Selector
+    ) {
+        button.title = title
+        button.bezelStyle = .rounded
+        button.target = self
+        button.action = action
+        button.toolTip = toolTip
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+    }
+
+    private func configureIcon(
+        _ button: NSButton,
+        symbol: String,
+        label: String,
+        action: Selector
+    ) {
+        button.bezelStyle = .inline
+        button.isBordered = false
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        button.imagePosition = .imageOnly
+        button.target = self
+        button.action = action
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.contentTintColor = .white
+    }
+
     /// 同步「摘取」与下拉菜单项的可见性。
     private func updateTransientAvailability() {
         liftButton.isHidden = !(allowsTransientActions && showsLiftInline)
+        needsLayout = true
+        superview?.needsLayout = true
+    }
+
+    // MARK: - Markup tray
+
+    func updateQuickAnnotation(state: QuickAnnotationState, expanded: Bool) {
+        lastQuickState = state
+        if markupExpanded != expanded {
+            markupExpanded = expanded
+            markupRow.isHidden = !expanded
+        }
+        markupToggleButton.contentTintColor =
+            (expanded || state.tool != .select)
+            ? NSColor(srgbRed: 109 / 255, green: 96 / 255, blue: 232 / 255, alpha: 1)
+            : .white
+        markupToggleButton.toolTip =
+            expanded ? AppLocalization.string("Hide markup") : AppLocalization.string("Markup")
+        for (tool, button) in markupToolButtons {
+            let active = tool == state.tool
+            button.wantsLayer = true
+            button.layer?.cornerRadius = 6
+            button.layer?.backgroundColor =
+                active
+                ? NSColor(srgbRed: 109 / 255, green: 96 / 255, blue: 232 / 255, alpha: 0.70).cgColor
+                : NSColor.clear.cgColor
+            button.contentTintColor = active ? .white : NSColor.white.withAlphaComponent(0.78)
+        }
+        quickColorButton.contentTintColor = NSColor(cgColor: state.color) ?? .white
+        quickWidthButton.title = state.widthTitle
+        quickUndoButton.isEnabled = state.canUndo
+        quickRedoButton.isEnabled = state.canRedo
+        quickUndoButton.contentTintColor = state.canUndo ? .white : NSColor.white.withAlphaComponent(0.35)
+        quickRedoButton.contentTintColor = state.canRedo ? .white : NSColor.white.withAlphaComponent(0.35)
+        quickMoreButton.contentTintColor = .white
+        needsLayout = true
+        superview?.needsLayout = true
+    }
+
+    func setCompact(_ compact: Bool) {
+        guard compact != isCompact else { return }
+        isCompact = compact
+        applyCompactState()
+    }
+
+    private func applyCompactState() {
+        copyButton.title = isCompact ? "" : AppLocalization.string("Copy Image")
+        copyButton.imagePosition = isCompact ? .imageOnly : .imageLeading
+        for (index, button) in contextButtons.enumerated() {
+            guard contextActions.indices.contains(index) else { continue }
+            button.title = isCompact ? "" : AppLocalization.string(contextActions[index].titleKey)
+            button.imagePosition = isCompact ? .imageOnly : .imageLeading
+        }
+        stack.spacing = isCompact ? DS.Space.s4 : DS.Space.s8
+        contextStack.spacing = isCompact ? DS.Space.s4 : DS.Space.s6
+        markupRow.spacing = isCompact ? DS.Space.s2 : DS.Space.s4
         needsLayout = true
         superview?.needsLayout = true
     }
@@ -241,7 +474,6 @@ final class CaptureActionBarView: NSVisualEffectView {
 
         guard !actions.isEmpty else {
             contextStack.isHidden = true
-            outerStack.setViews([stack], in: .top)
             needsLayout = true
             superview?.needsLayout = true
             return
@@ -252,13 +484,15 @@ final class CaptureActionBarView: NSVisualEffectView {
             let button = FirstMouseButton()
             configure(
                 button,
-                title: AppLocalization.string(action.titleKey),
+                title: isCompact ? "" : AppLocalization.string(action.titleKey),
                 symbol: action.symbolName,
                 toolTip: AppLocalization.string(action.titleKey),
                 action: #selector(contextButtonClicked(_:))
             )
+            if isCompact { button.imagePosition = .imageOnly }
             button.tag = index
             button.controlSize = .small
+            button.setAccessibilityLabel(AppLocalization.string(action.titleKey))
             contextStack.addArrangedSubview(button)
             contextButtons.append(button)
         }
@@ -279,7 +513,6 @@ final class CaptureActionBarView: NSVisualEffectView {
         }
 
         contextStack.isHidden = false
-        outerStack.setViews([stack, contextStack], in: .top)
         needsLayout = true
         superview?.needsLayout = true
     }
@@ -308,6 +541,14 @@ final class CaptureActionBarView: NSVisualEffectView {
         scanButton.isEnabled = !isScanning
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {}
+
+    override func mouseUp(with event: NSEvent) {}
+
+    override func rightMouseDown(with event: NSEvent) {}
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         if let button = hitButton(at: point) {
             return button
@@ -317,8 +558,10 @@ final class CaptureActionBarView: NSVisualEffectView {
 
     /// Button under `point` in this view's coordinates, for deferred fallback clicks.
     func hitButton(at point: NSPoint) -> NSButton? {
-        ([copyButton, copyMenuButton, scanButton, editButton, pinButton, liftButton]
-            + contextButtons + (overflowButton.map { [$0] } ?? []))
+        let markupButtons = markupExpanded ? markupRow.arrangedSubviews.compactMap { $0 as? NSButton } : []
+        return
+            ([copyButton, copyMenuButton, editButton, pinButton, markupToggleButton, liftButton]
+            + contextButtons + (overflowButton.map { [$0] } ?? []) + markupButtons)
             .first { !$0.isHidden && $0.convert($0.bounds, to: self).contains(point) }
     }
 
@@ -326,9 +569,9 @@ final class CaptureActionBarView: NSVisualEffectView {
         var actions: [(NSButton, () -> Void)] = [
             (copyButton, { [weak self] in self?.onCopy?() }),
             (copyMenuButton, { [weak self] in self?.showCopyMenu() }),
-            (scanButton, { [weak self] in self?.onScan?() }),
             (editButton, { [weak self] in self?.onEdit?() }),
             (pinButton, { [weak self] in self?.onPin?() }),
+            (markupToggleButton, { [weak self] in self?.onToggleMarkup?() }),
         ]
         if !liftButton.isHidden {
             actions.append((liftButton, { [weak self] in self?.onLift?() }))
@@ -346,9 +589,21 @@ final class CaptureActionBarView: NSVisualEffectView {
         if let overflowButton {
             actions.append((overflowButton, { [weak self] in self?.showContextOverflowMenu() }))
         }
+        if markupExpanded {
+            for tool in Self.markupTools {
+                if let button = markupToolButtons[tool] {
+                    actions.append((button, { [weak self] in self?.onSelectQuickTool?(tool) }))
+                }
+            }
+            actions.append((quickColorButton, { [weak self] in self?.onCycleQuickColor?() }))
+            actions.append((quickWidthButton, { [weak self] in self?.onCycleQuickWidth?() }))
+            actions.append((quickUndoButton, { [weak self] in self?.onUndoQuickAnnotation?() }))
+            actions.append((quickRedoButton, { [weak self] in self?.onRedoQuickAnnotation?() }))
+            actions.append((quickMoreButton, { [weak self] in self?.onMoreQuickEdit?() }))
+        }
         guard
             let action = actions.first(where: { button, _ in
-                !button.isHidden && button.convert(button.bounds, to: self).contains(point)
+                !button.isHidden && button.isEnabled && button.convert(button.bounds, to: self).contains(point)
             })?.1
         else {
             return false
@@ -357,23 +612,32 @@ final class CaptureActionBarView: NSVisualEffectView {
         return true
     }
 
-    private func configure(
-        _ button: NSButton,
-        title: String,
-        symbol: String,
-        toolTip: String,
-        action: Selector
-    ) {
-        button.title = title
-        button.bezelStyle = .rounded
-        button.target = self
-        button.action = action
-        button.toolTip = toolTip
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        button.imagePosition = .imageLeading
+    @objc private func copyImage() { onCopy?() }
+
+    @objc private func scanSelection() { onScan?() }
+
+    @objc private func editScreenshot() { onEdit?() }
+
+    @objc private func pinImage() { onPin?() }
+
+    @objc private func liftSelection() { onLift?() }
+
+    @objc private func markupToggleClicked() { onToggleMarkup?() }
+
+    @objc private func markupToolClicked(_ sender: NSButton) {
+        guard Self.markupTools.indices.contains(sender.tag) else { return }
+        onSelectQuickTool?(Self.markupTools[sender.tag])
     }
 
-    @objc private func copyImage() { onCopy?() }
+    @objc private func quickColorClicked() { onCycleQuickColor?() }
+
+    @objc private func quickWidthClicked() { onCycleQuickWidth?() }
+
+    @objc private func quickUndoClicked() { onUndoQuickAnnotation?() }
+
+    @objc private func quickRedoClicked() { onRedoQuickAnnotation?() }
+
+    @objc private func quickMoreClicked() { onMoreQuickEdit?() }
 
     @objc private func showCopyMenu() {
         let menu = NSMenu()
@@ -447,11 +711,6 @@ final class CaptureActionBarView: NSVisualEffectView {
     @objc private func collectFromMenu() { onCollectGroup?() }
     @objc private func askFromMenu() { onAskSelection?() }
 
-    @objc private func scanSelection() { onScan?() }
-    @objc private func editScreenshot() { onEdit?() }
-    @objc private func pinImage() { onPin?() }
-    @objc private func liftSelection() { onLift?() }
-
     @objc private func contextButtonClicked(_ sender: NSButton) {
         guard contextActions.indices.contains(sender.tag) else { return }
         onContextAction?(contextActions[sender.tag])
@@ -487,3 +746,4 @@ final class CaptureActionBarView: NSVisualEffectView {
         )
     }
 }
+// swiftlint:enable type_body_length

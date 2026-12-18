@@ -148,8 +148,18 @@ enum TableLayout {
     /// 名字直接取该行文本，绝不编造字段名。
     static func makeTemplate(from rows: [TableRowGroup], imageSize: CGSize) -> ColumnTemplate? {
         guard !rows.isEmpty else { return nil }
+        // Prefer a row whose cells are all textual labels (a real header) over
+        // a title/meta line that happens to contain a number or date.
+        let textualHeader = rows.firstIndex { row in
+            row.cells.count >= 2
+                && row.cells.allSatisfy { cell in
+                    if case .number = ColumnTemplate.readNumber(cell.text) { return false }
+                    return true
+                }
+        }
         let headerIndex =
-            rows.firstIndex { $0.cells.count >= 2 }
+            textualHeader
+            ?? rows.firstIndex { $0.cells.count >= 2 }
             ?? rows.indices.max { rows[$0].cells.count < rows[$1].cells.count }
         guard let headerIndex else { return nil }
         let header = rows[headerIndex]
@@ -245,6 +255,9 @@ enum TableLayout {
         var result: [[TableCellEvidence]] = []
         var unmatchedCells = 0
         var lowConfidenceCells = 0
+        // Preserve every data row. Rows whose cells matched no template column
+        // become missing-cell rows (flagged by `unmatchedCells`) instead of
+        // silently disappearing from the table the user sees.
         for row in header.dataRows {
             let assigned = assignCells(
                 row: row,
@@ -252,9 +265,8 @@ enum TableLayout {
                 memberIndex: memberIndex,
                 revision: revision
             )
-            guard assigned.matched else {
+            if !assigned.matched {
                 unmatchedCells += row.cells.count
-                continue
             }
             result.append(assigned.cells)
             lowConfidenceCells += assigned.lowConfidence

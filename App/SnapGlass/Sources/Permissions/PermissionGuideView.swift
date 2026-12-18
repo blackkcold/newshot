@@ -140,7 +140,8 @@ struct PermissionGuideView: View {
                 Text(
                     LocalizedStringKey(
                         "Screen recording permission only allows capturing. "
-                            + "Every capture enhancement is its own switch in Settings and stays off until you turn it on."
+                            + "Every capture enhancement is its own switch in Settings "
+                            + "and stays off until you turn it on."
                     )
                 )
                 .font(.caption2)

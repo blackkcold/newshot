@@ -77,6 +77,7 @@ enum FlowGroupH {
 
     // MARK: - Action builder
 
+    // swiftlint:disable:next function_body_length
     private static func checkBuilder(_ recorder: FlowRecorder) {
         let code = "验证码 481920，详见 https://example.com 或 help@example.com"
         let actions = CaptureContextActionBuilder.build(

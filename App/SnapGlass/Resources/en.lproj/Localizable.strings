@@ -2127,3 +2127,6 @@
 "Include source" = "Include source";
 "Undo last correction" = "Undo last correction";
 "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps";
+
+"%d to check" = "%d to check";
+"Hide markup" = "Hide markup";

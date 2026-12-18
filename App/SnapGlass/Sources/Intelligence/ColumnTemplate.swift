@@ -337,6 +337,11 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
     }
 
     /// 导出用数值：已核实的值或换算结果。
+    var isConverted: Bool {
+        if case .converted = state { return true }
+        return false
+    }
+
     var exportedNumber: Decimal? {
         switch state {
         case .value(let value):

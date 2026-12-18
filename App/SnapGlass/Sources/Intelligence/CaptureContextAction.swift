@@ -86,6 +86,7 @@ enum CaptureContextActionBuilder {
             switch payload.kind {
             case .webLink(let url):
                 append(.openBarcodeURL(url), priority: 900)
+                append(.copyBarcodePayload(payload.text), priority: 840)
             case .text:
                 append(.copyBarcodePayload(payload.text), priority: 850)
             }

@@ -24,8 +24,13 @@ extension AreaTrackingView {
         if !selectionRect.isEmpty {
             drawSizeLabel(for: selectionRect)
         }
-        drawCrosshair(at: hoverPoint)
-        if let hoverColor { drawHoverColorLabel(for: hoverColor, near: hoverPoint) }
+        let pointer = overlayPointerPolicy().decision(at: hoverPoint)
+        if pointer.drawsCrosshair {
+            drawCrosshair(at: hoverPoint)
+        }
+        if let hoverColor, pointer.drawsColorLabel {
+            drawHoverColorLabel(for: hoverColor, near: hoverPoint)
+        }
     }
 
     private func drawLiveBackground(in context: CGContext) {

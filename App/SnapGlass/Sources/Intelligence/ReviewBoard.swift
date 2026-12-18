@@ -80,6 +80,7 @@ struct ReviewBoard: View {
                 .controlSize(.small)
                 .help(Text("Leave anything unconfirmed empty instead of exporting a guess"))
             Menu {
+                Toggle("Include source", isOn: $model.includeSource)
                 Button("Export file…") { model.saveFile() }
                     .disabled(model.rows.isEmpty)
                 Button("Copy as text") { model.copyToPasteboard() }

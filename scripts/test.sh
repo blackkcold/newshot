@@ -71,6 +71,25 @@ if command -v xcodebuild >/dev/null 2>&1; then
 fi
 
 echo ""
+echo "=== Flow CLI automation ==="
+FLOW_DERIVED="$PROJECT_ROOT/.build/flowcli-test"
+if output="$(cd "$PROJECT_ROOT" && xcodebuild -project SnapGlass.xcodeproj -scheme SnapGlassFlowCLI -configuration Debug -destination 'platform=macOS' -derivedDataPath "$FLOW_DERIVED" build 2>&1)"; then
+    FLOW_BIN="$FLOW_DERIVED/Build/Products/Debug/SnapGlassFlowCLI"
+    mkdir -p "$FLOW_DERIVED/tmp"
+    if flow_output="$("$FLOW_BIN" --group all --temp-root "$FLOW_DERIVED/tmp" 2>&1)"; then
+        echo "  ✅ SnapGlassFlowCLI: $(echo "$flow_output" | tail -1)"
+    else
+        echo "  ❌ SnapGlassFlowCLI checks failed"
+        echo "$flow_output" | tail -12 | sed 's/^/     /'
+        ERRORS=$((ERRORS + 1))
+    fi
+else
+    echo "  ❌ SnapGlassFlowCLI build failed"
+    echo "$output" | grep -E "error:|BUILD FAILED" | head -8 | sed 's/^/     /'
+    ERRORS=$((ERRORS + 1))
+fi
+
+echo ""
 echo "=== Library CLI contract tests ==="
 if bash scripts/test-library-cli.sh; then
     echo "  ✅ SnapGlassLibraryCLI"

@@ -2127,3 +2127,6 @@
 "Include source" = "ソースを含める";
 "Undo last correction" = "最後の修正を元に戻す";
 "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "既定では表全体をコピーし、セルやテキストを選択している場合はその部分だけをコピーします。Excel、Google Sheets、Numbers、HTML アプリ向けに HTML 表と TSV を含みます。";
+
+"%d to check" = "確認が必要な項目 %d 件";
+"Hide markup" = "マークアップを隠す";

@@ -13,6 +13,7 @@ struct ScreenshotShelfCaptureSuppression: Equatable, Sendable {
 }
 
 @MainActor
+// swiftlint:disable:next type_body_length
 final class ScreenshotShelfManager {
     static let maximumThumbnailBytes = 16 * 1_024 * 1_024
     static let maximumPendingAssetWrites = 2

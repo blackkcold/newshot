@@ -1,5 +1,5 @@
+// swiftlint:disable type_body_length
 import AppKit
-import PlusAPI
 import SharedKit
 import SwiftUI
 
@@ -8,18 +8,23 @@ private struct TableCellIndex: Hashable {
     let column: Int
 }
 
-/// Editable table used both for the in-place capture card and the full table
-/// editor. The model is the same ReviewBoardModel used by the existing table
-/// pipeline; this view only adds direct cell editing and rich copy behavior.
+/// Compact in-place table card shown after capture-time table recognition.
+/// It edits the shared `ReviewBoardModel` directly and expands into the full
+/// ReviewBoard for source inspection, warnings and column management.
 struct InlineTableEditorView: View {
+    private static let copyTableHelp =
+        // swiftlint:disable:next line_length
+        "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps"
+
     @ObservedObject var model: ReviewBoardModel
     let image: CGImage
-    let isInline: Bool
-    let onOpenFullEditor: (() -> Void)?
+    let onOpenFullEditor: () -> Void
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drafts: [UUID: String] = [:]
+    @FocusState private var focusedCell: UUID?
+    @State private var previousFocusedCell: UUID?
     @State private var selectionAnchor: TableCellIndex?
     @State private var selectionFocus: TableCellIndex?
     @State private var copyNotice: String?
@@ -28,9 +33,6 @@ struct InlineTableEditorView: View {
     @State private var isMorphing = false
     @State private var morphProgress: Double = 0
     @State private var morphTask: Task<Void, Never>?
-    @ObservedObject private var plusCompare = PlusCompareRegistry.shared
-    @State private var showingColumnManager = false
-    @State private var showingComparison = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,18 +50,22 @@ struct InlineTableEditorView: View {
                 await runTableMorph()
             }
         }
+        .onChange(of: focusedCell) { newValue in
+            if let previousFocusedCell, previousFocusedCell != newValue {
+                commitDraft(for: previousFocusedCell)
+            }
+            previousFocusedCell = newValue
+            if let newValue { updateSelectionForFocus(newValue) }
+        }
         .onDisappear {
             copyNoticeTask?.cancel()
             morphTask?.cancel()
         }
-        .frame(minWidth: isInline ? 500 : 680, minHeight: isInline ? 310 : 480)
-        .sheet(isPresented: $showingColumnManager) {
-            ReviewColumnManager(model: model, isPresented: $showingColumnManager)
-                .frame(minWidth: 420, idealWidth: 480, minHeight: 320, idealHeight: 380)
-        }
-        .sheet(isPresented: $showingComparison) {
-            comparisonSheet
-        }
+        .frame(minWidth: 500, minHeight: 310)
+    }
+
+    private var snapshot: TableEditorSnapshot? {
+        TableEditorProjection.snapshot(model: model)
     }
 
     // MARK: - Header
@@ -72,6 +78,20 @@ struct InlineTableEditorView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            if let snapshot, snapshot.unresolvedCount > 0 {
+                Button {
+                    openFullEditor()
+                } label: {
+                    Label(
+                        AppLocalization.string("%d to check", snapshot.unresolvedCount),
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.orange)
+                }
+                .buttonStyle(.plain)
+                .help(Text("Open the full table editor to review every flagged cell"))
+            }
             if let copyNotice {
                 Text(verbatim: copyNotice)
                     .font(.caption.weight(.medium))
@@ -89,42 +109,27 @@ struct InlineTableEditorView: View {
             .controlSize(.small)
             .tint(DS.Semantic.orbitAccent)
             .disabled(model.status != .ready || model.template == nil)
-            .help(
-                Text(
-                    "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps"
-                ))
-            if isInline, let onOpenFullEditor {
-                Button("Open table editor") {
-                    onOpenFullEditor()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+            .help(Text(Self.copyTableHelp))
+            Button("Open table editor") {
+                openFullEditor()
             }
-            if !isInline {
-                Menu {
-                    Toggle("Only checked", isOn: $model.isStrict)
-                    Toggle("Include source", isOn: $model.includeSource)
-                    Divider()
-                    Button("Undo last correction") { model.undoLastCorrection() }
-                        .disabled(!model.canUndo)
-                    Button("Export file…") { model.saveFile() }
-                        .disabled(model.rows.isEmpty)
-                    Button("Manage columns…") { showingColumnManager = true }
-                        .disabled(model.template == nil)
-                    if plusCompare.entry?.isAvailable() == true {
-                        Button("Compare evidence…") { showingComparison = true }
-                            .disabled(model.rows.isEmpty)
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help(Text("More"))
-                .accessibilityLabel(Text("More"))
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            Menu {
+                Toggle("Only checked", isOn: $model.isStrict)
+                Toggle("Include source", isOn: $model.includeSource)
+                Divider()
+                Button("Undo last correction") { model.undoLastCorrection() }
+                    .disabled(!model.canUndo)
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(Text("More"))
+            .accessibilityLabel(Text("More"))
             Button {
-                onClose()
+                closeCard()
             } label: {
                 Image(systemName: "xmark")
             }
@@ -184,7 +189,7 @@ struct InlineTableEditorView: View {
                         copyRecognizedTextFallback()
                     }
                     .buttonStyle(.bordered)
-                    Button("Close") { onClose() }
+                    Button("Close") { closeCard() }
                         .buttonStyle(.borderedProminent)
                         .tint(DS.Semantic.orbitAccent)
                 }
@@ -192,8 +197,8 @@ struct InlineTableEditorView: View {
             .padding(DS.Space.s20)
         case .ready:
             ZStack {
-                if showTable {
-                    tableContent
+                if showTable, let snapshot {
+                    tableContent(snapshot)
                         .transition(.opacity)
                 } else {
                     screenshotBackdrop
@@ -238,78 +243,123 @@ struct InlineTableEditorView: View {
 
     // MARK: - Table grid
 
-    @ViewBuilder private var tableContent: some View {
-        if let template = model.template {
-            ScrollView([.horizontal, .vertical], showsIndicators: true) {
-                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                    GridRow {
-                        Text("#")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 28, alignment: .center)
-                        ForEach(Array(template.columns.enumerated()), id: \.element.id) { index, column in
-                            headerCell(column, index: index)
-                        }
-                    }
-                    .background(Color.primary.opacity(0.055))
-                    ForEach(Array(model.rows.enumerated()), id: \.element.id) { rowIndex, row in
-                        GridRow {
-                            Text(verbatim: "\(rowIndex + 1)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 28, alignment: .center)
-                            ForEach(Array(row.cells.enumerated()), id: \.element.id) { colIndex, cell in
-                                editableCell(cell, row: rowIndex, column: colIndex)
+    private func tableContent(_ snapshot: TableEditorSnapshot) -> some View {
+        let totalWidth =
+            TableGridLayout.sourceColumnWidth
+            + snapshot.columns.reduce(0) { $0 + $1.width }
+        return GeometryReader { proxy in
+            ScrollView(.horizontal, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 0) {
+                    headerRow(snapshot)
+                        .frame(width: totalWidth, alignment: .leading)
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.12))
+                        .frame(width: totalWidth, height: 1)
+                    ScrollView(.vertical, showsIndicators: true) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(snapshot.rows.enumerated()), id: \.element.id) { rowIndex, row in
+                                dataRow(row, rowIndex: rowIndex, snapshot: snapshot)
+                                    .frame(width: totalWidth, alignment: .leading)
                             }
                         }
                     }
-                }
-                .padding(DS.Space.s6)
-            }
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
-            .overlay(alignment: .bottom) {
-                if let hint = selectionHint {
-                    Text(verbatim: hint)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.regularMaterial, in: Capsule())
-                        .padding(.bottom, 7)
+                    .frame(
+                        width: totalWidth,
+                        height: max(0, proxy.size.height - TableGridLayout.headerHeight - 1)
+                    )
                 }
             }
         }
-    }
-
-    private func headerCell(_ column: TableColumn, index: Int) -> some View {
-        HStack(spacing: 4) {
-            Text(verbatim: column.name)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-            if let unit = column.kind.unitSymbol {
-                Text(verbatim: "· \(unit)")
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.35))
+        .overlay(alignment: .bottom) {
+            if let hint = selectionHint {
+                Text(verbatim: hint)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.bottom, 7)
             }
         }
-        .padding(.horizontal, 8)
-        .frame(minWidth: 88, maxWidth: 180, minHeight: 30, alignment: .leading)
-        .overlay(alignment: .trailing) { Divider() }
     }
 
-    private func editableCell(_ cell: TableCellEvidence, row: Int, column: Int) -> some View {
+    private func headerRow(_ snapshot: TableEditorSnapshot) -> some View {
+        HStack(spacing: 0) {
+            Text(verbatim: AppLocalization.string("Source"))
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: TableGridLayout.sourceColumnWidth, height: TableGridLayout.headerHeight)
+                .overlay(alignment: .trailing) { columnDivider }
+            ForEach(snapshot.columns) { column in
+                HStack(spacing: 4) {
+                    Text(verbatim: column.name)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    if let unit = column.unitSymbol {
+                        Text(verbatim: "· \(unit)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .frame(width: column.width, height: TableGridLayout.headerHeight, alignment: .leading)
+                .overlay(alignment: .trailing) { columnDivider }
+            }
+        }
+        .background(Color.primary.opacity(0.055))
+    }
+
+    private var columnDivider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.12))
+            .frame(width: 1)
+            .frame(maxHeight: .infinity)
+    }
+
+    private func dataRow(
+        _ row: TableEditorRow,
+        rowIndex: Int,
+        snapshot: TableEditorSnapshot
+    ) -> some View {
+        HStack(spacing: 0) {
+            Text(verbatim: "\(row.sourceNumber)")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: TableGridLayout.sourceColumnWidth, height: TableGridLayout.rowHeight)
+                .overlay(alignment: .trailing) { columnDivider }
+            ForEach(Array(row.cells.enumerated()), id: \.offset) { columnIndex, cell in
+                editableCell(
+                    cell,
+                    row: rowIndex,
+                    column: columnIndex,
+                    width: snapshot.columns.indices.contains(columnIndex)
+                        ? snapshot.columns[columnIndex].width
+                        : TableGridLayout.minimumColumnWidth
+                )
+            }
+        }
+        .background(rowIndex.isMultiple(of: 2) ? Color.clear : Color.primary.opacity(0.025))
+    }
+
+    private func editableCell(
+        _ cell: TableEditorCell,
+        row: Int,
+        column: Int,
+        width: CGFloat
+    ) -> some View {
         let selected = isSelected(row: row, column: column)
         return TextField("", text: draftBinding(for: cell))
             .textFieldStyle(.plain)
             .font(DS.Typography.body)
             .padding(.horizontal, 8)
-            .frame(minWidth: 88, maxWidth: 180, minHeight: 30, alignment: .leading)
+            .frame(width: width, height: TableGridLayout.rowHeight, alignment: .leading)
+            .focused($focusedCell, equals: cell.id)
             .background(
-                selected ? DS.Semantic.orbitAccent.opacity(0.13) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                selected ? DS.Semantic.orbitAccent.opacity(0.13) : Color.clear
             )
             .overlay {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                Rectangle()
                     .strokeBorder(selected ? DS.Semantic.orbitAccent : Color.clear, lineWidth: 1.5)
             }
             .overlay(alignment: .trailing) {
@@ -321,36 +371,48 @@ struct InlineTableEditorView: View {
                         .help(Text("Needs review · edit to confirm"))
                 }
             }
+            .overlay(alignment: .trailing) { columnDivider }
             .simultaneousGesture(
                 TapGesture().onEnded {
                     selectCell(row: row, column: column)
                 }
             )
             .onSubmit {
-                commitDraft(for: cell)
+                commitDraft(for: cell.id)
             }
     }
 
-    private func draftBinding(for cell: TableCellEvidence) -> Binding<String> {
+    private func draftBinding(for cell: TableEditorCell) -> Binding<String> {
         Binding(
-            get: { drafts[cell.id] ?? model.cell(for: cell.id)?.effectiveText ?? cell.effectiveText },
+            get: {
+                if let draft = drafts[cell.id] { return draft }
+                if focusedCell == cell.id { return cell.editText }
+                return cell.displayText
+            },
             set: { drafts[cell.id] = $0 }
         )
     }
 
-    private func commitDraft(for cell: TableCellEvidence) {
-        guard let draft = drafts[cell.id] else { return }
-        drafts.removeValue(forKey: cell.id)
+    private func commitDraft(for id: UUID) {
+        guard let draft = drafts.removeValue(forKey: id) else { return }
+        guard let cell = model.cell(for: id) else { return }
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed != (model.cell(for: cell.id)?.effectiveText ?? cell.effectiveText) {
-            model.correct(cellID: cell.id, text: trimmed)
+        if trimmed != cell.effectiveText {
+            model.correct(cellID: id, text: trimmed)
         }
+    }
+
+    private func commitAllDrafts() {
+        let ids = Array(drafts.keys)
+        for id in ids { commitDraft(for: id) }
+        focusedCell = nil
     }
 
     // MARK: - Selection
 
+    @State private var selectionHint: String?
+
     private func selectCell(row: Int, column: Int) {
-        commitAllDrafts()
         let next = TableCellIndex(row: row, column: column)
         if NSEvent.modifierFlags.contains(.shift), selectionAnchor != nil {
             selectionFocus = next
@@ -361,47 +423,58 @@ struct InlineTableEditorView: View {
         selectionHint = nil
     }
 
-    @State private var selectionHint: String?
+    private func updateSelectionForFocus(_ id: UUID) {
+        guard let snap = snapshot else { return }
+        for (rowIndex, row) in snap.rows.enumerated() {
+            if let columnIndex = row.cells.firstIndex(where: { $0.id == id }) {
+                let next = TableCellIndex(row: rowIndex, column: columnIndex)
+                if NSEvent.modifierFlags.contains(.shift), selectionAnchor != nil {
+                    selectionFocus = next
+                } else {
+                    selectionAnchor = next
+                    selectionFocus = next
+                }
+                selectionHint = nil
+                return
+            }
+        }
+    }
+
+    private var selectedRange: (rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
+        guard let anchor = selectionAnchor, let focus = selectionFocus, let snap = snapshot
+        else { return nil }
+        return TableEditorSelection.clampedRange(
+            anchorRow: anchor.row,
+            anchorColumn: anchor.column,
+            focusRow: focus.row,
+            focusColumn: focus.column,
+            rowCount: snap.rowCount,
+            columnCount: snap.columnCount
+        )
+    }
 
     private func isSelected(row: Int, column: Int) -> Bool {
         guard let range = selectedRange else { return false }
         return range.rows.contains(row) && range.columns.contains(column)
     }
 
-    private var selectedRange: (rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
-        guard let anchor = selectionAnchor, let focus = selectionFocus,
-            let template = model.template, !model.rows.isEmpty,
-            !template.columns.isEmpty
-        else { return nil }
-        let minRow = min(anchor.row, focus.row)
-        let maxRow = max(anchor.row, focus.row)
-        let minCol = min(anchor.column, focus.column)
-        let maxCol = max(anchor.column, focus.column)
-        let clampedRows = max(0, minRow)...max(0, min(maxRow, model.rows.count - 1))
-        let clampedColumns = max(0, minCol)...max(0, min(maxCol, template.columns.count - 1))
-        return (clampedRows, clampedColumns)
+    // MARK: - Handoff
+
+    private func closeCard() {
+        commitAllDrafts()
+        onClose()
     }
 
-    /// Commits every draft before leaving/opening the full editor so no typed
-    /// value is lost.
-    private func commitAllDrafts() {
-        guard model.template != nil else { return }
-        let cells = Array(drafts.keys)
-        for id in cells {
-            guard let cell = model.cell(for: id), let draft = drafts[id] else { continue }
-            drafts.removeValue(forKey: id)
-            let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed != cell.effectiveText {
-                model.correct(cellID: id, text: trimmed)
-            }
-        }
+    private func openFullEditor() {
+        commitAllDrafts()
+        onOpenFullEditor()
     }
 
     // MARK: - Copy
 
     private func copyTable() {
-        // If the user is editing a cell and has selected part of its text, copy
-        // that text first; otherwise fall back to selected cells / the whole table.
+        // If the user selected part of the text inside a cell field, copy that
+        // text first; otherwise copy selected cells or the whole table.
         if let fieldEditor = NSApp.keyWindow?.firstResponder as? NSTextView,
             fieldEditor.selectedRange().length > 0
         {
@@ -417,34 +490,30 @@ struct InlineTableEditorView: View {
         }
         commitAllDrafts()
         guard let template = model.template else { return }
-        let range = selectedRange
+        let allRows = model.rows.map(\.cells)
         let columns: [TableColumn]
         let rows: [[TableCellEvidence]]
+        let range = selectedRange
         if let range {
-            columns = Array(template.columns[range.columns])
-            rows = range.rows.compactMap { rowIndex in
-                guard model.rows.indices.contains(rowIndex) else { return nil }
-                return Array(model.rows[rowIndex].cells[range.columns])
-            }
+            let sliced = TableEditorSelection.slice(
+                columns: template.columns,
+                rows: allRows,
+                rowRange: range.rows,
+                columnRange: range.columns
+            )
+            columns = sliced.columns
+            rows = sliced.rows
         } else {
             columns = template.columns
-            rows = model.rows.map(\.cells)
+            rows = allRows
         }
-        let strict = isInline ? false : model.isStrict
-        let includeSource = isInline ? false : model.includeSource
-        let tsv = TableTransfer.tsv(
+        let payload = TableTransfer.payload(
             columns: columns,
             rows: rows,
-            strict: strict,
-            includeSource: includeSource
+            strict: model.isStrict,
+            includeSource: model.includeSource
         )
-        let html = TableTransfer.html(
-            columns: columns,
-            rows: rows,
-            strict: strict,
-            includeSource: includeSource
-        )
-        guard TableTransfer.copy(tsv, html: html) else {
+        guard TableTransfer.copy(payload) else {
             showCopyNotice(AppLocalization.string("Nothing to copy yet"))
             return
         }
@@ -469,40 +538,6 @@ struct InlineTableEditorView: View {
         }
     }
 
-    private var comparisonSheet: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: DS.Space.s8) {
-                Text("Compare evidence")
-                    .font(DS.Typography.title)
-                Spacer(minLength: DS.Space.s8)
-                Button("Close") { showingComparison = false }
-                    .keyboardShortcut(.cancelAction)
-            }
-            .padding(.horizontal, DS.Space.s16)
-            .padding(.vertical, DS.Space.s10)
-            Divider()
-            ScrollView {
-                if let entry = plusCompare.entry {
-                    entry.makeSheet(model.images, model.verifiedSummary())
-                        .padding(DS.Space.s16)
-                } else {
-                    Text("Cloud comparison is not available in this build.")
-                        .font(DS.Typography.caption)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            Divider()
-            Text("Cloud comparison only runs when you choose evidence and confirm the quote.")
-                .font(DS.Typography.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, DS.Space.s16)
-                .padding(.vertical, DS.Space.s8)
-        }
-        .frame(minWidth: 480, idealWidth: 540, minHeight: 420, idealHeight: 520)
-    }
-
     private func copyRecognizedTextFallback() {
         let text = model.rows.map { row in
             row.cells.map(\.effectiveText).joined(separator: "\t")
@@ -513,38 +548,4 @@ struct InlineTableEditorView: View {
         showCopyNotice(AppLocalization.string("Copied selected cells"))
     }
 }
-
-/// Deterministic lightweight particle refresh. Only 36 CSS-like points are
-/// drawn for ~320 ms; Reduce Motion bypasses it entirely.
-private struct TableParticleMorphView: View {
-    let progress: Double
-
-    var body: some View {
-        Canvas { context, size in
-            let rect = CGRect(origin: .zero, size: size)
-            let cols = 6
-            let rows = 5
-            for index in 0..<36 {
-                let seed = Double(index) * 12.9898
-                let scatterX = abs(sin(seed)) * size.width
-                let scatterY = abs(cos(seed * 1.31)) * size.height
-                let targetCol = index % cols
-                let targetRow = index / cols
-                let targetX = rect.minX + rect.width * (CGFloat(targetCol) + 0.5) / CGFloat(cols)
-                let targetY = rect.minY + rect.height * (CGFloat(targetRow) + 0.5) / CGFloat(rows)
-                let eased = min(max(progress * 1.25 - Double(index % 7) * 0.025, 0), 1)
-                let x = scatterX + (Double(targetX) - scatterX) * eased
-                let y = scatterY + (Double(targetY) - scatterY) * eased
-                let radius = max(0.7, 2.4 * (1 - progress))
-                let pointRect = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
-                let color =
-                    index % 4 == 0
-                    ? Color(red: 0.67, green: 0.63, blue: 1.0)
-                    : Color.white
-                context.fill(Path(ellipseIn: pointRect), with: .color(color.opacity(0.7 * (1 - progress * 0.55))))
-            }
-        }
-        .blendMode(.plusLighter)
-        .background(Color.black.opacity(0.08 * (1 - progress)))
-    }
-}
+// swiftlint:enable type_body_length

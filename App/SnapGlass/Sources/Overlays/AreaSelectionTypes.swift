@@ -46,7 +46,7 @@ struct AreaCaptureSelectionResult {
     /// 本次确认的票号；临时意图靠它复核代次，普通路径可为 `nil`。
     let ticket: SelectionTicket?
     /// 当 action == .context 时点击的那一个动作。
-    var contextAction: CaptureContextAction? = nil
+    var contextAction: CaptureContextAction?
     /// 识别已完成、随基础动作一并带入落点表面的动作组。
     var contextActions: [CaptureContextAction] = []
     /// 截图时快速标注的节点（归一化坐标，线宽/字号在选区点坐标中计量）。
