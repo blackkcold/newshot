@@ -1,74 +1,104 @@
+import PlusAPI
+import SharedKit
 import SwiftUI
 
-/// The Intelligence page: twelve independent choices, all off by default.
-///
-/// The page is the only place these switches live, so a user can always find the
-/// one that allowed something. Cards follow the order of the pipeline — what runs
-/// at capture time, what names a recording, what makes the library searchable, and
-/// what would leave the Mac — and the last card can turn everything off again.
+/// The capture enhancement page: grouped by local, cloud, and experiment so the
+/// working features appear first. Every card pairs its switches with a drawing
+/// of the outcome; placeholders never look like enabled features.
 struct IntelligencePreferencesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var router: PreferencesRouter
     @ObservedObject private var flow = FlowPreferences.shared
 
-    /// The card a search result asked for, outlined until it fades.
+    @AppStorage(PreferenceKeys.developerMode)
+    private var developerMode = PreferenceDefaults.developerMode
+
     @State private var highlightedCard: String?
     @State private var lastHandledJumpID: UUID?
     @StateObject private var jumpScroll = PreferencesDeferredScroll()
 
     /// Card titles double as search anchors and as the highlight key.
     private enum Card {
-        static let howItWorks = "How It Works"
-        static let suggestions = "Suggestions"
-        static let lift = "Lift"
-        static let titles = "Titles"
-        static let search = "Content Search"
-        static let cloud = "Cloud"
+        static let temporaryLift = "Temporary Lift"
+        static let recordingNames = "Recording Names"
+        static let speech = "Speech Recognition"
+        static let librarySearch = "Library Search"
+        static let quickActions = "Quick Actions"
+        static let cloud = "Cloud Comparison"
         static let subscription = "Subscription"
-        static let runs = "Where It Runs"
         static let turnOff = "Turn Off"
+        static let experiment = "Experiment"
     }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                PreferencesCardGrid {
-                    IntelligenceHowItWorksCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.howItWorks)
-                        .preferencesSearchHighlight(highlightedCard == Card.howItWorks)
+                LazyVStack(alignment: .leading, spacing: PreferencesSpacing.cardGap) {
+                    Text("Default off. Only processes screenshots and recordings you confirm.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                    IntelligenceSuggestionsCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.suggestions)
-                        .preferencesSearchHighlight(highlightedCard == Card.suggestions)
+                    sectionHeader(
+                        title: "Local Enhancements",
+                        detail: "Only on this Mac"
+                    )
 
                     IntelligenceLiftCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.lift)
-                        .preferencesSearchHighlight(highlightedCard == Card.lift)
+                        .id(Card.temporaryLift)
+                        .preferencesSearchHighlight(highlightedCard == Card.temporaryLift)
 
                     IntelligenceTitlesCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.titles)
-                        .preferencesSearchHighlight(highlightedCard == Card.titles)
+                        .id(Card.recordingNames)
+                        .preferencesSearchHighlight(highlightedCard == Card.recordingNames)
+
+                    IntelligenceSpeechCard(flow: flow, reduceMotion: reduceMotion)
+                        .id(Card.speech)
+                        .preferencesSearchHighlight(highlightedCard == Card.speech)
 
                     IntelligenceSearchCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.search)
-                        .preferencesSearchHighlight(highlightedCard == Card.search)
+                        .id(Card.librarySearch)
+                        .preferencesSearchHighlight(highlightedCard == Card.librarySearch)
 
-                    IntelligenceCloudCard(flow: flow, reduceMotion: reduceMotion)
-                        .id(Card.cloud)
-                        .preferencesSearchHighlight(highlightedCard == Card.cloud)
+                    IntelligenceQuickActionsCard(flow: flow, reduceMotion: reduceMotion)
+                        .id(Card.quickActions)
+                        .preferencesSearchHighlight(highlightedCard == Card.quickActions)
 
-                    IntelligencePlanCard()
-                        .id(Card.subscription)
-                        .preferencesSearchHighlight(highlightedCard == Card.subscription)
+                    if FlowCloudStatus.current.isAvailable || FlowPlanHost.isAvailable {
+                        sectionHeader(
+                            title: "Cloud Enhancements",
+                            detail: "Only after you confirm the quote"
+                        )
 
-                    IntelligenceWhereItRunsCard()
-                        .id(Card.runs)
-                        .preferencesSearchHighlight(highlightedCard == Card.runs)
+                        if FlowCloudStatus.current.isAvailable {
+                            IntelligenceCloudCard(flow: flow, reduceMotion: reduceMotion)
+                                .id(Card.cloud)
+                                .preferencesSearchHighlight(highlightedCard == Card.cloud)
+                        }
+
+                        if FlowPlanHost.isAvailable {
+                            IntelligencePlanCard()
+                                .id(Card.subscription)
+                                .preferencesSearchHighlight(highlightedCard == Card.subscription)
+                        }
+                    }
+
+                    if developerMode {
+                        sectionHeader(
+                            title: "Experiment",
+                            detail: "Test builds only"
+                        )
+
+                        IntelligenceExperimentCard(flow: flow, reduceMotion: reduceMotion)
+                            .id(Card.experiment)
+                            .preferencesSearchHighlight(highlightedCard == Card.experiment)
+                    }
 
                     IntelligenceTurnOffCard(flow: flow)
                         .id(Card.turnOff)
                         .preferencesSearchHighlight(highlightedCard == Card.turnOff)
                 }
+                .padding(PreferencesSpacing.pagePadding)
             }
             .onAppear { applyJumpIfNeeded(proxy: proxy) }
             .onChange(of: router.jumpRequest) { _ in applyJumpIfNeeded(proxy: proxy) }
@@ -86,6 +116,20 @@ struct IntelligencePreferencesView: View {
             // looking granted while the app happens to be open on this page.
             SpeechRecognitionPermission.shared.refresh()
         }
+    }
+
+    private func sectionHeader(title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            Text(detail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
     }
 
     private func applyJumpIfNeeded(proxy: ScrollViewProxy) {

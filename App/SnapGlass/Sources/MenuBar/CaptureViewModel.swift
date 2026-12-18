@@ -138,6 +138,8 @@ public final class CaptureViewModel: ObservableObject {
         case clipboardOnly
         case editorOnly
         case pinOnly
+        /// 由截图时情境动作直接触发；保留截图但不打开编辑器/不复制整张图。
+        case contextActionOnly
     }
 
     /// Initializes a new CaptureViewModel.

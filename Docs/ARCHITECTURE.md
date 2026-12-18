@@ -323,10 +323,10 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 | 区域 | 职责 |
 |------|------|
 | `App/SnapGlass/Sources/Intelligence/` | 临时取图意图、票号、表面、核对板、局部选择、列模板、本机标题与检索、扩展接缝 |
-| `Intelligence/FlowFeature.swift` / `FlowPreferences.swift` | 12 个选择的目录、默认值、依赖关系、级联关闭与变更通知；本版提供 10 个，`suggestions` / `visualIndex` 为不可开启的占位，Cloud 两项另需配置服务 |
+| `Intelligence/FlowFeature.swift` / `FlowPreferences.swift` | 12 个选择的目录、默认值、依赖关系、级联关闭与变更通知；本版提供 11 个，`suggestions`（截图快捷操作）独立于 Lift 且默认关闭；`visualIndex` 仍为不可开启的实验占位，Cloud 两项另需配置服务 |
 | `Intelligence/Derived*` | 同意快照、后台准入、加密派生库、内存索引、处理器、标题策略与检索 |
 | `FlowCloudStatus.swift` / `FlowPlanHost.swift` 与 `Packages/PlusAPI` | 公开的云端状态/设置页扩展接缝；默认无服务配置，闭源扩展不在本仓 |
-| `Windows/Intelligence*` | 设置页九张卡（How It Works / Suggestions / Lift / Titles / Content Search / Cloud / Subscription / Where It Runs / Turn Off） |
+| `Intelligence/CaptureContextAction*` / `CaptureContextPresenter` | 截图时本机识别结果驱动的情境动作（表格/二维码/链接/验证码/邮箱/文字）、响应式动作行与落点快捷条；`Windows/Intelligence*` 包住「本机增强 / 云端增强 / 实验功能」设置卡片、每卡图示与简短文案 |
 | `Permissions/SpeechRecognitionPermission.swift` | 设备端语音的系统授权门；只在显式开关后请求，系统状态变化会撤回存储选择 |
 | `Overlays/AreaTrackingView+{Interaction,Layout,Reuse}.swift`、`ReuseActionBarView.swift` | 动作栏布局回退、键盘归属、复用会话与专用小栏 |
 | `MenuBar/CaptureViewModel+{Capture,Lift}.swift` | 选区确认后的意图分流、临时取图、复用入口 |

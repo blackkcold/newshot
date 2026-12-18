@@ -18,6 +18,8 @@ final class CaptureActionBarView: NSVisualEffectView {
     var onCollectGroup: (() -> Void)?
     /// 下拉里的「问选区」：只用于一次提问，不产出可拖动的原图。
     var onAskSelection: (() -> Void)?
+    /// 结果驱动的截图时动作；没有任何识别结果时不会创建按钮。
+    var onContextAction: ((CaptureContextAction) -> Void)?
 
     /// 「摘取」是否可用（偏好开启、非录屏、非复用会话）。
     var allowsTransientActions = false {
@@ -42,6 +44,12 @@ final class CaptureActionBarView: NSVisualEffectView {
     private let pinButton = FirstMouseButton()
     private let liftButton = FirstMouseButton()
     private let stack = NSStackView()
+    private let outerStack = NSStackView()
+    private let contextStack = NSStackView()
+    private var contextActions: [CaptureContextAction] = []
+    private var contextButtons: [FirstMouseButton] = []
+    private var overflowButton: FirstMouseButton?
+    private var overflowActions: [CaptureContextAction] = []
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -69,13 +77,27 @@ final class CaptureActionBarView: NSVisualEffectView {
         stack.distribution = .fill
         stack.spacing = DS.Space.s8
         stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+
+        contextStack.orientation = .horizontal
+        contextStack.alignment = .centerY
+        contextStack.distribution = .fill
+        contextStack.spacing = DS.Space.s6
+        contextStack.translatesAutoresizingMaskIntoConstraints = false
+        contextStack.isHidden = true
+
+        outerStack.orientation = .vertical
+        outerStack.alignment = .centerX
+        outerStack.distribution = .fill
+        outerStack.spacing = DS.Space.s6
+        outerStack.translatesAutoresizingMaskIntoConstraints = false
+        outerStack.setViews([stack], in: .top)
+        addSubview(outerStack)
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: DS.Space.s8),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -DS.Space.s8),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DS.Space.s10),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -DS.Space.s10),
+            outerStack.topAnchor.constraint(equalTo: topAnchor, constant: DS.Space.s8),
+            outerStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -DS.Space.s8),
+            outerStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DS.Space.s10),
+            outerStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -DS.Space.s10),
         ])
 
         // 默认不展示「摘取」：由选区会话按偏好、录屏状态与布局结果打开。
@@ -92,13 +114,16 @@ final class CaptureActionBarView: NSVisualEffectView {
     ///
     /// 用固定槽位宽度反推，避免在 `layout` 里为了测量临时切换可见性造成循环。
     var ordinaryFittingWidth: CGFloat {
-        let full = stack.fittingSize.width + DS.Space.s10 * 2
+        let base = stack.fittingSize.width
+        let context = contextStack.isHidden ? 0 : contextStack.fittingSize.width
+        let full = max(base, context) + DS.Space.s10 * 2
         return liftButton.isHidden ? full : max(0, full - LiftActionBarLayout.liftSlotWidth)
     }
 
     /// 可由 Tab 依次进入的按钮；顺序与视觉顺序一致。
     var keyNavigableButtons: [NSButton] {
-        [copyButton, scanButton, editButton, pinButton, liftButton].filter { !$0.isHidden }
+        [copyButton, scanButton, editButton, pinButton, liftButton]
+            .filter { !$0.isHidden } + contextButtons.filter { !$0.isHidden }
     }
 
     /// 把键盘焦点交给第 `index` 个按钮；返回是否成功。
@@ -203,6 +228,62 @@ final class CaptureActionBarView: NSVisualEffectView {
         superview?.needsLayout = true
     }
 
+    /// Shows only actions produced by local recognition; passing an empty list
+    /// must leave the base bar untouched, with no empty row or placeholder.
+    func setContextActions(_ actions: [CaptureContextAction]) {
+        guard actions.map(\.id) != contextActions.map(\.id) else { return }
+        contextActions = actions
+        contextButtons.forEach { $0.removeFromSuperview() }
+        contextButtons.removeAll()
+        overflowButton?.removeFromSuperview()
+        overflowButton = nil
+        overflowActions = []
+
+        guard !actions.isEmpty else {
+            contextStack.isHidden = true
+            outerStack.setViews([stack], in: .top)
+            needsLayout = true
+            superview?.needsLayout = true
+            return
+        }
+
+        let inline = Array(actions.prefix(CaptureContextActionBuilder.maximumInlineActions))
+        for (index, action) in inline.enumerated() {
+            let button = FirstMouseButton()
+            configure(
+                button,
+                title: AppLocalization.string(action.titleKey),
+                symbol: action.symbolName,
+                toolTip: AppLocalization.string(action.titleKey),
+                action: #selector(contextButtonClicked(_:))
+            )
+            button.tag = index
+            button.controlSize = .small
+            contextStack.addArrangedSubview(button)
+            contextButtons.append(button)
+        }
+
+        overflowActions = Array(actions.dropFirst(CaptureContextActionBuilder.maximumInlineActions))
+        if !overflowActions.isEmpty {
+            let button = FirstMouseButton()
+            configure(
+                button,
+                title: AppLocalization.string("More"),
+                symbol: "ellipsis.circle",
+                toolTip: AppLocalization.string("More"),
+                action: #selector(contextMoreClicked(_:))
+            )
+            button.controlSize = .small
+            contextStack.addArrangedSubview(button)
+            overflowButton = button
+        }
+
+        contextStack.isHidden = false
+        outerStack.setViews([stack, contextStack], in: .top)
+        needsLayout = true
+        superview?.needsLayout = true
+    }
+
     /// Refreshes the pin tooltip with the currently configured shortcut.
     func updatePinShortcutHint() {
         let base = AppLocalization.string("Pin the screenshot as a floating panel")
@@ -236,7 +317,8 @@ final class CaptureActionBarView: NSVisualEffectView {
 
     /// Button under `point` in this view's coordinates, for deferred fallback clicks.
     func hitButton(at point: NSPoint) -> NSButton? {
-        [copyButton, copyMenuButton, scanButton, editButton, pinButton, liftButton]
+        ([copyButton, copyMenuButton, scanButton, editButton, pinButton, liftButton]
+            + contextButtons + (overflowButton.map { [$0] } ?? []))
             .first { !$0.isHidden && $0.convert($0.bounds, to: self).contains(point) }
     }
 
@@ -250,6 +332,19 @@ final class CaptureActionBarView: NSVisualEffectView {
         ]
         if !liftButton.isHidden {
             actions.append((liftButton, { [weak self] in self?.onLift?() }))
+        }
+        for (index, button) in contextButtons.enumerated() {
+            actions.append(
+                (
+                    button,
+                    { [weak self] in
+                        guard let self, self.contextActions.indices.contains(index) else { return }
+                        self.onContextAction?(self.contextActions[index])
+                    }
+                ))
+        }
+        if let overflowButton {
+            actions.append((overflowButton, { [weak self] in self?.showContextOverflowMenu() }))
         }
         guard
             let action = actions.first(where: { button, _ in
@@ -356,4 +451,39 @@ final class CaptureActionBarView: NSVisualEffectView {
     @objc private func editScreenshot() { onEdit?() }
     @objc private func pinImage() { onPin?() }
     @objc private func liftSelection() { onLift?() }
+
+    @objc private func contextButtonClicked(_ sender: NSButton) {
+        guard contextActions.indices.contains(sender.tag) else { return }
+        onContextAction?(contextActions[sender.tag])
+    }
+
+    @objc private func contextMoreClicked(_ sender: NSButton) {
+        showContextOverflowMenu()
+    }
+
+    @objc private func contextMenuItemSelected(_ sender: NSMenuItem) {
+        guard overflowActions.indices.contains(sender.tag) else { return }
+        onContextAction?(overflowActions[sender.tag])
+    }
+
+    private func showContextOverflowMenu() {
+        guard let overflowButton else { return }
+        let menu = NSMenu()
+        for (index, action) in overflowActions.enumerated() {
+            let item = NSMenuItem(
+                title: AppLocalization.string(action.titleKey),
+                action: #selector(contextMenuItemSelected(_:)),
+                keyEquivalent: ""
+            )
+            item.image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil)
+            item.tag = index
+            item.target = self
+            menu.addItem(item)
+        }
+        menu.popUp(
+            positioning: nil,
+            at: NSPoint(x: 0, y: overflowButton.bounds.height + 4),
+            in: overflowButton
+        )
+    }
 }

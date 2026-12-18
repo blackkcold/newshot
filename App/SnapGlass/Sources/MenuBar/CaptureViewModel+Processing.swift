@@ -20,7 +20,9 @@ extension CaptureViewModel {
         destination: CaptureDestination = .configured,
         pinRect: CGRect? = nil,
         sourceDisplayID: CGDirectDisplayID? = nil,
-        displayScale: CGFloat? = nil
+        displayScale: CGFloat? = nil,
+        contextAction: CaptureContextAction? = nil,
+        contextActions: [CaptureContextAction] = []
     ) async {
         let rawImage = originalImage ?? image
         // 每次普通发布开一个新代次：事件顺序与耗时只记种类，不记像素或文字。
@@ -51,6 +53,29 @@ extension CaptureViewModel {
             windowTitle: sourceWindowTitle,
             mockupStyle: mockupStyle,
             mockupStyleJSON: mockupStyleJSON
+        )
+
+        if destination == .contextActionOnly {
+            let historyID = await saveIfNeeded(
+                image: rawImage,
+                ocrResult: nil,
+                destination: destination,
+                imageCopySucceeded: true,
+                context: historyContext
+            )
+            if let shelfCaptureID, let historyID {
+                screenshotShelfManager.linkHistory(captureID: shelfCaptureID, historyID: historyID)
+            }
+            if let contextAction {
+                executeContextAction(contextAction, image: rawImage)
+            }
+            return
+        }
+
+        scheduleContextFollowUp(
+            image: rawImage,
+            initialActions: contextActions,
+            destination: destination
         )
 
         if destination == .pinOnly, let pinRect {
@@ -188,6 +213,7 @@ extension CaptureViewModel {
             case .clipboardOnly: imageCopySucceeded
             case .editorOnly: true
             case .pinOnly: true
+            case .contextActionOnly: true
             }
         guard shouldSaveToHistory else { return nil }
         return await saveToHistoryAndWait(
@@ -234,6 +260,35 @@ extension CaptureViewModel {
         return ocrResult
     }
 
+    /// Schedules result-driven actions after a confirmed capture. Base capture
+    /// flow never waits on this; when no action is recognized, nothing appears.
+    private func scheduleContextFollowUp(
+        image: CGImage,
+        initialActions: [CaptureContextAction],
+        destination: CaptureDestination
+    ) {
+        guard FlowPreferences.shared.isActive(.suggestions),
+            destination != .pinOnly,
+            destination != .contextActionOnly
+        else { return }
+        let show: ([CaptureContextAction]) -> Void = { [weak self] actions in
+            guard !actions.isEmpty else { return }
+            CaptureContextPresenter.shared.showFollowUp(actions: actions) { [weak self] action in
+                self?.executeContextAction(action, image: image)
+            }
+        }
+        if !initialActions.isEmpty {
+            show(initialActions)
+            return
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            let actions = await self.detectContextActions(in: image)
+            guard !Task.isCancelled else { return }
+            show(actions)
+        }
+    }
+
     /// 根据目标解析是否打开编辑器与是否复制图片。
     private func resolveDestination(_ destination: CaptureDestination) -> (openEditor: Bool, copyImage: Bool) {
         switch destination {
@@ -254,6 +309,8 @@ extension CaptureViewModel {
             return (true, false)
         case .pinOnly:
             return (false, false)
+        case .contextActionOnly:
+            return (false, false)
         }
     }
 
@@ -263,7 +320,7 @@ extension CaptureViewModel {
         shouldOpenEditor: Bool,
         destination: CaptureDestination
     ) {
-        guard destination != .pinOnly else { return }
+        guard destination != .pinOnly, destination != .contextActionOnly else { return }
         // Opening the editor is itself the success feedback, so suppress the
         // success toast to avoid it overlapping the editor UI. Failure to copy
         // (when copying was requested) is still surfaced as an error toast.

@@ -10,12 +10,18 @@ import SwiftUI
 /// points at what already works for free.
 struct IntelligencePlanCard: View {
     var body: some View {
-        PreferencesCard {
-            if FlowPlanHost.isAvailable, let builder = FlowPlanHost.builder {
+        if FlowPlanHost.isAvailable, let builder = FlowPlanHost.builder {
+            prefs {
                 hostedPlan(builder)
-            } else {
-                placeholder
             }
+        }
+    }
+
+    /// The hosted plan, if any, is the whole card. A build without a storefront
+    /// should not show developer wording or an unusable subscription shell.
+    @ViewBuilder private func prefs<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        PreferencesCard {
+            content()
         }
     }
 
@@ -31,22 +37,4 @@ struct IntelligencePlanCard: View {
             .accessibilityLabel(Text("Subscription"))
     }
 
-    /// The state a build without a storefront shows, including its own header.
-    @ViewBuilder private var placeholder: some View {
-        PreferencesCardHeader(systemImage: "creditcard", title: "Subscription")
-
-        IntelligenceStatusLine(
-            systemImage: "shippingbox",
-            text: "This build has no storefront.",
-            tint: .secondary
-        )
-
-        PreferencesCardCaption(
-            text: """
-                Everything that runs on this Mac is complete on its own and needs no \
-                subscription. A plan can only be shown by the module that owns the \
-                storefront, and that module is not part of this build.
-                """
-        )
-    }
 }

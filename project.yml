@@ -193,6 +193,11 @@ targets:
           - EditorWorkspaceView.swift
       - path: App/SnapGlass/Sources/MenuBar/ToastMessage.swift
       - path: App/SnapGlass/Sources/MenuBar/OCRSettings.swift
+      # TCC callbacks arrive on a background queue; the nonisolated authorization
+      # bridge is compiled into this target so the trap regression can run.
+      - path: App/SnapGlass/Sources/Permissions/SpeechRecognitionAuthorization.swift
+      # Pure capture-time action ranking; no UI, network or preference state.
+      - path: App/SnapGlass/Sources/Intelligence/CaptureContextAction.swift
       # `ScreenshotShelfView` reads the tutorial hint, so the hint type must be in
       # this target's module; it lives under `Launch/` which is otherwise excluded.
       - path: App/SnapGlass/Sources/Launch/TutorialHints.swift

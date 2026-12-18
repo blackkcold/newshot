@@ -41,6 +41,7 @@ extension AreaTrackingView {
     func resetSelection() {
         pendingPreviousSelection = nil
         dismissBarcodePanel()
+        cancelContextDetection()
         actionBar.isHidden = true
         hoveredHandle = nil
         phase = .idle

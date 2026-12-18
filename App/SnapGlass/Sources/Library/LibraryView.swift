@@ -84,7 +84,7 @@ struct LibraryView: View {
                             // Intelligence page, in its "Content Search" card —
                             // not on the Library page. The title is the card's
                             // English base string, which is also its jump anchor.
-                            router.jump(to: .intelligence, cardTitle: "Content Search")
+                            router.jump(to: .intelligence, cardTitle: "Library Search")
                             if let openPreferences = router.openWindow {
                                 openPreferences("preferences")
                             } else {

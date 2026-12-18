@@ -394,43 +394,47 @@ enum PreferencesSearch {
 
         // MARK: Intelligence
         entry(
-            "intelligence.suggestions", .intelligence, "Suggestions",
-            "Suggest a next step after a capture",
+            "intelligence.quickActions", .intelligence, "Quick Actions",
+            "Enable quick actions after a screenshot",
             [
-                "intelligence", "ai", "suggestion", "suggestions", "proactive", "on device",
-                "智能", "建议", "主动建议", "本机建议",
+                "intelligence", "capture enhancements", "quick actions", "suggestions", "table", "qr", "link",
+                "智能截图增强", "截图快捷操作", "下一步建议", "建议", "表格", "二维码", "链接",
             ]
         ),
         entry(
-            "intelligence.lift", .intelligence, "Lift",
-            "Lift, reuse, and collect captures",
+            "intelligence.lift", .intelligence, "Temporary Lift",
+            "Enable temporary lift",
             [
-                "lift", "reuse", "parts", "batch", "group", "temporary", "selection",
-                "摘取", "复用", "局部", "成组", "临时", "选区",
+                "temporary lift", "lift", "reuse", "parts", "collect", "group", "temporary", "selection",
+                "临时提取", "摘取", "复用", "局部", "合并", "临时", "选区",
             ]
         ),
         entry(
-            "intelligence.titles", .intelligence, "Titles",
-            "Name recordings on this Mac",
+            "intelligence.recordingNames", .intelligence, "Recording Names",
+            "Name new recordings",
             [
-                "title", "name", "recording", "auto title", "rename",
-                "标题", "命名", "录音", "录屏", "自动命名",
+                "recording", "title", "name", "auto name", "录制自动命名", "录音", "录屏", "自动命名", "标题",
             ]
         ),
         entry(
-            "intelligence.search", .intelligence, "Content Search",
-            "Search inside this library",
+            "intelligence.speech", .intelligence, "Speech Recognition",
+            "Enable on-device speech recognition",
+            ["speech", "voice", "transcription", "语音识别", "语音转文字", "本机语音"]
+        ),
+        entry(
+            "intelligence.librarySearch", .intelligence, "Library Search",
+            "Search screenshots and recordings",
             [
-                "search", "content", "index", "transcript", "speech", "visual", "library",
-                "搜索", "检索", "内容", "索引", "转录", "语音", "视觉", "资料库",
+                "library", "content search", "search", "index", "transcript", "text",
+                "资料库搜索", "内容搜索", "检索", "索引", "转录", "资料库", "文字",
             ]
         ),
         entry(
-            "intelligence.cloud", .intelligence, "Cloud",
-            "Cloud intelligence and subscription",
+            "intelligence.cloud", .intelligence, "Cloud Comparison",
+            "Cloud text analysis and cloud image analysis",
             [
-                "cloud", "hosted", "subscription", "plan", "purchase", "upgrade",
-                "云", "云端", "订阅", "会员", "付费", "升级",
+                "cloud", "hosted", "subscription", "plan", "points", "upgrade",
+                "云端对比", "云端增强", "云端", "订阅", "点数", "升级",
             ]
         ),
 
