@@ -336,6 +336,12 @@ targets:
       # `AppLocalization` formats free-space messages on this path; the helpers
       # are pure and the localization test targets already compile them.
       - path: App/SnapGlass/Sources/Recording/RecordingStorage.swift
+      - path: App/SnapGlass/Sources/Overlays/CaptureChromeLayout.swift
+      - path: App/SnapGlass/Sources/Overlays/CaptureOverlayPointerPolicy.swift
+      - path: App/SnapGlass/Sources/Overlays/QuickAnnotationModel.swift
+      - path: App/SnapGlass/Sources/Editor/EditorChromeState.swift
+      - path: App/SnapGlass/Sources/Intelligence/InlineTablePanelPlacement.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableEditorPresentation.swift
       - path: App/SnapGlass/Sources/Intelligence/FlowFeature.swift
       - path: App/SnapGlass/Sources/Intelligence/FlowPreferences.swift
       - path: App/SnapGlass/Sources/Intelligence/CaptureContextAction.swift
@@ -379,6 +385,7 @@ targets:
       - package: LibraryCore
       - package: OCRCore
       - package: BarcodeCore
+      - package: AnnotationCore
     settings:
       base:
         PRODUCT_NAME: SnapGlassFlowCLI

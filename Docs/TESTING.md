@@ -10,7 +10,7 @@
 | App Scheme 测试 | 编辑器状态、画布几何、离屏渲染、窗口生命周期、条码面板 | `xcodebuild test -project SnapGlass.xcodeproj -scheme <Scheme> -destination 'platform=macOS'` | 测试进程内，不触碰运行中的 App |
 | 离屏画布渲染 | 真实 `EditableAnnotationCanvasNSView` 绘制、画布与导出对齐、透明棋盘格、描边 | `EditorInteractionTests/CanvasShareRenderTests` | 不启动 App、不需要屏幕/麦克风权限 |
 | CLI 合同 | `snapglass-library` 的 scan/export/merge/delete/selftest/bench/l10n-check，JSON 契约与隔离根 | `bash scripts/test-library-cli.sh` | 不启动 App |
-| Intelligence 无头回归 | 摘取、核对板、标题、检索、媒体与本地授权状态 | `SnapGlassFlowCLI --group all --json`（先按下文构建） | 独立进程，只用合成数据 |
+| Intelligence 无头回归 | 捕获 Dock/指针策略、快速标注、内联表格投影与复制、真实表格 OCR、摘取/核对板/标题/检索/媒体与本地授权状态 | `SnapGlassFlowCLI --group all --json`（`scripts/test.sh` 自动构建并运行） | 独立进程，只用合成数据 |
 | 键盘命令矩阵 | `LibraryCommandRouter` 的按键映射与可用性；真实按键投递仍由人工验收 | `swift test --package-path Packages/LibraryCore --filter LibraryCommandRouterTests` | 不启动 App |
 | 基准（nightly） | 1000 截图 / 200 录制会话 / 真实媒体合并、RSS 与预算闸门 | `snapglass-library bench --root <tmp> --assert --json` | 不启动 App、不触碰用户库 |
 | Showcase 图片导出 | 真实 SwiftUI/AppKit 视图离屏托管：截图架、编辑器分享外观、录制 HUD、窗口美化 | `scripts/export-showcase.sh` | DEBUG 独立进程，不截图屏幕 |
@@ -29,11 +29,11 @@
 ./scripts/test.sh
 ```
 
-包含脚本列出的 Package 测试、四个 App scheme（`EditorInteractionTests`、`WindowLifecycleStateTests`、`BarcodePanelTests`、`MenuBarCoachPanelTests`）、资料库 CLI 合同与格式检查。`SnapGlassFlowCLI` 需单独执行。
+包含脚本列出的 Package 测试、四个 App scheme（`EditorInteractionTests`、`WindowLifecycleStateTests`、`BarcodePanelTests`、`MenuBarCoachPanelTests`）、`SnapGlassFlowCLI --group all`、资料库 CLI 合同与格式检查。`SnapGlassFlowCLI` 不再需要单独执行；下文的手动命令保留用于定向调试与 JSON 回执。
 
 ## Intelligence 无头回归
 
-`SnapGlassFlowCLI` 是 `project.yml` 中独立的 macOS 工具目标，App 不编入 `Sources/FlowCLI`。它直接编译所测生产逻辑，不启动 NewShot，不依赖真实资料库、系统剪贴板、录屏或付费模型。需要 Xcode、XcodeGen、项目锁定的 Swift 包缓存和本机 Vision OCR。以下命令从仓库根目录运行，`SPM_CACHE` 指向已经准备好的 `SourcePackages`（含 checkouts 和 artifacts）；缺缓存先停，不自动更新依赖。
+`SnapGlassFlowCLI` 是 `project.yml` 中独立的 macOS 工具目标，App 不编入 `Sources/FlowCLI`。它直接编译所测生产逻辑（含捕获界面布局/指针策略、快速标注几何、表格展示投影与列表复制载荷），不启动 NewShot，不依赖真实资料库、系统剪贴板（私有命名粘贴板回读）、录屏或付费模型。需要 Xcode、XcodeGen、项目锁定的 Swift 包缓存和本机 Vision OCR。以下命令从仓库根目录运行，`SPM_CACHE` 指向已经准备好的 `SourcePackages`（含 checkouts 和 artifacts）；缺缓存先停，不自动更新依赖。
 
 ```bash
 set -euo pipefail
@@ -65,6 +65,7 @@ env HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp/" \
 | `e` | 48 kHz 时间映射、缺口、音轨角色、抽帧与语音采样计划、缺语音用途说明时拒绝 |
 | `g` | 测试密钥权限、加密往返、错钥拒绝 |
 | `h` | 截图快捷操作规则、同意开关默认/独立/级联、直达核对板模型 |
+| `i` | 捕获 Dock 布局与指针策略、快速标注渲染与缩放、内联表格展示/复制载荷、真实表格 OCR 精确矩阵、编辑器检查器规则与自动二维码识别 |
 
 配套定向测试：`swift test --package-path Packages/<包> --filter <套件> --no-parallel --disable-automatic-resolution`，分别使用 `SharedKit/PreferenceKeysIntelligenceTests`、`HistoryCore/DerivedInvalidationDoorTests`、`CaptureCore/EvidenceLeaseTests`、`LibraryCore/PublishedSegmentAccessTests`。设置搜索用 `EditorInteractionTests` scheme 加 `-only-testing:EditorInteractionTests/PreferencesSearchTests`。该目标中的 `LiftWorkspaceTestDouble` 只满足截图架编译依赖，不作为摘取行为的通过证据。
 

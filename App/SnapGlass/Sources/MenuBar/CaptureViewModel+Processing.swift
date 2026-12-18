@@ -10,6 +10,7 @@ import SwiftUI
 // MARK: - Capture Processing
 
 extension CaptureViewModel {
+    // swiftlint:disable:next function_body_length
     func processCapturedImage(
         _ image: CGImage,
         originalImage: CGImage? = nil,
@@ -145,7 +146,7 @@ extension CaptureViewModel {
     /// Opens the editor immediately, then runs OCR/barcode detection and the
     /// history write in the background. The record id is linked afterwards so
     /// "overwrite original" still works.
-    private func openEditorAndFinish(
+    private func openEditorAndFinish(  // swiftlint:disable:this function_parameter_count
         image: CGImage,
         annotations: [AnnotationNode],
         destination: CaptureDestination,
@@ -283,8 +284,10 @@ extension CaptureViewModel {
         else { return }
         let show: ([CaptureContextAction]) -> Void = { [weak self] actions in
             guard !actions.isEmpty else { return }
-            CaptureContextPresenter.shared.showFollowUp(actions: actions, anchorRect: anchorRect) {
-                [weak self] action in
+            CaptureContextPresenter.shared.showFollowUp(
+                actions: actions,
+                anchorRect: anchorRect
+            ) { [weak self] action in
                 self?.executeContextAction(action, image: image, anchorRect: anchorRect)
             }
         }

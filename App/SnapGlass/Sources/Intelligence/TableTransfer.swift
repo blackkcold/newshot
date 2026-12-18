@@ -26,6 +26,16 @@ enum TableTransferWarning: Sendable, Equatable {
 /// 规则：单元格里的制表符、换行、控制符一律换成空格，绝不注入额外单元格；
 /// 以公式字符开头的文本加引号前缀，避免接收方当公式执行；严格模式只导出已核实的
 /// 值，其余留空但保留行和来源序号，绝不把待确认的猜测写成结果。
+/// A complete clipboard payload for one visible table (or selection): the
+/// semantic HTML table plus the TSV plain-text fallback. Built purely so CLI
+/// checks can inspect exactly what gets written without touching the clipboard.
+struct TableClipboardPayload: Equatable {
+    let tsv: TableTSV
+    let html: String
+    let strict: Bool
+    let includeSource: Bool
+}
+
 enum TableTransfer {
     /// 拖出用的建议文件名。
     static let suggestedFileName = "table.tsv"
@@ -83,6 +93,20 @@ enum TableTransfer {
         )
     }
 
+    static func payload(
+        columns: [TableColumn],
+        rows: [[TableCellEvidence]],
+        strict: Bool,
+        includeSource: Bool
+    ) -> TableClipboardPayload {
+        TableClipboardPayload(
+            tsv: tsv(columns: columns, rows: rows, strict: strict, includeSource: includeSource),
+            html: html(columns: columns, rows: rows, strict: strict, includeSource: includeSource),
+            strict: strict,
+            includeSource: includeSource
+        )
+    }
+
     /// 语义化 HTML 表格，用于剪贴板富文本与导出；HTML 转义所有单元格文本。
     static func html(
         columns: [TableColumn],
@@ -110,9 +134,9 @@ enum TableTransfer {
         }
         let header = "<thead><tr>\(headerCells.joined())</tr></thead>"
         let body = "<tbody>\(bodyRows.joined())</tbody>"
-        return """
-            <!DOCTYPE html><html><head><meta charset="utf-8"></head><body><table border="1" cellspacing="0" cellpadding="4">\(header)\(body)</table></body></html>
-            """
+        let documentStart = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>"
+        let tableOpen = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">"
+        return documentStart + tableOpen + header + body + "</table></body></html>"
     }
 
     private static func htmlEscape(_ text: String) -> String {
@@ -206,9 +230,20 @@ enum TableTransfer {
     /// 用户按下「复制表格」才写剪贴板；同时提供 HTML 表格与 TSV 明文
     /// 两种 flavor，让 Excel / Google Sheets / Numbers / HTML 编辑器都能取最合适的格式。
     @MainActor
-    static func copy(_ tsv: TableTSV, html: String? = nil) -> Bool {
+    static func copy(
+        _ payload: TableClipboardPayload,
+        pasteboard: NSPasteboard = .general
+    ) -> Bool {
+        copy(payload.tsv, html: payload.html, pasteboard: pasteboard)
+    }
+
+    @MainActor
+    static func copy(
+        _ tsv: TableTSV,
+        html: String? = nil,
+        pasteboard: NSPasteboard = .general
+    ) -> Bool {
         guard !tsv.text.isEmpty else { return false }
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         let item = NSPasteboardItem()
         if let html, !html.isEmpty {

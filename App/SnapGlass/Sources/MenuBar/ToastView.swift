@@ -305,10 +305,10 @@ final class SnapshotFailurePanel: NSPanel {
         let width = min(size.width, max(1, visible.width - 2 * margin))
         let height = min(size.height, max(1, visible.height - 2 * margin))
         let centeredX = visible.midX - width / 2
-        let x = min(
+        let originX = min(
             max(centeredX, visible.minX + margin),
             max(visible.minX + margin, visible.maxX - margin - width)
         )
-        return CGRect(x: x, y: visible.minY + margin, width: width, height: height)
+        return CGRect(x: originX, y: visible.minY + margin, width: width, height: height)
     }
 }

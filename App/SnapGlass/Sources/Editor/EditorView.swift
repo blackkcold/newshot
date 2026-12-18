@@ -23,8 +23,12 @@ struct EditorView: View {
     }
 
     private var shouldShowInspector: Bool {
-        inspectorPinned || editorVM.selectedNode != nil || editorVM.selectedTool != .select
-            || editorVM.isEnteringText
+        EditorInspectorRule.shouldShow(
+            isPinned: inspectorPinned,
+            hasSelectedNode: editorVM.selectedNode != nil,
+            isSelectTool: editorVM.selectedTool == .select,
+            isEnteringText: editorVM.isEnteringText
+        )
     }
 
     var body: some View {

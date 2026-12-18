@@ -2127,3 +2127,6 @@
 "Include source" = "包含来源";
 "Undo last correction" = "撤销上次修改";
 "Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "默认复制整个表格；选中单元格或文字后只复制选中内容。同时包含 HTML 表格与 TSV，兼容 Excel、Google Sheets、Numbers 和 HTML 应用。";
+
+"%d to check" = "%d 项待核对";
+"Hide markup" = "收起标注";

@@ -11,23 +11,23 @@ import SharedKit
 extension AreaTrackingView {
     func positionActionBar(keepingSide: Bool = false) {
         guard !actionBar.isHidden, !selectionRect.isEmpty else { return }
-
-        let lockedSide: LiftActionBarSide? = keepingSide ? (actionBarAbove ? .above : .below) : nil
-        let placement = LiftActionBarLayout.resolve(
-            LiftActionBarLayoutInput(
-                ordinaryWidth: actionBar.ordinaryFittingWidth,
-                height: actionBar.fittingSize.height,
-                liftRequested: actionBar.allowsTransientActions,
-                selection: selectionRect,
+        actionBar.layoutSubtreeIfNeeded()
+        let result = CaptureChromeLayout.resolve(
+            CaptureChromeLayoutInput(
                 bounds: bounds,
-                lockedSide: lockedSide
+                selection: selectionRect,
+                dockSize: actionBar.dockFittingSize,
+                barcodeSize: barcodePanel.isHidden ? nil : barcodePanel.preferredSize
             )
         )
-        actionBar.showsLiftInline = placement.showsLiftInline
-        actionBar.frame = placement.frame
-        actionBarAbove = placement.side == .above
-        positionBarcodePanel()
-        positionQuickAnnotationBar()
+        actionBar.setCompact(result.dockCompact)
+        // Lift UI is retired; never inline the transient lift button.
+        actionBar.showsLiftInline = false
+        actionBar.frame = result.dockFrame
+        actionBarAbove = result.dockSide == .above || result.dockSide == .topEdge
+        if let barcodeFrame = result.barcodeFrame, !barcodePanel.isHidden {
+            barcodePanel.frame = barcodeFrame
+        }
     }
 
     /// 按当前会话类型重排动作栏。
@@ -44,7 +44,8 @@ extension AreaTrackingView {
         dismissBarcodePanel()
         cancelContextDetection()
         cancelQuickAnnotationEditing()
-        annotationBar.isHidden = true
+        isQuickMarkupExpanded = false
+        actionBar.updateQuickAnnotation(state: quickAnnotation, expanded: false)
         actionBar.isHidden = true
         hoveredHandle = nil
         phase = .idle

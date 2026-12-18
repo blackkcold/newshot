@@ -1,3 +1,4 @@
+// swiftlint:disable file_length type_body_length
 import AppKit
 import CaptureCore
 import Testing
@@ -830,3 +831,4 @@ private enum ScreenshotShelfManagerTestError: Error {
     case defaultsUnavailable
     case imageUnavailable
 }
+// swiftlint:enable file_length type_body_length

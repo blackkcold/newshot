@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import AnnotationCore
 import AppKit
 import BarcodeCore
@@ -79,12 +80,12 @@ extension CaptureViewModel {
         }
     }
 
-    /// Snapshot mode paints the frozen desktop inside the overlay, so it must
-    /// wait for the frames. Live mode presents first and hands them over when
-    /// ready; color picking simply has no sample until then.
+    // Snapshot mode paints the frozen desktop inside the overlay, so it must
+    // wait for the frames. Live mode presents first and hands them over when
+    // ready; color picking simply has no sample until then.
     private func preCaptureSetup(
         for overlayMode: CaptureOverlayMode
-    ) async -> (
+    ) async -> (  // swiftlint:disable:this large_tuple
         displays: PreCapturedDisplays,
         task: Task<PreCapturedDisplays, Never>?,
         failure: StaticSnapshotFailureReason?
@@ -507,29 +508,30 @@ extension CaptureViewModel {
         return tab.id
     }
 
-    /// Performs a capture with the specified mode.
-    ///
-    /// - Parameters:
-    ///   - mode: The capture mode to use.
-    ///   - imageSource: Live capture, or a snapshot supplied by the caller.
-    ///   - sourceAppName: Display name of the app whose content was captured.
-    ///   - sourceWindowTitle: Title of the captured window, when it has one.
-    ///   - normalizedMaskPath: Selection outline applied to a live capture, in
-    ///     normalized image coordinates.
-    ///   - historyModeOverride: Capture mode string stored in history instead of
-    ///     the mode's description.
-    ///   - destination: Where the capture goes once it is processed.
-    ///   - pinRect: The pinned region in screen points, used to place the pinned
-    ///     window and derive the display scale.
-    ///   - sourceDisplayID: Display the capture came from when the source is a
-    ///     snapshot.
-    ///   - forceMockup: Applies the share treatment even when the preference is off.
-    ///   - forceOriginal: Skips the share treatment even when the preference is on.
-    ///   - managesCaptureState: Takes the `isCapturing` guard and clears it on exit.
-    ///   - contextAction: The explicit capture-time action that triggered this capture, if any.
-    ///   - contextActions: Recognition results already collected for the follow-up surface.
-    ///   - annotations: Lightweight capture-time annotation nodes in selection points.
-    ///   - annotationSourceSize: Size of the selection in screen points used to scale annotations.
+    // Performs a capture with the specified mode.
+    //
+    // - Parameters:
+    //   - mode: The capture mode to use.
+    //   - imageSource: Live capture, or a snapshot supplied by the caller.
+    //   - sourceAppName: Display name of the app whose content was captured.
+    //   - sourceWindowTitle: Title of the captured window, when it has one.
+    //   - normalizedMaskPath: Selection outline applied to a live capture, in
+    //     normalized image coordinates.
+    //   - historyModeOverride: Capture mode string stored in history instead of
+    //     the mode's description.
+    //   - destination: Where the capture goes once it is processed.
+    //   - pinRect: The pinned region in screen points, used to place the pinned
+    //     window and derive the display scale.
+    //   - sourceDisplayID: Display the capture came from when the source is a
+    //     snapshot.
+    //   - forceMockup: Applies the share treatment even when the preference is off.
+    //   - forceOriginal: Skips the share treatment even when the preference is on.
+    //   - managesCaptureState: Takes the `isCapturing` guard and clears it on exit.
+    //   - contextAction: The explicit capture-time action that triggered this capture, if any.
+    //   - contextActions: Recognition results already collected for the follow-up surface.
+    //   - annotations: Lightweight capture-time annotation nodes in selection points.
+    //   - annotationSourceSize: Size of the selection in screen points used to scale annotations.
+    // swiftlint:disable:next function_body_length
     private func performCapture(
         mode: CaptureCore.CaptureMode,
         imageSource: CaptureImageSource = .live,

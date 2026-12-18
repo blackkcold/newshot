@@ -480,14 +480,18 @@ final class ReviewBoardModel: ObservableObject {
 
     // MARK: - 交付
 
-    func makeTSV() -> TableTSV? {
+    func makePayload() -> TableClipboardPayload? {
         guard let template else { return nil }
-        return TableTransfer.tsv(
+        return TableTransfer.payload(
             columns: template.columns,
             rows: rows.map(\.cells),
             strict: isStrict,
             includeSource: includeSource
         )
+    }
+
+    func makeTSV() -> TableTSV? {
+        makePayload()?.tsv
     }
 
     /// 本机已核对的草稿，只给对照面板本地显示，不随图片上传。
@@ -498,15 +502,15 @@ final class ReviewBoardModel: ObservableObject {
     }
 
     func copyToPasteboard() {
-        guard let tsv = makeTSV(), !tsv.isEmpty else {
+        guard let payload = makePayload(), !payload.tsv.isEmpty else {
             notice = .nothingToExport
             return
         }
-        guard TableTransfer.copy(tsv) else {
+        guard TableTransfer.copy(payload) else {
             notice = .nothingToExport
             return
         }
-        notice = .copied(rows: tsv.rowCount, empty: tsv.emptyCells)
+        notice = .copied(rows: payload.tsv.rowCount, empty: payload.tsv.emptyCells)
     }
 
     func saveFile() {

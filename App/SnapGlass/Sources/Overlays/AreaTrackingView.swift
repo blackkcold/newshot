@@ -7,6 +7,7 @@ import SwiftUI
 
 // MARK: - AreaTrackingView
 
+// swiftlint:disable:next type_body_length
 final class AreaTrackingView: NSView {
     var onSelectionComplete: ((AreaSelectionResult?) -> Void)?
 
@@ -68,8 +69,8 @@ final class AreaTrackingView: NSView {
     private var trackingAreaReference: NSTrackingArea?
     private var clickDeferral = AreaSelectionClickDeferral()
     let actionBar = CaptureActionBarView(frame: .zero)
-    let annotationBar = QuickAnnotationBarView(frame: .zero)
     var quickAnnotation = QuickAnnotationState()
+    var isQuickMarkupExpanded = false
     var quickTextField: QuickTextInputField?
     var exactQuickTextPoint: CGPoint?
     /// 复用会话的专用小栏；普通选区与录屏选区都不显示。
@@ -164,7 +165,6 @@ final class AreaTrackingView: NSView {
         positionActionBar()
         positionReuseBar()
         positionBarcodePanel()
-        positionQuickAnnotationBar()
     }
 
     override func viewDidMoveToWindow() {
@@ -187,9 +187,36 @@ final class AreaTrackingView: NSView {
         trackingAreaReference = area
     }
 
+    /// All visible floating chrome surfaces in view coordinates. Pointer
+    /// feedback is suppressed on every one of them.
+    var overlayChromeFrames: [CGRect] {
+        var frames: [CGRect] = []
+        if !actionBar.isHidden { frames.append(actionBar.frame) }
+        if !barcodePanel.isHidden { frames.append(barcodePanel.frame) }
+        if let quickTextField { frames.append(quickTextField.frame) }
+        if !reuseBar.isHidden { frames.append(reuseBar.frame) }
+        return frames
+    }
+
+    func overlayPointerPolicy() -> CaptureOverlayPointerPolicy {
+        CaptureOverlayPointerPolicy(
+            bounds: bounds,
+            selection: selectionRect,
+            chromeFrames: overlayChromeFrames,
+            isMarkupTool: quickAnnotation.tool != .select
+        )
+    }
+
     override func cursorUpdate(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        if !reuseBar.isHidden, reuseBar.frame.contains(point) {
+        applyOverlayCursor(at: point)
+    }
+
+    private func applyOverlayCursor(at point: CGPoint) {
+        let handle: ResizeHandle? =
+            (phase == .selected && style == .rectangle) ? hitHandle(at: point) : nil
+        let decision = overlayPointerPolicy().decision(at: point, handleHit: handle != nil)
+        if decision.zone == .chrome {
             NSCursor.arrow.set()
             return
         }
@@ -197,14 +224,15 @@ final class AreaTrackingView: NSView {
             NSCursor.crosshair.set()
             return
         }
-        if actionBar.frame.contains(point) || (!annotationBar.isHidden && annotationBar.frame.contains(point)) {
-            NSCursor.arrow.set()
-        } else if quickAnnotation.tool != .select, selectionRect.contains(point) {
-            NSCursor.crosshair.set()
-        } else if let handle = hitHandle(at: point) {
+        if let handle {
             handle.cursor.set()
-        } else if selectionRect.contains(point) {
-            NSCursor.openHand.set()
+        } else if decision.zone == .selection {
+            switch decision.cursor {
+            case .crosshair: NSCursor.crosshair.set()
+            case .openHand: NSCursor.openHand.set()
+            case .arrow: NSCursor.arrow.set()
+            case .resize: NSCursor.arrow.set()
+            }
         } else {
             NSCursor.crosshair.set()
         }
@@ -224,34 +252,51 @@ final class AreaTrackingView: NSView {
         let previousPoint = hoverPoint
         let previousLabelRect = hoverLabelRect
         let point = convert(event.locationInWindow, from: nil)
+        let handle: ResizeHandle? =
+            (phase == .selected && style == .rectangle) ? hitHandle(at: point) : nil
+        let decision = overlayPointerPolicy().decision(at: point, handleHit: handle != nil)
+        let wasChrome = overlayPointerPolicy().isChrome(at: previousPoint)
         hoverPoint = point
 
-        let now = ProcessInfo.processInfo.systemUptime
-        if purpose != .reuseSelection {
-            if now - lastHoverSampleTime >= 1.0 / 30.0 {
-                lastHoverSampleTime = now
-                hoverColor = sampleColor(at: point)
-            }
-        } else if hoverColor != nil {
-            // 复用会话没有取色：不采样、不画色值标签。
-            hoverColor = nil
-        }
-        updateHoverLabelRect()
-
-        if phase == .selected, style == .rectangle {
-            let handle = hitHandle(at: point)
-            if handle != hoveredHandle {
-                hoveredHandle = handle
-                let fallback: NSCursor = selectionRect.contains(point) ? .openHand : .crosshair
-                (handle?.cursor ?? fallback).set()
+        if decision.zone == .chrome {
+            // Panel chrome owns the pointer: no crosshair, no color label, no
+            // handle highlight, arrow cursor only.
+            if hoverColor != nil { hoverColor = nil }
+            if hoveredHandle != nil {
+                hoveredHandle = nil
                 setNeedsDisplay(selectionRect.insetBy(dx: -20, dy: -20))
             }
-        } else if hoveredHandle != nil {
-            hoveredHandle = nil
+            updateHoverLabelRect()
+            NSCursor.arrow.set()
+        } else {
+            let now = ProcessInfo.processInfo.systemUptime
+            if purpose != .reuseSelection {
+                if wasChrome || now - lastHoverSampleTime >= 1.0 / 30.0 {
+                    lastHoverSampleTime = now
+                    hoverColor = sampleColor(at: point)
+                }
+            } else if hoverColor != nil {
+                hoverColor = nil
+            }
+            updateHoverLabelRect()
+
+            if phase == .selected, style == .rectangle {
+                if handle != hoveredHandle {
+                    hoveredHandle = handle
+                    setNeedsDisplay(selectionRect.insetBy(dx: -20, dy: -20))
+                }
+                applyOverlayCursor(at: point)
+            } else {
+                if hoveredHandle != nil {
+                    hoveredHandle = nil
+                }
+                if wasChrome { applyOverlayCursor(at: point) }
+            }
         }
 
         // Only the crosshair and the color label follow the pointer. Repainting
-        // just their union keeps AppKit from invalidating the whole 5K overlay.
+        // their union keeps AppKit from invalidating the whole 5K overlay; when
+        // entering chrome the previous crosshair/label area is included to clear it.
         let dirty =
             crosshairInvalidationRect(for: previousPoint)
             .union(crosshairInvalidationRect(for: point))
@@ -286,6 +331,7 @@ final class AreaTrackingView: NSView {
         )
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         hoverPoint = point
@@ -315,15 +361,6 @@ final class AreaTrackingView: NSView {
                 if let button = actionBar.hitButton(at: actionBar.convert(point, from: self)) {
                     clickDeferral.deferClick(
                         .actionBar,
-                        targetFrame: button.convert(button.bounds, to: self)
-                    )
-                }
-                return
-            }
-            if !annotationBar.isHidden, annotationBar.frame.contains(point) {
-                if let button = annotationBar.hitButton(at: annotationBar.convert(point, from: self)) {
-                    clickDeferral.deferClick(
-                        .annotationBar,
                         targetFrame: button.convert(button.bounds, to: self)
                     )
                 }
@@ -410,8 +447,6 @@ final class AreaTrackingView: NSView {
             switch deferred {
             case .actionBar:
                 _ = actionBar.performAction(at: actionBar.convert(point, from: self))
-            case .annotationBar:
-                _ = annotationBar.performAction(at: annotationBar.convert(point, from: self))
             case .reuseBar:
                 _ = reuseBar.performAction(at: reuseBar.convert(point, from: self))
             case .barcodePanel:
@@ -508,7 +543,7 @@ final class AreaTrackingView: NSView {
         contentRevision += 1
         cancelContextDetection()
         cancelQuickAnnotationEditing()
-        annotationBar.isHidden = true
+        isQuickMarkupExpanded = false
         actionBar.isHidden = true
         if purpose == .reuseSelection {
             // 专用小栏留在原处，但在新框画成之前不能「加入本组」。
@@ -606,10 +641,8 @@ extension AreaTrackingView {
         guard purpose == .capture else { return }
         actionBar.isHidden = false
         actionBar.updatePinShortcutHint()
-        annotationBar.isHidden = false
         refreshQuickAnnotationBar()
         positionActionBar()
-        positionQuickAnnotationBar()
         startContextDetection()
         // 方向键微调依赖 overlay 保持 first responder；不把焦点交给按钮。
         window?.makeFirstResponder(self)
