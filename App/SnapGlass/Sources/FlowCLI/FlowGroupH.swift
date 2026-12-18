@@ -11,6 +11,7 @@ enum FlowGroupH {
         let recorder = FlowRecorder(group: "h", title: "capture quick actions and preferences")
         checkPreferences(recorder)
         checkBuilder(recorder)
+        checkTableClipboard(recorder)
         await checkReviewBoardPath(recorder)
         return recorder.report()
     }
@@ -55,17 +56,16 @@ enum FlowGroupH {
         )
 
         recorder.check(
-            "Lift 关闭时子项不能独立开启",
-            !prefs.set(.reuse, to: true) && !prefs.reuse
+            "Lift 及其子项不再向用户提供",
+            [FlowFeature.lift, .reuse, .parts, .batch].allSatisfy { !$0.isOfferedInThisBuild }
         )
         recorder.check(
-            "开启 Lift 后子项可独立开启",
-            prefs.set(.lift, to: true) && prefs.set(.reuse, to: true) && prefs.reuse
+            "旧 Lift 偏好无法重新开启",
+            !prefs.set(.lift, to: true) && !prefs.lift && !prefs.reuse
         )
-        prefs.set(.lift, to: false)
         recorder.check(
-            "关闭 Lift 会级联关闭依赖项",
-            !prefs.reuse && !prefs.isOn(.reuse)
+            "旧临时组偏好也无法绕过下线",
+            !prefs.set(.batch, to: true) && !prefs.isOn(.batch)
         )
 
         prefs.turnEverythingOff()
@@ -160,6 +160,56 @@ enum FlowGroupH {
             "动作 id、标题和图标完整且不重复",
             actions.count == Set(actions.map(\.id)).count
                 && actions.allSatisfy { !$0.titleKey.isEmpty && !$0.symbolName.isEmpty }
+        )
+    }
+
+    // MARK: - Table clipboard formats
+
+    private static func checkTableClipboard(_ recorder: FlowRecorder) {
+        let columns = [
+            TableColumn(name: "A&B", kind: .text, band: .init(start: 0.1, end: 0.5)),
+            TableColumn(name: "Value", kind: .text, band: .init(start: 0.55, end: 0.9)),
+        ]
+        let row = [
+            TableCellEvidence(
+                memberIndex: 0,
+                memberRevision: 1,
+                rect: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.1),
+                original: "<x>&'\"",
+                state: .text,
+                confidence: 99
+            ),
+            TableCellEvidence(
+                memberIndex: 0,
+                memberRevision: 1,
+                rect: CGRect(x: 0.55, y: 0.2, width: 0.3, height: 0.1),
+                original: "=1+1",
+                state: .text,
+                confidence: 99
+            ),
+        ]
+        let html = TableTransfer.html(
+            columns: columns,
+            rows: [row],
+            strict: false,
+            includeSource: false
+        )
+        recorder.check(
+            "HTML 表格使用语义结构并转义单元格字符",
+            html.contains("<table") && html.contains("<thead>")
+                && html.contains("<th>A&amp;B</th>")
+                && html.contains("<td>&lt;x&gt;&amp;&#39;&quot;</td>")
+        )
+        let tsv = TableTransfer.tsv(
+            columns: columns,
+            rows: [row],
+            strict: false,
+            includeSource: false
+        )
+        recorder.check(
+            "TSV 作为纯文本降级仍存在且制表符分隔",
+            tsv.text.components(separatedBy: "\n").count == 2
+                && tsv.text.contains("\t") && tsv.text.contains("A&B")
         )
     }
 

@@ -657,7 +657,7 @@
 "The document changed while cropping, so this crop was cancelled." = "裁剪期间文档已修改，本次裁剪已取消。";
 "Select a window to continue" = "选择一个窗口以继续";
 
-"Inspector" = "检查器";
+"Inspector" = "属性";
 "Annotation inspector" = "标注检查器";
 "Stroke color" = "描边颜色";
 "Copy %@" = "复制 %@";
@@ -1449,7 +1449,7 @@
 "Missing old items? Check Settings → Library → More Library Settings → Library health." = "找不到旧内容？请检查“设置 → 资料库 → 更多资料库设置 → 资料库健康检查”。";
 "Open Settings" = "打开设置";
 
-"Selection" = "选取";
+"Selection" = "选择";
 "Text Entry" = "文本输入";
 "Image & Output Details" = "图像与输出细节";
 "More Library Settings" = "更多资料库设置";
@@ -1742,7 +1742,7 @@
 "One request at a time, only for the evidence you select." = "一次一个请求，且仅限你选择的证据。";
 "One selected crop could not be prepared. Deselect it or use local comparison." = "有一个所选裁剪无法准备。请取消它或使用本地对比。";
 "Only a verified, unexpired route with matching receiver, region and retention can run." = "只有接收方、区域和保留期都匹配且已验证、未过期的路径才能运行。";
-"Only checked" = "仅已核对";
+"Only checked" = "仅复制已确认项";
 "Only cloud images are on. Cross-image comparison also needs text, so no cloud job can start." = "仅云端图片已开启。跨图对比还需要文字，因此无法开始云端任务。";
 "Only cloud text is on. Cross-image comparison needs images as well, so no cloud job can start." = "仅云端文字已开启。跨图对比还需要图片，因此无法开始云端任务。";
 "Only one column here · add columns and type the cells by hand." = "这里只有一列 · 请添加列并手动输入单元格。";
@@ -2107,3 +2107,23 @@
 
 "Review Table" = "识别表格";
 "Write Email" = "写邮件";
+
+"%d rows × %d columns" = "%d 行 × %d 列";
+"Add text" = "输入文字";
+"Copied selected cells" = "已复制选中的单元格";
+"Copied the whole table" = "已复制整个表格";
+"Edit in full editor" = "进入完整编辑器";
+"Quick annotations" = "快速标注";
+"Table Editor" = "表格编辑器";
+"Open table editor" = "打开表格编辑器";
+"Reading table…" = "正在整理表格…";
+"Copy text" = "复制文字";
+"Markup" = "标注";
+"Privacy" = "隐私";
+"Framing" = "取景";
+"Ellipse" = "椭圆";
+
+"Copied selected text" = "已复制选中的文字";
+"Include source" = "包含来源";
+"Undo last correction" = "撤销上次修改";
+"Copy the whole table by default; select cells or text to copy that selection. Includes HTML table + TSV for Excel, Google Sheets, Numbers and HTML apps" = "默认复制整个表格；选中单元格或文字后只复制选中内容。同时包含 HTML 表格与 TSV，兼容 Excel、Google Sheets、Numbers 和 HTML 应用。";

@@ -83,6 +83,46 @@ enum TableTransfer {
         )
     }
 
+    /// 语义化 HTML 表格，用于剪贴板富文本与导出；HTML 转义所有单元格文本。
+    static func html(
+        columns: [TableColumn],
+        rows: [[TableCellEvidence]],
+        strict: Bool,
+        includeSource: Bool
+    ) -> String {
+        var headerCells = columns.map { "<th>\(htmlEscape(sanitize($0.name).text))</th>" }
+        if includeSource {
+            headerCells.insert("<th>\(htmlEscape(sanitized(AppLocalization.string("Source"))))</th>", at: 0)
+        }
+        var bodyRows: [String] = []
+        for row in rows {
+            var cells: [String] = []
+            if includeSource {
+                let member = row.first?.memberIndex ?? 0
+                cells.append("<td>\(member + 1)</td>")
+            }
+            for index in columns.indices {
+                let cell = index < row.count ? row[index] : nil
+                let value = cellText(cell, strict: strict).text
+                cells.append("<td>\(htmlEscape(value))</td>")
+            }
+            bodyRows.append("<tr>\(cells.joined())</tr>")
+        }
+        let header = "<thead><tr>\(headerCells.joined())</tr></thead>"
+        let body = "<tbody>\(bodyRows.joined())</tbody>"
+        return """
+            <!DOCTYPE html><html><head><meta charset="utf-8"></head><body><table border="1" cellspacing="0" cellpadding="4">\(header)\(body)</table></body></html>
+            """
+    }
+
+    private static func htmlEscape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&#39;")
+    }
+
     /// 单个格子的导出文本，以及这一格触发了哪些防护。
     struct TableCellTransfer: Equatable {
         let text: String
@@ -163,13 +203,19 @@ enum TableTransfer {
 
     // MARK: - 明确出口
 
-    /// 用户按下「复制表格」才写剪贴板；不自动、不在后台写。
+    /// 用户按下「复制表格」才写剪贴板；同时提供 HTML 表格与 TSV 明文
+    /// 两种 flavor，让 Excel / Google Sheets / Numbers / HTML 编辑器都能取最合适的格式。
     @MainActor
-    static func copy(_ tsv: TableTSV) -> Bool {
+    static func copy(_ tsv: TableTSV, html: String? = nil) -> Bool {
         guard !tsv.text.isEmpty else { return false }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        return pasteboard.setString(tsv.text, forType: .string)
+        let item = NSPasteboardItem()
+        if let html, !html.isEmpty {
+            item.setData(Data(html.utf8), forType: .html)
+        }
+        item.setString(tsv.text, forType: .string)
+        return pasteboard.writeObjects([item])
     }
 
     /// 明确另存为 UTF-8 文本。返回写入的 URL；取消或失败返回 `nil`。

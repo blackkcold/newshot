@@ -402,14 +402,6 @@ enum PreferencesSearch {
             ]
         ),
         entry(
-            "intelligence.lift", .intelligence, "Temporary Lift",
-            "Enable temporary lift",
-            [
-                "temporary lift", "lift", "reuse", "parts", "collect", "group", "temporary", "selection",
-                "临时提取", "摘取", "复用", "局部", "合并", "临时", "选区",
-            ]
-        ),
-        entry(
             "intelligence.recordingNames", .intelligence, "Recording Names",
             "Name new recordings",
             [

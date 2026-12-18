@@ -69,11 +69,18 @@ extension CaptureViewModel {
     /// Executes one user-chosen context action. Every action is explicit; no
     /// clipboard or browser action runs automatically. Network is never used by
     /// this helper itself; browser/mail clients only open when clicked.
-    func executeContextAction(_ action: CaptureContextAction, image: CGImage?) {
+    func executeContextAction(
+        _ action: CaptureContextAction,
+        image: CGImage?,
+        anchorRect: CGRect? = nil
+    ) {
         switch action.kind {
         case .reviewTable:
             guard let image else { return }
-            CaptureContextPresenter.shared.showReviewBoard(images: [image])
+            CaptureContextPresenter.shared.showInlineTable(
+                image: image,
+                anchorRect: anchorRect
+            )
         case .openURL(let url), .openBarcodeURL(let url):
             guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
                 let host = url.host, !host.isEmpty

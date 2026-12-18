@@ -1,3 +1,4 @@
+import AnnotationCore
 import AppKit
 import CaptureCore
 import SharedKit
@@ -48,6 +49,8 @@ struct AreaCaptureSelectionResult {
     var contextAction: CaptureContextAction? = nil
     /// 识别已完成、随基础动作一并带入落点表面的动作组。
     var contextActions: [CaptureContextAction] = []
+    /// 截图时快速标注的节点（归一化坐标，线宽/字号在选区点坐标中计量）。
+    var annotations: [AnnotationNode] = []
 
     var isFreeform: Bool { normalizedPath != nil }
 }

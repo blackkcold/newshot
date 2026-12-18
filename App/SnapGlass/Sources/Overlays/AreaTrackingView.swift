@@ -68,6 +68,10 @@ final class AreaTrackingView: NSView {
     private var trackingAreaReference: NSTrackingArea?
     private var clickDeferral = AreaSelectionClickDeferral()
     let actionBar = CaptureActionBarView(frame: .zero)
+    let annotationBar = QuickAnnotationBarView(frame: .zero)
+    var quickAnnotation = QuickAnnotationState()
+    var quickTextField: QuickTextInputField?
+    var exactQuickTextPoint: CGPoint?
     /// 复用会话的专用小栏；普通选区与录屏选区都不显示。
     let reuseBar = ReuseActionBarView(frame: .zero)
 
@@ -145,6 +149,7 @@ final class AreaTrackingView: NSView {
         addSubview(reuseBar)
 
         configureBarcodePanel()
+        configureQuickAnnotationBar()
     }
 
     @available(*, unavailable)
@@ -159,6 +164,7 @@ final class AreaTrackingView: NSView {
         positionActionBar()
         positionReuseBar()
         positionBarcodePanel()
+        positionQuickAnnotationBar()
     }
 
     override func viewDidMoveToWindow() {
@@ -191,8 +197,10 @@ final class AreaTrackingView: NSView {
             NSCursor.crosshair.set()
             return
         }
-        if actionBar.frame.contains(point) {
+        if actionBar.frame.contains(point) || (!annotationBar.isHidden && annotationBar.frame.contains(point)) {
             NSCursor.arrow.set()
+        } else if quickAnnotation.tool != .select, selectionRect.contains(point) {
+            NSCursor.crosshair.set()
         } else if let handle = hitHandle(at: point) {
             handle.cursor.set()
         } else if selectionRect.contains(point) {
@@ -312,6 +320,15 @@ final class AreaTrackingView: NSView {
                 }
                 return
             }
+            if !annotationBar.isHidden, annotationBar.frame.contains(point) {
+                if let button = annotationBar.hitButton(at: annotationBar.convert(point, from: self)) {
+                    clickDeferral.deferClick(
+                        .annotationBar,
+                        targetFrame: button.convert(button.bounds, to: self)
+                    )
+                }
+                return
+            }
             // 卡片内的点击永远不算「点空白」：事件偶尔会绕过控件落到这里，
             // 按坐标补派一次，避免一次正文点击把结果浮层整个关掉。
             if !barcodePanel.isHidden, barcodePanel.frame.contains(point) {
@@ -330,6 +347,7 @@ final class AreaTrackingView: NSView {
                 needsDisplay = true
                 return
             }
+            if beginQuickAnnotationIfNeeded(at: point) { return }
             // 双击保留为「复制」快捷路径；手柄上的双击不触发，避免误判。
             if event.clickCount == 2, style == .rectangle,
                 selectionRect.contains(point), hitHandle(at: point) == nil
@@ -359,6 +377,10 @@ final class AreaTrackingView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         hoverPoint = point
 
+        if quickAnnotation.dragStart != nil {
+            dragQuickAnnotation(to: point)
+            return
+        }
         if let dragAction {
             updateAdjustedSelection(action: dragAction, current: point)
             // 选区一变，已有的条码结果就失效了。
@@ -388,6 +410,8 @@ final class AreaTrackingView: NSView {
             switch deferred {
             case .actionBar:
                 _ = actionBar.performAction(at: actionBar.convert(point, from: self))
+            case .annotationBar:
+                _ = annotationBar.performAction(at: annotationBar.convert(point, from: self))
             case .reuseBar:
                 _ = reuseBar.performAction(at: reuseBar.convert(point, from: self))
             case .barcodePanel:
@@ -402,6 +426,11 @@ final class AreaTrackingView: NSView {
             dragAction = nil
             startPoint = nil
             needsDisplay = true
+        }
+
+        if quickAnnotation.dragStart != nil {
+            finishQuickAnnotation(at: point)
+            return
         }
 
         if dragAction != nil {
@@ -478,6 +507,8 @@ final class AreaTrackingView: NSView {
         hoveredHandle = nil
         contentRevision += 1
         cancelContextDetection()
+        cancelQuickAnnotationEditing()
+        annotationBar.isHidden = true
         actionBar.isHidden = true
         if purpose == .reuseSelection {
             // 专用小栏留在原处，但在新框画成之前不能「加入本组」。
@@ -512,6 +543,18 @@ final class AreaTrackingView: NSView {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard purpose != .reuseSelection else { return super.performKeyEquivalent(with: event) }
         if handleScanCommand(event) { return true }
+        if event.modifierFlags.contains(.command),
+            event.charactersIgnoringModifiers?.lowercased() == "z",
+            phase == .selected,
+            quickTextField == nil
+        {
+            if event.modifierFlags.contains(.shift) {
+                redoQuickAnnotation()
+            } else {
+                undoQuickAnnotation()
+            }
+            return true
+        }
         guard PinSelectionShortcut.matches(event: event), isPinShortcutPhase else {
             return super.performKeyEquivalent(with: event)
         }
@@ -563,7 +606,10 @@ extension AreaTrackingView {
         guard purpose == .capture else { return }
         actionBar.isHidden = false
         actionBar.updatePinShortcutHint()
+        annotationBar.isHidden = false
+        refreshQuickAnnotationBar()
         positionActionBar()
+        positionQuickAnnotationBar()
         startContextDetection()
         // 方向键微调依赖 overlay 保持 first responder；不把焦点交给按钮。
         window?.makeFirstResponder(self)
@@ -585,6 +631,7 @@ extension AreaTrackingView {
         }
 
         dismissBarcodePanel()
+        commitQuickTextIfNeeded()
         let result = makeSelectionResult(action: action, contextActions: contextActions)
         cancelContextDetection()
         onSelectionComplete?(result)
@@ -623,7 +670,8 @@ extension AreaTrackingView {
                 action: action,
                 ticket: ticket,
                 contextAction: contextAction,
-                contextActions: contextActions
+                contextActions: contextActions,
+                annotations: quickAnnotation.nodes
             ))
     }
 

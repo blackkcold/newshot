@@ -7,6 +7,7 @@ import CoreGraphics
 /// 把松开事件漏给下方 App。
 enum AreaSelectionDeferredClickKind: Equatable, Sendable {
     case actionBar
+    case annotationBar
     case reuseBar
     case barcodePanel
     case doubleClickCopy

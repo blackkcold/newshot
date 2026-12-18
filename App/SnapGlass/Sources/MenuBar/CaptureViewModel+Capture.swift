@@ -1,3 +1,4 @@
+import AnnotationCore
 import AppKit
 import BarcodeCore
 import CaptureCore
@@ -217,7 +218,9 @@ extension CaptureViewModel {
             forceOriginal: forceOriginal,
             managesCaptureState: false,
             contextAction: selection.contextAction,
-            contextActions: selection.contextActions
+            contextActions: selection.contextActions,
+            annotations: selection.annotations,
+            annotationSourceSize: selection.appKitRect.size
         )
     }
 
@@ -474,7 +477,8 @@ extension CaptureViewModel {
         with image: CGImage,
         captureMode: String? = nil,
         sourceEntryID: UUID? = nil,
-        mockupStyle: MockupStyle? = nil
+        mockupStyle: MockupStyle? = nil,
+        annotations: [AnnotationNode] = []
     ) -> UUID? {
         let context = EditorCaptureContext.capture(
             image: image,
@@ -488,6 +492,11 @@ extension CaptureViewModel {
                 type: .error
             )
             return nil
+        }
+        if !annotations.isEmpty {
+            var document = tab.viewModel.document ?? AnnotationDocument(baseImage: image)
+            document.nodes = annotations
+            tab.viewModel.document = document
         }
         // An open editor owns the screen: suppress the shelf instead of hiding it,
         // so it comes back when the window closes (and never floats over the canvas).
@@ -519,6 +528,8 @@ extension CaptureViewModel {
     ///   - managesCaptureState: Takes the `isCapturing` guard and clears it on exit.
     ///   - contextAction: The explicit capture-time action that triggered this capture, if any.
     ///   - contextActions: Recognition results already collected for the follow-up surface.
+    ///   - annotations: Lightweight capture-time annotation nodes in selection points.
+    ///   - annotationSourceSize: Size of the selection in screen points used to scale annotations.
     private func performCapture(
         mode: CaptureCore.CaptureMode,
         imageSource: CaptureImageSource = .live,
@@ -533,7 +544,9 @@ extension CaptureViewModel {
         forceOriginal: Bool = false,
         managesCaptureState: Bool = true,
         contextAction: CaptureContextAction? = nil,
-        contextActions: [CaptureContextAction] = []
+        contextActions: [CaptureContextAction] = [],
+        annotations: [AnnotationNode] = [],
+        annotationSourceSize: CGSize = .zero
     ) async {
         if managesCaptureState {
             guard !isCapturing, !isScrollCaptureActive else { return }
@@ -576,8 +589,24 @@ extension CaptureViewModel {
                     pointWidth: pointWidth
                 )
             }
+            let scaledAnnotations =
+                annotationSourceSize.width > 0 && annotationSourceSize.height > 0
+                ? AreaTrackingView.scaledQuickAnnotations(
+                    annotations,
+                    from: annotationSourceSize,
+                    to: CGSize(width: image.width, height: image.height)
+                )
+                : annotations
+            var annotatedImage = image
+            if !scaledAnnotations.isEmpty {
+                var document = AnnotationDocument(baseImage: image)
+                document.nodes = scaledAnnotations
+                if let rendered = try? Renderer().render(document) {
+                    annotatedImage = rendered
+                }
+            }
             let presentation = await Self.presentation(
-                image,
+                annotatedImage,
                 captureMode: captureMode,
                 displayScale: displayScale,
                 isPinning: destination == .pinOnly,
@@ -597,7 +626,9 @@ extension CaptureViewModel {
                 sourceDisplayID: capturedDisplayID,
                 displayScale: displayScale,
                 contextAction: contextAction,
-                contextActions: contextActions
+                contextActions: contextActions,
+                quickAnnotations: scaledAnnotations,
+                recognitionImage: image
             )
         } catch CaptureError.permissionDenied {
             openWindow?("permission")
