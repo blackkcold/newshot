@@ -78,9 +78,22 @@ extension AreaTrackingView {
         actionBar.setContextActions([])
     }
 
+    /// Refreshes table-action lock metadata live while the action bar is visible.
+    func refreshContextTableAvailability() {
+        guard !contextActions.isEmpty else { return }
+        let refreshed = CaptureContextActionBuilder.refreshedForTableAvailability(
+            contextActions,
+            tableAvailable: TableAutomationGate().isAuthorized
+        )
+        guard refreshed != contextActions else { return }
+        contextActions = refreshed
+        actionBar.setContextActions(refreshed)
+    }
+
     /// Runs OCR once and reuses it for table detection and text actions, while
     /// barcode detection runs against the same local image. Errors are silent:
     /// capture-time suggestions must never interrupt the screenshot flow.
+    @MainActor
     private static func detectContextActions(from image: CGImage) async -> [CaptureContextAction] {
         let barcodeEngine = VisionBarcodeEngine()
         async let ocrTask = try? await OCRPipeline(options: OCRSettings.current()).recognize(image)
@@ -89,14 +102,10 @@ extension AreaTrackingView {
         let ocrResult = await ocrTask
         let barcodeResults = await barcodeTask ?? []
 
-        var hasTable = false
-        if let ocrResult, !ocrResult.text.isEmpty {
+        var hasTable = TableStructureDetection.hasRuledTable(in: image)
+        if !hasTable, let ocrResult, !ocrResult.text.isEmpty {
             let rows = TableLayout.rows(from: TableLayout.lines(from: ocrResult))
-            let size = CGSize(width: image.width, height: image.height)
-            if rows.count >= 2,
-                let template = TableLayout.makeTemplate(from: rows, imageSize: size),
-                template.columns.count >= 2
-            {
+            if rows.count >= 2, TableLayout.hasTableLayout(from: rows) {
                 hasTable = true
             }
         }
@@ -104,7 +113,8 @@ extension AreaTrackingView {
         return CaptureContextActionBuilder.build(
             hasTable: hasTable,
             ocrText: ocrResult?.text ?? "",
-            barcodePayloads: BarcodePayloadFormatter.payloads(from: barcodeResults)
+            barcodePayloads: BarcodePayloadFormatter.payloads(from: barcodeResults),
+            tableAvailable: TableAutomationGate().isAuthorized
         )
     }
 

@@ -8,6 +8,17 @@ struct ReviewBoardCompactRows: View {
 
     var body: some View {
         switch model.status {
+        case .locked:
+            VStack(alignment: .leading, spacing: DS.Space.s6) {
+                Label("Locked", systemImage: "lock.fill")
+                    .font(DS.Typography.body)
+                    .foregroundStyle(.secondary)
+                Text(verbatim: lockedMessage)
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .scanning:
             ProgressView()
                 .controlSize(.small)
@@ -15,7 +26,7 @@ struct ReviewBoardCompactRows: View {
             Text(verbatim: failureText(failure))
                 .font(DS.Typography.body)
                 .foregroundStyle(.secondary)
-        case .ready:
+        case .ready, .readOnlyLocked:
             let index = min(max(0, compactIndex), max(0, model.rows.count - 1))
             if model.rows.isEmpty {
                 Text(verbatim: AppLocalization.string("No rows found in these images"))
@@ -48,13 +59,15 @@ struct ReviewBoardCompactRows: View {
                     .buttonStyle(.borderless)
                     .controlSize(.small)
                     ForEach(Array(row.cells.enumerated()), id: \.element.id) { cellIndex, cell in
-                        HStack(spacing: DS.Space.s8) {
-                            Text(verbatim: model.column(at: cellIndex)?.name ?? "")
-                                .font(DS.Typography.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 88, alignment: .leading)
-                            ReviewCellButton(model: model, cell: cell, column: model.column(at: cellIndex))
-                            Spacer(minLength: 0)
+                        if !cell.isCoveredByMerge {
+                            HStack(spacing: DS.Space.s8) {
+                                Text(verbatim: model.column(at: cellIndex)?.name ?? "")
+                                    .font(DS.Typography.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 88, alignment: .leading)
+                                ReviewCellButton(model: model, cell: cell, column: model.column(at: cellIndex))
+                                Spacer(minLength: 0)
+                            }
                         }
                     }
                     Spacer(minLength: 0)
@@ -65,5 +78,14 @@ struct ReviewBoardCompactRows: View {
 
     private func failureText(_ failure: TableReviewFailure) -> String {
         failure.localizedText()
+    }
+
+    private var lockedMessage: String {
+        if let providerMessage = model.capabilityStatus.providerMessage, !providerMessage.isEmpty {
+            return providerMessage
+        }
+        return AppLocalization.string(
+            TableAutomationCopy.lockedMessageKey(for: model.capabilityStatus)
+        )
     }
 }

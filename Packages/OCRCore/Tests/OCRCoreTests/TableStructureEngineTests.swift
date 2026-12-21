@@ -1,0 +1,220 @@
+// swiftlint:disable identifier_name
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import OCRCore
+
+private struct FakeTableRecognizer: TableOCRRecognizing {
+    let lines: [TableStructureLine]
+
+    func recognize(
+        _ image: CGImage,
+        options: TableRecognitionOptions
+    ) async throws -> [TableStructureLine] {
+        lines
+    }
+}
+
+struct TableStructureEngineTests {
+    private func line(
+        _ text: String,
+        x: Double,
+        y: Double,
+        width: Double = 0.2,
+        height: Double = 0.04,
+        confidence: Int = 80
+    ) -> TableStructureLine {
+        TableStructureLine(
+            text: text,
+            rect: CGRect(x: x, y: y, width: width, height: height),
+            confidence: confidence
+        )
+    }
+
+    @Test func ruledAssembleUsesGeometryCropsCrossingLinesAndKeepsEmptyCells() async throws {
+        let geometry = RuledGridGeometry(
+            width: 300,
+            height: 200,
+            columnEdges: [0, 0.5, 1],
+            rowEdges: [0, 0.5, 1],
+            cells: [
+                RuledGridCell(
+                    row: 0,
+                    column: 0,
+                    rowSpan: 1,
+                    colSpan: 1,
+                    rect: CGRect(x: 0, y: 0, width: 0.5, height: 0.5),
+                    hasInk: true
+                ),
+                RuledGridCell(
+                    row: 0,
+                    column: 1,
+                    rowSpan: 1,
+                    colSpan: 1,
+                    rect: CGRect(x: 0.5, y: 0, width: 0.5, height: 0.5),
+                    hasInk: false
+                ),
+                RuledGridCell(
+                    row: 1,
+                    column: 0,
+                    rowSpan: 1,
+                    colSpan: 1,
+                    rect: CGRect(x: 0, y: 0.5, width: 0.5, height: 0.5),
+                    hasInk: true
+                ),
+                RuledGridCell(
+                    row: 1,
+                    column: 1,
+                    rowSpan: 1,
+                    colSpan: 1,
+                    rect: CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5),
+                    hasInk: true
+                ),
+            ],
+            warnings: []
+        )
+        let fullLines = [
+            line("Head", x: 0.08, y: 0.12),
+            // Crosses the vertical grid boundary: both cells must be re-OCR'd.
+            line("Cross", x: 0.35, y: 0.60, width: 0.3, height: 0.05),
+        ]
+        var cropped: Set<String> = []
+        let structure = try await RuledGridTableStructureEngine.assemble(
+            geometry: geometry,
+            fullLines: fullLines
+        ) { cell in
+            cropped.insert("\(cell.row):\(cell.column)")
+            if cell.row == 1, cell.column == 0 {
+                return [
+                    line("Left part", x: 0.05, y: 0.56),
+                    line("1）子项", x: 0.05, y: 0.63),
+                ]
+            }
+            return [line("https://example.com/a b", x: 0.58, y: 0.60)]
+        }
+
+        #expect(structure.isValid)
+        #expect(structure.rowCount == 2 && structure.columnCount == 2)
+        #expect(cropped == ["1:0", "1:1"])
+        #expect(structure.cell(coveringRow: 0, column: 0)?.text == "Head")
+        let empty = try #require(structure.cell(coveringRow: 0, column: 1))
+        #expect(empty.isExplicitlyEmpty)
+        #expect(empty.confidence == 100)
+        #expect(structure.cell(coveringRow: 1, column: 0)?.text == "Left part\n1）子项")
+        #expect(structure.cell(coveringRow: 1, column: 1)?.text == "https://example.com/ab")
+        #expect(structure.headerRowIndex == nil)
+    }
+
+    @Test func borderlessEngineProducesPriceHeaderAndExactDataRows() async throws {
+        let recognizer = FakeTableRecognizer(lines: [
+            line("Price", x: 0.04, y: 0.10, width: 0.12),
+            line("Model", x: 0.35, y: 0.10, width: 0.15),
+            line("Note", x: 0.66, y: 0.10, width: 0.10),
+            line("5999", x: 0.04, y: 0.45, width: 0.10),
+            line("A12", x: 0.35, y: 0.45, width: 0.08),
+            line("ok", x: 0.66, y: 0.45, width: 0.06),
+            line("4999", x: 0.04, y: 0.78, width: 0.10),
+            line("A13", x: 0.35, y: 0.78, width: 0.08),
+            line("ok", x: 0.66, y: 0.78, width: 0.06),
+        ])
+        let engine = BorderlessTableStructureEngine(recognizer: recognizer)
+        let image = Self.blankImage(width: 900, height: 300)
+        let structure = try await engine.recognizeTable(
+            in: image,
+            options: TableRecognitionOptions()
+        )
+
+        #expect(structure.isValid)
+        #expect(structure.engine.id == TableStructureEngineID.borderlessFallback.rawValue)
+        #expect(structure.headerRowIndex == 0)
+        #expect(structure.rowCount == 3 && structure.columnCount == 3)
+        #expect(structure.cell(coveringRow: 0, column: 0)?.text == "Price")
+        #expect(structure.cell(coveringRow: 1, column: 0)?.text == "5999")
+        #expect(structure.cell(coveringRow: 1, column: 1)?.text == "A12")
+        #expect(structure.cell(coveringRow: 2, column: 0)?.text == "4999")
+        #expect(structure.cell(coveringRow: 2, column: 1)?.text == "A13")
+        #expect(structure.cell(coveringRow: 2, column: 2)?.text == "ok")
+    }
+
+    @Test func borderlessEngineThrowsWhenNoLinesExist() async {
+        let engine = BorderlessTableStructureEngine(recognizer: FakeTableRecognizer(lines: []))
+        await #expect(throws: TableStructureEngineError.self) {
+            _ = try await engine.recognizeTable(
+                in: Self.blankImage(width: 300, height: 180),
+                options: TableRecognitionOptions()
+            )
+        }
+    }
+
+    @Test func ruledAssembleKeepsInkedUnreadCellAsLowConfidenceNotEmpty() async throws {
+        let cells = [
+            RuledGridCell(
+                row: 0, column: 0, rowSpan: 1, colSpan: 1,
+                rect: CGRect(x: 0, y: 0, width: 0.5, height: 1),
+                hasInk: true
+            ),
+            RuledGridCell(
+                row: 0, column: 1, rowSpan: 1, colSpan: 1,
+                rect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
+                hasInk: false
+            ),
+        ]
+        let geometry = RuledGridGeometry(
+            width: 200, height: 100,
+            columnEdges: [0, 0.5, 1], rowEdges: [0, 1],
+            cells: cells, warnings: []
+        )
+        let structure = try await RuledGridTableStructureEngine.assemble(
+            geometry: geometry,
+            fullLines: []
+        ) { _ in [] }
+        let unread = try #require(structure.cell(coveringRow: 0, column: 0))
+        #expect(!unread.isExplicitlyEmpty)
+        #expect(unread.confidence == 0)
+        #expect(structure.warnings.contains(.lowConfidence))
+        let empty = try #require(structure.cell(coveringRow: 0, column: 1))
+        #expect(empty.isExplicitlyEmpty)
+        #expect(empty.confidence == 100)
+    }
+
+    @Test func ruledAssemblePropagatesCancellationDuringCellOCR() async {
+        let geometry = RuledGridGeometry(
+            width: 200, height: 100,
+            columnEdges: [0, 1], rowEdges: [0, 1],
+            cells: [
+                RuledGridCell(
+                    row: 0, column: 0, rowSpan: 1, colSpan: 1,
+                    rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+                    hasInk: true
+                )
+            ],
+            warnings: []
+        )
+        await #expect(throws: CancellationError.self) {
+            _ = try await RuledGridTableStructureEngine.assemble(
+                geometry: geometry,
+                fullLines: []
+            ) { _ in throw CancellationError() }
+        }
+    }
+
+    private static func blankImage(width: Int, height: Int) -> CGImage {
+        guard
+            let context = CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        else { fatalError("cannot create test context") }
+        context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        guard let image = context.makeImage() else { fatalError("cannot create test image") }
+        return image
+    }
+}
+// swiftlint:enable identifier_name

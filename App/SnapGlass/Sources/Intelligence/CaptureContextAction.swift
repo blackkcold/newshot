@@ -53,10 +53,21 @@ enum CaptureContextActionKind: Equatable, Hashable, Sendable {
 struct CaptureContextAction: Identifiable, Equatable, Sendable {
     let kind: CaptureContextActionKind
     let priority: Int
+    /// Table automation actions stay visible when locked but mark the state in
+    /// presentation and accessibility without importing the capability module.
+    let isLocked: Bool
+
+    init(kind: CaptureContextActionKind, priority: Int, isLocked: Bool = false) {
+        self.kind = kind
+        self.priority = priority
+        self.isLocked = isLocked
+    }
 
     var id: String { kind.stableID }
     var titleKey: String { kind.titleKey }
     var symbolName: String { kind.symbolName }
+    /// Locked actions show a lock glyph instead of their normal icon.
+    var displaySymbolName: String { isLocked ? "lock.fill" : symbolName }
 }
 
 /// Pure, deterministic ranking of local recognition results into capture-time
@@ -64,22 +75,25 @@ struct CaptureContextAction: Identifiable, Equatable, Sendable {
 enum CaptureContextActionBuilder {
     static let maximumInlineActions = 3
 
+    /// Builds ranked capture actions. `tableAvailable` defaults to locked so a
+    /// missed call site fails closed; authorized callers pass `true`.
     static func build(
         hasTable: Bool,
         ocrText: String,
-        barcodePayloads: [BarcodePayload]
+        barcodePayloads: [BarcodePayload],
+        tableAvailable: Bool = false
     ) -> [CaptureContextAction] {
         var actions: [CaptureContextAction] = []
         var seen = Set<String>()
 
-        func append(_ kind: CaptureContextActionKind, priority: Int) {
-            let action = CaptureContextAction(kind: kind, priority: priority)
+        func append(_ kind: CaptureContextActionKind, priority: Int, isLocked: Bool = false) {
+            let action = CaptureContextAction(kind: kind, priority: priority, isLocked: isLocked)
             guard seen.insert(action.id).inserted else { return }
             actions.append(action)
         }
 
         if hasTable {
-            append(.reviewTable, priority: 1_000)
+            append(.reviewTable, priority: 1_000, isLocked: !tableAvailable)
         }
 
         for payload in barcodePayloads {
@@ -115,12 +129,32 @@ enum CaptureContextActionBuilder {
         }
 
         let trimmed = ocrText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if actions.isEmpty, meaningfulTextLength(trimmed) >= 12 {
+        let lockedTableOccupiesList = hasTable && !tableAvailable
+        let shouldAddCopyText = actions.isEmpty || lockedTableOccupiesList
+        if meaningfulTextLength(trimmed) >= 12, shouldAddCopyText {
             append(.copyRecognizedText(trimmed), priority: 100)
         }
 
         return actions.sorted { lhs, rhs in
             lhs.priority == rhs.priority ? lhs.id < rhs.id : lhs.priority > rhs.priority
+        }
+    }
+
+    /// Updates table-action lock metadata to match the live capability state
+    /// without re-running OCR or changing other capture actions.
+    static func refreshedForTableAvailability(
+        _ actions: [CaptureContextAction],
+        tableAvailable: Bool
+    ) -> [CaptureContextAction] {
+        actions.map { action in
+            guard action.kind == .reviewTable else { return action }
+            let locked = !tableAvailable
+            guard action.isLocked != locked else { return action }
+            return CaptureContextAction(
+                kind: action.kind,
+                priority: action.priority,
+                isLocked: locked
+            )
         }
     }
 

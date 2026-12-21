@@ -55,16 +55,17 @@ GitHub 免费计划同时最多运行 **5 个 macOS job**。2026-12-01 的 run `
 - 只在 `code=true` 时执行
 
 ### packages
-- 9 个 Package 分成 3 个分片，按实测时长配平（各约 5 分钟），而不是按目录字母序：
+- 11 个 Package 分成 3 个分片，按实测时长配平（各约 5 分钟），而不是按目录字母序：
 
 | 分片 | Package |
 |---|---|
 | `capture` | CaptureCore、AutomationCore |
 | `recognize` | OCRCore、BarcodeCore、LibraryCore |
-| `core` | SharedKit、HistoryCore、ScrollCore、AnnotationCore |
+| `core` | SharedKit、PlusAPI、HistoryCore、ScrollCore、AnnotationCore、SurfaceKit |
 
 - OCRCore 跳过依赖真实 Vision OCR 的集成测试（`VisionIntegrationTests` 与 `pipelineFallsBackToVisionWhenTesseractDataIsMissing`）：无头 CI runner 上 Vision 首次初始化可能挂起。本地仍完整运行这些测试（见 `scripts/test.sh`）
 - CaptureCore 用 `--no-parallel`：音频/环形缓冲测试使用私有 dispatch queue，在 3-core runner 上与 687 个测试并行可能死锁
+- `PlusAPI` 契约测试（默认不可用、安装/移除 fake provider 与 refresh 发布）随 `core` 分片运行
 - 任一 Package 测试失败则整个分片失败；只改文档/站点时整个 job 跳过
 
 ### app-tests

@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import Foundation
+import PlusAPI
 
 /// Group C: what the table export writes, and how a saved column template is
 /// matched or edited.
@@ -19,8 +20,86 @@ enum FlowGroupC {
         checkFit(recorder, columns: columns)
         checkColumnEditing(recorder, columns: columns)
         try checkReadings(recorder)
+        checkSaveDecision(recorder)
+        await checkReviewAuthorization(recorder)
+        await checkReadyDraftLockAndResume(recorder)
+        await checkFailedNoRowsLocking(recorder)
         await checkReviewNormalization(recorder)
         return recorder.report()
+    }
+
+    // MARK: - Table automation authorization
+
+    @MainActor
+    private static func checkReviewAuthorization(_ recorder: FlowRecorder) async {
+        let image: CGImage
+        do {
+            image = try makeTableFixture()
+        } catch {
+            recorder.check("授权检查用合成表格图可创建", false, "\(error)")
+            return
+        }
+
+        let unavailableRegistry = PlusCapabilityRegistry()
+        let status = unavailableRegistry.status(for: .tableAutomation)
+        recorder.check(
+            "公开构建默认表格能力不可用且 presenter 拒绝构建",
+            status.state == .unavailable && status.reason == .notInstalled
+                && TableAutomationPresenterDecision.resolve(
+                    status: status,
+                    surface: .inlineTable
+                ) == .showLockedView
+                && TableAutomationPresenterDecision.resolve(
+                    status: PlusCapabilityStatus(state: .authorized),
+                    surface: .inlineTable
+                ) == .present
+        )
+
+        let locked = ReviewBoardModel(images: [image], onClose: {}, registry: unavailableRegistry)
+        recorder.check("默认锁定模型初始为 locked 且无模板", locked.status == .locked && locked.template == nil)
+        locked.start()
+        try? await Task.sleep(for: .milliseconds(150))
+        recorder.check(
+            "锁定态 start 不启动扫描且不产生任何交付",
+            locked.status == .locked && locked.template == nil && locked.rows.isEmpty
+                && locked.makePayload() == nil && locked.makeTSV() == nil
+                && locked.verifiedSummary() == nil && locked.dragProvider() == nil
+                && locked.makeSelectionPayload(rowRange: 0...0, columnRange: 0...0) == nil
+        )
+        locked.copyToPasteboard()
+        recorder.check("锁定态复制报告专用锁定提示而非 nothingToExport", locked.notice == .locked)
+        locked.saveFile()
+        recorder.check("锁定态保存报告专用锁定提示而非 saveFailed", locked.notice == .locked)
+
+        let provider = FlowTableAuthorizationProvider(status: PlusCapabilityStatus(state: .authorized))
+        unavailableRegistry.install(provider.makeEntry(), for: .tableAutomation)
+        locked.syncAuthorization()
+        recorder.check("解锁后未扫描模型进入可扫描状态", locked.isAuthorized && locked.status != .locked)
+        locked.start()
+        let ready = await FlowTableWait.forReady(locked, timeout: 20)
+        recorder.check("解锁后模型可以启动扫描并生成模板", ready && locked.template != nil)
+        let providerLocked = FlowTableAuthorizationFixture(authorized: true)
+        let slow = ReviewBoardModel(
+            images: [image],
+            onClose: {},
+            engine: FlowSlowTableEngine(delayMilliseconds: 180),
+            registry: providerLocked.registry
+        )
+        slow.start()
+        recorder.check("已授权慢速扫描启动为 scanning", slow.status == .scanning(done: 0, total: 1))
+        providerLocked.setAuthorized(false, reason: .revoked)
+        slow.syncAuthorization()
+        recorder.check("扫描中锁定立即取消并转为 locked", slow.status == .locked && slow.template == nil)
+        try? await Task.sleep(for: .milliseconds(350))
+        recorder.check(
+            "取消后的扫描结果不会发布为 ready",
+            slow.status == .locked && slow.template == nil && slow.rows.isEmpty
+        )
+        providerLocked.setAuthorized(true)
+        slow.syncAuthorization()
+        slow.start()
+        let rescanReady = await FlowTableWait.forReady(slow, timeout: 10)
+        recorder.check("取消后重新授权可以重新扫描", rescanReady && slow.template != nil)
     }
 
     // MARK: - Fixtures
@@ -240,7 +319,8 @@ enum FlowGroupC {
             return
         }
 
-        let model = ReviewBoardModel(images: [image], onClose: {})
+        let authorization = FlowTableAuthorizationFixture(authorized: true)
+        let model = ReviewBoardModel(images: [image], onClose: {}, registry: authorization.registry)
         model.start()
         var waited = 0.0
         while waited < 20 {

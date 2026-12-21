@@ -1,4 +1,5 @@
 import AppKit
+import PlusAPI
 import SharedKit
 import SwiftUI
 
@@ -9,13 +10,21 @@ struct CaptureContextFollowUpView: View {
     let actions: [CaptureContextAction]
     let onAction: (CaptureContextAction) -> Void
     let onDismiss: () -> Void
+    @ObservedObject private var capability = PlusCapabilityRegistry.shared
+
+    private var displayedActions: [CaptureContextAction] {
+        CaptureContextActionBuilder.refreshedForTableAvailability(
+            actions,
+            tableAvailable: capability.status(for: .tableAutomation).state == .authorized
+        )
+    }
 
     private var inlineActions: [CaptureContextAction] {
-        Array(actions.prefix(CaptureContextActionBuilder.maximumInlineActions))
+        Array(displayedActions.prefix(CaptureContextActionBuilder.maximumInlineActions))
     }
 
     private var overflowActions: [CaptureContextAction] {
-        Array(actions.dropFirst(CaptureContextActionBuilder.maximumInlineActions))
+        Array(displayedActions.dropFirst(CaptureContextActionBuilder.maximumInlineActions))
     }
 
     var body: some View {
@@ -29,12 +38,23 @@ struct CaptureContextFollowUpView: View {
                 Button {
                     onAction(action)
                 } label: {
-                    Label(LocalizedStringKey(action.titleKey), systemImage: action.symbolName)
+                    Label(
+                        LocalizedStringKey(action.titleKey),
+                        systemImage: action.displaySymbolName
+                    )
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .tint(DS.Semantic.orbitAccent.opacity(0.85))
-                .accessibilityLabel(Text(LocalizedStringKey(action.titleKey)))
+                .accessibilityLabel(
+                    Text(
+                        verbatim: action.isLocked
+                            ? TableAutomationCopy.lockedActionTitle(
+                                AppLocalization.string(action.titleKey)
+                            )
+                            : AppLocalization.string(action.titleKey)
+                    )
+                )
             }
 
             if !overflowActions.isEmpty {
@@ -43,8 +63,20 @@ struct CaptureContextFollowUpView: View {
                         Button {
                             onAction(action)
                         } label: {
-                            Label(LocalizedStringKey(action.titleKey), systemImage: action.symbolName)
+                            Label(
+                                LocalizedStringKey(action.titleKey),
+                                systemImage: action.displaySymbolName
+                            )
                         }
+                        .accessibilityLabel(
+                            Text(
+                                verbatim: action.isLocked
+                                    ? TableAutomationCopy.lockedActionTitle(
+                                        AppLocalization.string(action.titleKey)
+                                    )
+                                    : AppLocalization.string(action.titleKey)
+                            )
+                        )
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -91,6 +123,7 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
     private var followUpGeneration = 0
     private var followUpDismissTask: Task<Void, Never>?
     private var reviewPanels: [ObjectIdentifier: NSPanel] = [:]
+    private var lockedTablePanel: NSPanel?
     private var inlineTablePanel: NSPanel?
     private var inlineTableModel: ReviewBoardModel?
 
@@ -167,10 +200,45 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         followUpPanel = nil
     }
 
+    /// Opens the neutral or provider-owned locked table surface without creating
+    /// a `ReviewBoardModel` or discarding an existing read-only inline draft.
+    func showLockedTable(anchorRect: CGRect? = nil) {
+        inlineTableModel?.syncAuthorization()
+        if let panel = lockedTablePanel {
+            panel.makeKeyAndOrderFront(nil)
+            SystemApplicationActivationController().requestActivation()
+            return
+        }
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 320),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = AppLocalization.string("Table Recognition")
+        panel.isReleasedWhenClosed = false
+        panel.delegate = self
+        panel.center()
+        let locked = TableAutomationLockedView(
+            onClose: { [weak panel] in panel?.close() }
+        )
+        panel.contentView = NSHostingView(rootView: locked)
+        let key = ObjectIdentifier(panel)
+        reviewPanels[key] = panel
+        lockedTablePanel = panel
+        panel.makeKeyAndOrderFront(nil)
+        SystemApplicationActivationController().requestActivation()
+        _ = anchorRect
+    }
+
     /// Opens the local table review board for a directly captured image without
     /// opening the annotation editor. Failure and empty states live in ReviewBoard.
     func showReviewBoard(images: [CGImage]) {
         guard !images.isEmpty else { return }
+        guard TableAutomationGate().isAuthorized else {
+            showLockedTable()
+            return
+        }
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 740, height: 540),
             styleMask: [.titled, .closable, .resizable],
@@ -200,6 +268,10 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
     /// editable table card. The screenshot is the visual starting point; once
     /// OCR finishes the card fades in through the lightweight particle morph.
     func showInlineTable(image: CGImage, anchorRect: CGRect? = nil) {
+        guard TableAutomationGate().isAuthorized else {
+            showLockedTable(anchorRect: anchorRect)
+            return
+        }
         dismissInlineTable()
         let model = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil)
         inlineTableModel = model
@@ -257,6 +329,7 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
     /// Expands the same table draft into the full table editor; edits and model
     /// state are preserved because the same ReviewBoardModel instance is hosted.
     func showTableEditor(model: ReviewBoardModel, image: CGImage) {
+        model.syncAuthorization()
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
             styleMask: [.titled, .closable, .resizable],
@@ -282,6 +355,9 @@ final class CaptureContextPresenter: NSObject, NSWindowDelegate {
         guard let panel = notification.object as? NSPanel else { return }
         let key = ObjectIdentifier(panel)
         reviewPanels.removeValue(forKey: key)
+        if panel === lockedTablePanel {
+            lockedTablePanel = nil
+        }
         if panel === inlineTablePanel {
             inlineTablePanel = nil
             inlineTableModel = nil

@@ -29,6 +29,9 @@ extension PreferenceKeys {
     public static let flowHostedImage = "intelligence_hostedImage"
     /// Whether the first suggestion explanation was dismissed for good.
     public static let flowSuggestionsIntroSeen = "intelligence_suggestionsIntroSeen"
+    /// Persisted table structure engine choice (`automatic`, `macDocument`,
+    /// `ruledGrid`, or `offline:<model-id>`).
+    public static let tableRecognitionEngine = "intelligence_tableEngine"
 }
 
 extension PreferenceDefaults {
@@ -58,4 +61,6 @@ extension PreferenceDefaults {
     public static let flowHostedImage = false
     /// The suggestion explanation is due the first time suggestions are on.
     public static let flowSuggestionsIntroSeen = false
+    /// Automatic chooses the best local table structure engine.
+    public static let tableRecognitionEngine = "automatic"
 }

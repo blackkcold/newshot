@@ -25,10 +25,21 @@ struct ReviewColumnManager: View {
                     .font(DS.Typography.title)
                 Spacer(minLength: DS.Space.s8)
                 Button("Done") {
-                    model.normalizeEmptyColumnNames()
+                    if !model.isLocked {
+                        model.normalizeEmptyColumnNames()
+                    }
                     isPresented = false
                 }
                 .keyboardShortcut(.defaultAction)
+            }
+            if model.isLocked {
+                Label(
+                    "Table automation is locked. Column changes are unavailable.",
+                    systemImage: "lock.fill"
+                )
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             Text(
                 verbatim: AppLocalization.string(
@@ -60,10 +71,12 @@ struct ReviewColumnManager: View {
                     Label("Add column", systemImage: "plus")
                 }
                 .controlSize(.small)
+                .disabled(model.isLocked)
                 Spacer(minLength: DS.Space.s8)
                 if model.canUndoColumnRemoval {
                     Button("Undo delete") { model.undoColumnRemoval() }
                         .controlSize(.small)
+                        .disabled(model.isLocked)
                 }
             }
         }
@@ -81,6 +94,7 @@ struct ReviewColumnManager: View {
             )
             .textFieldStyle(.roundedBorder)
             .frame(minWidth: 120)
+            .disabled(model.isLocked)
             Picker("Type", selection: kindBinding(column)) {
                 ForEach(Self.presetKinds, id: \.self) { kind in
                     Text(verbatim: kindLabel(kind)).tag(kind)
@@ -92,21 +106,36 @@ struct ReviewColumnManager: View {
             .labelsHidden()
             .pickerStyle(.menu)
             .fixedSize()
+            .disabled(model.isLocked)
             Text(
                 verbatim: "\(Int((column.band.start * 100).rounded()))–\(Int((column.band.end * 100).rounded()))%"
             )
             .font(DS.Typography.caption)
             .monospacedDigit()
             .foregroundStyle(.secondary)
+            let merged = isMergedColumn(index)
             Button(role: .destructive) {
                 model.removeColumn(column.id)
             } label: {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
-            .disabled((model.template?.columns.count ?? 0) <= 1)
-            .help(Text("Delete this column · it can be undone"))
+            .disabled(model.isLocked || (model.template?.columns.count ?? 0) <= 1 || merged)
+            .help(
+                merged
+                    ? Text("This column is part of a merged cell · remove the merge first")
+                    : Text("Delete this column · it can be undone")
+            )
             .accessibilityLabel(Text(verbatim: "Delete column \(index + 1)"))
+        }
+    }
+
+    private func isMergedColumn(_ index: Int) -> Bool {
+        model.rows.contains { row in
+            row.cells.enumerated().contains { cellIndex, cell in
+                !cell.isCoveredByMerge && cell.colSpan > 1
+                    && cellIndex <= index && index < cellIndex + cell.colSpan
+            }
         }
     }
 

@@ -144,6 +144,35 @@ enum TableLayout {
 
     // MARK: - 模板
 
+    /// Pure presence check for capture-time table hints. Mirrors the header-row
+    /// selection of ``makeTemplate(from:imageSize:)`` without constructing any
+    /// `ColumnTemplate` or table structure.
+    static func hasTableLayout(from rows: [TableRowGroup]) -> Bool {
+        guard !rows.isEmpty else { return false }
+        let textualHeader = rows.firstIndex { row in
+            row.cells.count >= 2
+                && row.cells.allSatisfy { cell in
+                    if case .number = ColumnTemplate.readNumber(cell.text) { return false }
+                    return true
+                }
+        }
+        let headerIndex =
+            textualHeader
+            ?? rows.firstIndex { $0.cells.count >= 2 }
+            ?? rows.indices.max { rows[$0].cells.count < rows[$1].cells.count }
+        guard let headerIndex else { return false }
+        let headerCells = rows[headerIndex].cells.sorted { $0.rect.minX < $1.rect.minX }
+        guard !headerCells.isEmpty else { return false }
+        let columnCount = headerCells.reduce(into: 0) { count, cell in
+            let band = TableColumnBand(
+                start: Double(cell.rect.minX),
+                end: Double(cell.rect.maxX)
+            )
+            if band.width > 0.005 { count += 1 }
+        }
+        return columnCount >= 2
+    }
+
     /// 用第一张图建模板：表头行给出列名和列位；没有明显表头就退到格子最多的那一行，
     /// 名字直接取该行文本，绝不编造字段名。
     static func makeTemplate(from rows: [TableRowGroup], imageSize: CGSize) -> ColumnTemplate? {

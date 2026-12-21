@@ -21,15 +21,11 @@ extension CaptureViewModel {
         )
         let barcodeResults = (try? await barcodeEngine.detect(in: image, types: [])) ?? []
 
-        var hasTable = false
-        if let ocrResult, !ocrResult.text.isEmpty {
+        var hasTable = TableStructureDetection.hasRuledTable(in: image)
+        if !hasTable, let ocrResult, !ocrResult.text.isEmpty {
             let lines = TableLayout.lines(from: ocrResult)
             let rows = TableLayout.rows(from: lines)
-            let size = CGSize(width: image.width, height: image.height)
-            if rows.count >= 2,
-                let template = TableLayout.makeTemplate(from: rows, imageSize: size),
-                template.columns.count >= 2
-            {
+            if rows.count >= 2, TableLayout.hasTableLayout(from: rows) {
                 hasTable = true
             }
         }
@@ -37,7 +33,8 @@ extension CaptureViewModel {
         return CaptureContextActionBuilder.build(
             hasTable: hasTable,
             ocrText: ocrResult?.text ?? "",
-            barcodePayloads: BarcodePayloadFormatter.payloads(from: barcodeResults)
+            barcodePayloads: BarcodePayloadFormatter.payloads(from: barcodeResults),
+            tableAvailable: TableAutomationGate().isAuthorized
         )
     }
 
@@ -76,11 +73,19 @@ extension CaptureViewModel {
     ) {
         switch action.kind {
         case .reviewTable:
-            guard let image else { return }
-            CaptureContextPresenter.shared.showInlineTable(
-                image: image,
-                anchorRect: anchorRect
+            let decision = TableAutomationExecutionDecision.reviewTable(
+                authorized: TableAutomationGate().isAuthorized
             )
+            switch decision {
+            case .showLockedView:
+                CaptureContextPresenter.shared.showLockedTable(anchorRect: anchorRect)
+            case .openTable:
+                guard let image else { return }
+                CaptureContextPresenter.shared.showInlineTable(
+                    image: image,
+                    anchorRect: anchorRect
+                )
+            }
         case .openURL(let url), .openBarcodeURL(let url):
             guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
                 let host = url.host, !host.isEmpty

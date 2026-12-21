@@ -1,3 +1,4 @@
+import OCRCore
 import SharedKit
 import SwiftUI
 
@@ -121,6 +122,7 @@ struct IntelligenceFeatureIllustration: View {
         case speech
         case librarySearch
         case quickActions
+        case tableRecognition
         case cloud
         case experiment
     }
@@ -143,6 +145,8 @@ struct IntelligenceFeatureIllustration: View {
                 librarySearch
             case .quickActions:
                 quickActions
+            case .tableRecognition:
+                tableRecognition
             case .cloud:
                 cloud
             case .experiment:
@@ -307,6 +311,39 @@ struct IntelligenceFeatureIllustration: View {
         .background(accent.opacity(0.12), in: Capsule())
         .overlay {
             Capsule().strokeBorder(accent.opacity(0.35), lineWidth: 0.6)
+        }
+    }
+
+    private var tableRecognition: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                previewChip("tablecells", title: "Table")
+                previewChip("lock.shield", title: "On-device")
+            }
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+                VStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { row in
+                        HStack(spacing: 0) {
+                            Rectangle()
+                                .fill(accent.opacity(0.16))
+                                .frame(width: 44, height: 15)
+                            ForEach(0..<2, id: \.self) { column in
+                                Rectangle()
+                                    .fill(row == 1 && column == 0 ? accent.opacity(0.24) : Color.clear)
+                                    .frame(width: 50, height: 15)
+                            }
+                        }
+                        .overlay {
+                            Rectangle()
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                        }
+                    }
+                }
+                .padding(5)
+            }
+            .frame(width: 154, height: 60)
         }
     }
 

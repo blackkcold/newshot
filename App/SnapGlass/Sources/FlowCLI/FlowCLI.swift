@@ -32,10 +32,10 @@ struct FlowCLIOptions {
     var keepTemp = false
     var tempRoot: URL?
 
-    static let groupIDs = ["a", "b", "c", "d", "e", "g", "h", "i"]
+    static let groupIDs = ["a", "b", "c", "d", "e", "g", "h", "i", "j"]
 
     static let usage = """
-        usage: SnapGlassFlowCLI --group <a|b|c|d|e|g|h|i|all> [--json] [--keep-temp] [--temp-root <dir>]
+        usage: SnapGlassFlowCLI --group <a|b|c|d|e|g|h|i|j|all> [--json] [--keep-temp] [--temp-root <dir>]
 
           a  transient safe payload, lift card deadlines, capture coordinator
           b  lift collection budget and expiry
@@ -45,6 +45,7 @@ struct FlowCLIOptions {
           g  key-backed crypto service
           h  capture quick actions, consent switches and direct table board
           i  capture dock, quick annotations, inline table and editor chrome
+          j  table structure, realistic screenshot fixture and engine preferences
         """
 
     init(arguments: [String]) throws {
@@ -164,6 +165,7 @@ enum FlowCLIRunner {
             case "g": return try FlowGroupG.run(tempRoot: tempRoot)
             case "h": return try await FlowGroupH.run(tempRoot: tempRoot)
             case "i": return try await FlowGroupI.run(tempRoot: tempRoot)
+            case "j": return try await FlowGroupJ.run(tempRoot: tempRoot)
             default: throw FlowCLIError.usage("unknown group \(id)")
             }
         } catch {
@@ -191,6 +193,7 @@ enum FlowCLIRunner {
         "g": "key-backed crypto service",
         "h": "capture quick actions and preferences",
         "i": "capture dock, annotations, inline table and editor chrome",
+        "j": "table structure, realistic fixture and engine preferences",
     ]
 
     private static func writeJSON(_ receipt: FlowCLIReceipt) {

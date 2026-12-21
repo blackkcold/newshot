@@ -8,7 +8,7 @@ cd "$PROJECT_ROOT"
 echo "=== River boundary check ==="
 bash scripts/check-river-boundary.sh
 
-PACKAGES=(SharedKit CaptureCore OCRCore BarcodeCore AnnotationCore ScrollCore HistoryCore LibraryCore AutomationCore)
+PACKAGES=(SharedKit PlusAPI CaptureCore OCRCore BarcodeCore AnnotationCore ScrollCore HistoryCore LibraryCore AutomationCore)
 ERRORS=0
 
 for pkg in "${PACKAGES[@]}"; do

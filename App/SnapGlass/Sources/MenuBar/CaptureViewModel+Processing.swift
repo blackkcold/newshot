@@ -283,9 +283,13 @@ extension CaptureViewModel {
             destination != .contextActionOnly
         else { return }
         let show: ([CaptureContextAction]) -> Void = { [weak self] actions in
-            guard !actions.isEmpty else { return }
+            let resolved = CaptureContextActionBuilder.refreshedForTableAvailability(
+                actions,
+                tableAvailable: TableAutomationGate().isAuthorized
+            )
+            guard !resolved.isEmpty else { return }
             CaptureContextPresenter.shared.showFollowUp(
-                actions: actions,
+                actions: resolved,
                 anchorRect: anchorRect
             ) { [weak self] action in
                 self?.executeContextAction(action, image: image, anchorRect: anchorRect)

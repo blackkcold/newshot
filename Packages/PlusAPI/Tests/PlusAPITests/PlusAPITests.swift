@@ -96,4 +96,61 @@ struct PlusAPITests {
         #expect(PlusExtensionRegistry.installedCountForTesting == 2)
         PlusExtensionRegistry.resetForTesting()
     }
+    @Test func capabilityRegistryDefaultsToUnavailableAndPublishesLifecycle() async {
+        let registry = PlusCapabilityRegistry()
+        #expect(registry.entry(for: .tableAutomation) == nil)
+        let initial = registry.status(for: .tableAutomation)
+        #expect(initial.state == .unavailable)
+        #expect(initial.reason == .notInstalled)
+        #expect(!registry.isAuthorized(.tableAutomation))
+
+        var status = PlusCapabilityStatus(
+            state: .locked,
+            reason: .serviceUnavailable
+        )
+        var refreshCount = 0
+        let entry = PlusCapabilityEntry(
+            status: { _ in status },
+            makeUnlockView: { _ in AnyView(EmptyView()) },
+            refresh: { _ in
+                refreshCount += 1
+                status = PlusCapabilityStatus(state: .authorized)
+            }
+        )
+        var changes = 0
+        let cancellable = registry.objectWillChange.sink { changes += 1 }
+        registry.install(entry, for: .tableAutomation)
+        #expect(registry.entry(for: .tableAutomation) != nil)
+        #expect(registry.status(for: .tableAutomation).state == .locked)
+        #expect(changes >= 1)
+
+        await registry.refresh(.tableAutomation)
+        #expect(refreshCount == 1)
+        #expect(registry.isAuthorized(.tableAutomation))
+        #expect(changes >= 2)
+        _ = entry.makeUnlockView(.tableAutomation)
+
+        registry.remove(for: .tableAutomation)
+        #expect(registry.status(for: .tableAutomation).state == .unavailable)
+        #expect(registry.status(for: .tableAutomation).reason == .notInstalled)
+        #expect(changes >= 3)
+        await registry.refresh(.tableAutomation)
+        withExtendedLifetime(cancellable) {}
+    }
+
+    @Test func capabilityStatusCarriesNeutralDeadlineAndReason() {
+        let deadline = Date(timeIntervalSince1970: 1_800_000_000)
+        let status = PlusCapabilityStatus(
+            state: .locked,
+            reason: .offlineGrace,
+            expiresAt: deadline,
+            remaining: 3600
+        )
+        #expect(status.reason == .offlineGrace)
+        #expect(status.expiresAt == deadline)
+        #expect(status.remaining == 3600)
+        #expect(status.providerMessage == nil)
+        #expect(PlusCapabilityStatus.unavailableInThisBuild.reason == .notInstalled)
+    }
+
 }

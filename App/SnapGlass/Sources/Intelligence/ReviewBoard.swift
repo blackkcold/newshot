@@ -2,6 +2,67 @@ import AppKit
 import PlusAPI
 import SwiftUI
 
+/// Keeps a review-board model alive across lock/unlock transitions so an open
+/// draft never disappears and no model is constructed before authorization.
+@MainActor
+final class ReviewBoardModelHolder: ObservableObject {
+    private(set) var model: ReviewBoardModel?
+
+    func attach(_ model: ReviewBoardModel) {
+        if self.model == nil {
+            self.model = model
+        }
+    }
+}
+
+/// 核对板入口：先检查表格自动化能力；锁定态不创建模型。
+///
+/// 一旦获准创建模型，后续锁定只切换为只读态并保留草稿；重新获准后原地恢复。
+@MainActor
+struct ReviewBoard: View {
+    @ObservedObject private var capability = PlusCapabilityRegistry.shared
+    @StateObject private var holder = ReviewBoardModelHolder()
+    private let images: [CGImage]?
+    private let existingModel: ReviewBoardModel?
+    private let onClose: () -> Void
+    private let onEnd: (() -> Void)?
+
+    init(images: [CGImage], onClose: @escaping () -> Void, onEnd: (() -> Void)? = nil) {
+        self.images = images
+        self.existingModel = nil
+        self.onClose = onClose
+        self.onEnd = onEnd
+    }
+
+    /// Hosts an existing table draft (capture card → full table editor) without
+    /// rescanning or losing edits.
+    init(model: ReviewBoardModel, onClose: @escaping () -> Void) {
+        self.images = nil
+        self.existingModel = model
+        self.onClose = onClose
+        self.onEnd = nil
+    }
+
+    var body: some View {
+        if let existingModel {
+            ReviewBoardContent(model: existingModel, onClose: onClose)
+        } else if let images {
+            if let model = holder.model {
+                ReviewBoardContent(model: model, onClose: onClose)
+            } else if capability.status(for: .tableAutomation).state == .authorized, !images.isEmpty {
+                ReviewBoardContent(
+                    images: images,
+                    onClose: onClose,
+                    onEnd: onEnd,
+                    holder: holder
+                )
+            } else {
+                TableAutomationLockedView(registry: capability, onClose: onClose)
+            }
+        }
+    }
+}
+
 /// 核对板：左为来源缩略图，右为列和值；疑点先于结果。
 ///
 /// `LiftWorkspace` 把临时组交进来，用户在板上回查原行、改一格或确认换算，再决定
@@ -9,20 +70,31 @@ import SwiftUI
 /// 窄于 480 pt 时改为单项纵览（上一项 / 下一项），数据表局部横滚。
 /// 结束时先说明清除后果，可以取消。只有用户点按钮才写剪贴板或另存。
 @MainActor
-struct ReviewBoard: View {
+struct ReviewBoardContent: View {
     @StateObject private var model: ReviewBoardModel
     /// Optional cloud comparison contribution installed by a closed extension.
     @ObservedObject private var plusCompare = PlusCompareRegistry.shared
+    @ObservedObject private var capability = PlusCapabilityRegistry.shared
     private let onClose: () -> Void
     @State private var showingEndConfirmation = false
     @State private var showingColumnManager = false
     @State private var showingComparison = false
+    @State private var showingUnlock = false
     @State private var compactIndex = 0
 
     init(images: [CGImage], onClose: @escaping () -> Void, onEnd: (() -> Void)? = nil) {
-        _model = StateObject(
-            wrappedValue: ReviewBoardModel(images: images, onClose: onClose, onEnd: onEnd)
-        )
+        self.init(images: images, onClose: onClose, onEnd: onEnd, holder: nil)
+    }
+
+    init(
+        images: [CGImage],
+        onClose: @escaping () -> Void,
+        onEnd: (() -> Void)? = nil,
+        holder: ReviewBoardModelHolder?
+    ) {
+        let model = ReviewBoardModel(images: images, onClose: onClose, onEnd: onEnd)
+        holder?.attach(model)
+        _model = StateObject(wrappedValue: model)
         self.onClose = onClose
     }
 
@@ -34,23 +106,31 @@ struct ReviewBoard: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let notice = model.notice {
-                noticeBar(notice)
+        Group {
+            if case .locked = model.status {
+                TableAutomationLockedView(registry: capability, onClose: onClose)
+            } else {
+                boardContent
             }
         }
         .frame(minWidth: 420, idealWidth: 560, minHeight: 300, idealHeight: 360)
-        .task { model.start() }
+        .task(id: model.authorizationRevision) { model.start() }
         .sheet(isPresented: $showingColumnManager) {
             ReviewColumnManager(model: model, isPresented: $showingColumnManager)
                 .frame(minWidth: 420, idealWidth: 480, minHeight: 320, idealHeight: 380)
         }
         .sheet(isPresented: $showingComparison) {
             comparisonSheet
+        }
+        .sheet(isPresented: $showingUnlock) {
+            TableAutomationLockedView(registry: capability, onClose: { showingUnlock = false })
+                .frame(minWidth: 420, idealWidth: 480, minHeight: 320, idealHeight: 360)
+        }
+        .onReceive(capability.objectWillChange) { _ in
+            Task { @MainActor in
+                await Task.yield()
+                model.syncAuthorization()
+            }
         }
         .alert(Text("End this group?"), isPresented: $showingEndConfirmation) {
             Button("Cancel", role: .cancel) {}
@@ -62,6 +142,43 @@ struct ReviewBoard: View {
                 "Ending clears these temporary images. Copies you already copied or dragged out are not affected."
             )
         }
+    }
+
+    @ViewBuilder private var boardContent: some View {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            if model.status == .readOnlyLocked {
+                readOnlyBanner
+                Divider()
+            }
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let notice = model.notice {
+                noticeBar(notice)
+            }
+        }
+    }
+
+    private var readOnlyBanner: some View {
+        HStack(spacing: DS.Space.s8) {
+            Image(systemName: "lock.fill")
+                .font(DS.Typography.captionStrong)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text("Table automation is locked. Existing results stay visible and read-only.")
+                .font(DS.Typography.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: DS.Space.s8)
+            if capability.entry(for: .tableAutomation) != nil {
+                Button("View options…") { showingUnlock = true }
+                    .controlSize(.small)
+            }
+        }
+        .padding(.horizontal, DS.Space.s12)
+        .padding(.vertical, DS.Space.s6)
+        .background(Color.primary.opacity(0.04))
     }
 
     // MARK: - 顶栏
@@ -79,18 +196,20 @@ struct ReviewBoard: View {
                 .toggleStyle(.checkbox)
                 .controlSize(.small)
                 .help(Text("Leave anything unconfirmed empty instead of exporting a guess"))
+                .disabled(model.isLocked)
             Menu {
                 Toggle("Include source", isOn: $model.includeSource)
+                    .disabled(model.isLocked)
                 Button("Export file…") { model.saveFile() }
-                    .disabled(model.rows.isEmpty)
+                    .disabled(model.rows.isEmpty || model.isLocked)
                 Button("Copy as text") { model.copyToPasteboard() }
-                    .disabled(model.rows.isEmpty)
+                    .disabled(model.rows.isEmpty || model.isLocked)
                 Divider()
                 Button("Manage columns…") { showingColumnManager = true }
-                    .disabled(model.template == nil)
+                    .disabled(model.template == nil || model.isLocked)
                 if plusCompare.entry?.isAvailable() == true {
                     Button("Compare evidence…") { showingComparison = true }
-                        .disabled(model.rows.isEmpty)
+                        .disabled(model.rows.isEmpty || model.isLocked)
                 }
                 if model.canEndGroup {
                     Divider()
@@ -104,16 +223,7 @@ struct ReviewBoard: View {
             .fixedSize()
             .accessibilityLabel(Text("More"))
 
-            Button {
-                model.copyToPasteboard()
-            } label: {
-                Label("Copy table", systemImage: "doc.on.doc")
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .tint(DS.Semantic.orbitAccent)
-            .disabled(model.status != .ready)
-            .onDrag { dragProvider() }
+            copyTableButton
 
             Button {
                 onClose()
@@ -127,6 +237,27 @@ struct ReviewBoard: View {
         }
         .padding(.horizontal, DS.Space.s12)
         .padding(.vertical, DS.Space.s8)
+    }
+
+    @ViewBuilder private var copyTableButton: some View {
+        if model.isLocked {
+            copyTableControl
+        } else {
+            copyTableControl
+                .onDrag { dragProvider() }
+        }
+    }
+
+    private var copyTableControl: some View {
+        Button {
+            model.copyToPasteboard()
+        } label: {
+            Label("Copy table", systemImage: "doc.on.doc")
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.small)
+        .tint(DS.Semantic.orbitAccent)
+        .disabled(model.status != .ready || model.isLocked)
     }
 
     // MARK: - 主体
@@ -203,6 +334,7 @@ struct ReviewBoard: View {
 
     /// 来源告警的一行说明：表头缺失、错位和低置信度都直接说清楚。
     private func memberWarningsText(_ member: TableReviewMember) -> String {
+        // Kept read-only and accessible when locked; inspection remains allowed.
         var parts: [String] = []
         if !member.headerFound {
             parts.append(AppLocalization.string("Header not found · matched by position"))
@@ -281,7 +413,8 @@ struct ReviewBoard: View {
     // MARK: - 提示与拖出
 
     private func dragProvider() -> NSItemProvider {
-        model.dragProvider() ?? NSItemProvider(object: "" as NSString)
+        guard model.isAuthorized else { return NSItemProvider() }
+        return model.dragProvider() ?? NSItemProvider()
     }
 
     private func noticeBar(_ notice: TableReviewNotice) -> some View {
@@ -293,6 +426,7 @@ struct ReviewBoard: View {
             if model.canUndoColumnRemoval {
                 Button("Undo") { model.undoColumnRemoval() }
                     .controlSize(.small)
+                    .disabled(model.isLocked)
                     .accessibilityLabel(Text("Undo the column deletion"))
             }
         }
@@ -305,6 +439,14 @@ struct ReviewBoard: View {
 
     private var summaryLine: String {
         switch model.status {
+        case .locked:
+            return AppLocalization.string("Locked")
+        case .readOnlyLocked:
+            return AppLocalization.string(
+                "%d images · %d rows · Read-only",
+                model.images.count,
+                model.rows.count
+            )
         case .scanning(let done, let total):
             return AppLocalization.string("Reading %d of %d…", done, total)
         case .failed(let failure):
@@ -349,12 +491,18 @@ struct ReviewBoard: View {
             return AppLocalization.string("Restored the column and its cells")
         case .lastColumn:
             return AppLocalization.string("Keep at least one column")
+        case .columnInMergedSpan:
+            return AppLocalization.string(
+                "This column is part of a merged cell · remove the merge first"
+            )
+        case .locked:
+            return AppLocalization.string("Table automation is locked")
         }
     }
 
     private func noticeIsWarning(_ notice: TableReviewNotice) -> Bool {
         switch notice {
-        case .saveFailed, .nothingToExport, .cannotConvert:
+        case .saveFailed, .nothingToExport, .cannotConvert, .locked:
             return true
         default:
             return false

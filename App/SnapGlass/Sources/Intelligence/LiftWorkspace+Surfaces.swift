@@ -175,6 +175,10 @@ extension LiftWorkspace {
     }
 
     func showBoard() {
+        guard TableAutomationGate().isAuthorized else {
+            // Refuse to open a new board, but keep any existing read-only board alive.
+            return
+        }
         guard let collection, !collection.memberImages.isEmpty else { return }
         collection.setReviewing(true)
         refreshSurfaces()

@@ -8,13 +8,78 @@ struct CaptureContextActionTests {
         let actions = CaptureContextActionBuilder.build(
             hasTable: true,
             ocrText: "https://example.com",
-            barcodePayloads: []
+            barcodePayloads: [],
+            tableAvailable: true
         )
 
         #expect(actions.first?.kind == .reviewTable)
+        #expect(actions.first?.isLocked == false)
         #expect(
             actions.contains { action in
                 if case .openURL = action.kind { return true }
+                return false
+            })
+    }
+
+    @Test func tableActionDefaultsToLockedMetadata() {
+        let locked = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "https://example.com",
+            barcodePayloads: []
+        )
+        #expect(locked.first?.kind == .reviewTable)
+        #expect(locked.first?.isLocked == true)
+        #expect(locked.first?.displaySymbolName == "lock.fill")
+
+        let authorized = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "https://example.com",
+            barcodePayloads: [],
+            tableAvailable: true
+        )
+        #expect(authorized.first?.isLocked == false)
+        #expect(authorized.first?.displaySymbolName == "tablecells")
+    }
+
+    @Test func tableAvailabilityRefreshOnlyChangesTableLockMetadata() {
+        let authorized = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "https://example.com",
+            barcodePayloads: [],
+            tableAvailable: true
+        )
+        let locked = CaptureContextActionBuilder.refreshedForTableAvailability(
+            authorized,
+            tableAvailable: false
+        )
+        #expect(locked.count == authorized.count)
+        #expect(locked.first?.kind == .reviewTable)
+        #expect(locked.first?.isLocked == true)
+        #expect(locked.first?.displaySymbolName == "lock.fill")
+
+        let unlockedAgain = CaptureContextActionBuilder.refreshedForTableAvailability(
+            locked,
+            tableAvailable: true
+        )
+        #expect(unlockedAgain.first?.isLocked == false)
+        #expect(unlockedAgain.first?.displaySymbolName == "tablecells")
+    }
+
+    @Test func lockedTableKeepsFreeCopyTextAction() {
+        let text = "A paragraph worth copying from a screenshot."
+        let actions = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: text,
+            barcodePayloads: []
+        )
+        #expect(actions.count == 2)
+        #expect(actions.first?.kind == .reviewTable)
+        #expect(actions.first?.isLocked == true)
+        #expect(
+            actions.contains { action in
+                if case .copyRecognizedText(text) = action.kind {
+                    return !action.isLocked
+                }
                 return false
             })
     }
@@ -130,7 +195,8 @@ struct CaptureContextActionTests {
         let actions = CaptureContextActionBuilder.build(
             hasTable: true,
             ocrText: "https://example.com help@example.com 481920",
-            barcodePayloads: [.classify("payload", type: .qr)]
+            barcodePayloads: [.classify("payload", type: .qr)],
+            tableAvailable: true
         )
 
         #expect(actions.count == Set(actions.map(\.id)).count)

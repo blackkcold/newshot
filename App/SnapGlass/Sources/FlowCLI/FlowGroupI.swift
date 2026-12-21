@@ -439,15 +439,30 @@ enum FlowGroupI {
         let mixed = CaptureContextActionBuilder.build(
             hasTable: true,
             ocrText: "验证码 123456",
-            barcodePayloads: [.classify("plain", type: .qr)]
+            barcodePayloads: [.classify("plain", type: .qr)],
+            tableAvailable: true
         )
         recorder.check(
             "自动识别合并表格/验证码/条码结果并保持优先级",
             mixed.first?.kind == .reviewTable
+                && mixed.first?.isLocked == false
                 && mixed.contains {
                     if case .copyBarcodePayload("plain") = $0.kind { return true } else { return false }
                 }
                 && mixed.count <= CaptureContextActionBuilder.maximumInlineActions + 1
+        )
+        let lockedMixed = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "A paragraph worth copying from a screenshot.",
+            barcodePayloads: [.classify("plain", type: .qr)]
+        )
+        recorder.check(
+            "锁定表格动作仍保留免费复制文字",
+            lockedMixed.first?.kind == .reviewTable
+                && lockedMixed.first?.isLocked == true
+                && lockedMixed.contains {
+                    if case .copyRecognizedText = $0.kind { return true } else { return false }
+                }
         )
     }
 
@@ -770,20 +785,17 @@ enum FlowGroupI {
             recorder.check("真实表格 fixture 可创建", false, "\(error)")
             return
         }
-        let model = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil)
+        let authorization = FlowTableAuthorizationFixture(authorized: true)
+        let model = ReviewBoardModel(
+            images: [image],
+            onClose: {},
+            onEnd: nil,
+            registry: authorization.registry
+        )
         model.start()
-        var waited = 0.0
-        while waited < 25 {
-            if model.status == .ready { break }
-            if case .failed(let failure) = model.status {
-                recorder.check("真实 OCR 表格识别成功", false, "failed: \(failure)")
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(100))
-            waited += 0.1
-        }
-        guard model.status == .ready, let template = model.template else {
-            recorder.check("真实 OCR 表格识别成功", false, "status=\(model.status) waited=\(waited)")
+        let ready = await FlowTableWait.forReady(model, timeout: 25)
+        guard ready, let template = model.template else {
+            recorder.check("真实 OCR 表格识别成功", false, "status=\(model.status)")
             return
         }
         recorder.check(
