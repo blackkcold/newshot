@@ -107,6 +107,159 @@ enum TableTransfer {
         )
     }
 
+    /// 生成按网格行导出的 TSV：来源列读取 `memberIndex`，覆盖占位格不计数。
+    static func tsv(
+        columns: [TableColumn],
+        rows: [TableReviewRow],
+        strict: Bool,
+        includeSource: Bool
+    ) -> TableTSV {
+        var unverified = 0
+        var formulaEscaped = 0
+        var invisibleRemoved = 0
+        var controlReplaced = 0
+        var emptyCells = 0
+
+        var header = columns.map { sanitize($0.name).text }
+        if includeSource {
+            header.insert(sanitized(AppLocalization.string("Source")), at: 0)
+        }
+        var lines: [String] = [header.joined(separator: "\t")]
+        for row in rows {
+            var fields: [String] = []
+            if includeSource {
+                fields.append(String(row.memberIndex + 1))
+            }
+            for index in columns.indices {
+                let cell = index < row.cells.count ? row.cells[index] : nil
+                let result = cellText(cell, strict: strict)
+                if result.text.isEmpty, cell?.isCoveredByMerge != true {
+                    emptyCells += 1
+                }
+                unverified += result.unverified
+                formulaEscaped += result.formulaEscaped
+                invisibleRemoved += result.invisibleRemoved
+                controlReplaced += result.controlReplaced
+                fields.append(result.text)
+            }
+            lines.append(fields.joined(separator: "\t"))
+        }
+        var warnings: [TableTransferWarning] = []
+        if unverified > 0 { warnings.append(.unverifiedCells(unverified)) }
+        if formulaEscaped > 0 { warnings.append(.formulaEscaped(formulaEscaped)) }
+        if invisibleRemoved > 0 { warnings.append(.invisiblePrefixRemoved(invisibleRemoved)) }
+        if controlReplaced > 0 { warnings.append(.controlCharactersReplaced(controlReplaced)) }
+        return TableTSV(
+            text: lines.joined(separator: "\n"),
+            rowCount: rows.count,
+            columnCount: columns.count + (includeSource ? 1 : 0),
+            emptyCells: emptyCells,
+            warnings: warnings
+        )
+    }
+
+    /// 生成带 `rowspan`/`colspan` 与格内换行的 HTML 表格。
+    static func payload(
+        columns: [TableColumn],
+        rows: [TableReviewRow],
+        strict: Bool,
+        includeSource: Bool
+    ) -> TableClipboardPayload {
+        TableClipboardPayload(
+            tsv: tsv(columns: columns, rows: rows, strict: strict, includeSource: includeSource),
+            html: html(columns: columns, rows: rows, strict: strict, includeSource: includeSource),
+            strict: strict,
+            includeSource: includeSource
+        )
+    }
+
+    static func html(
+        columns: [TableColumn],
+        rows: [TableReviewRow],
+        strict: Bool,
+        includeSource: Bool
+    ) -> String {
+        var headerCells = columns.map { "<th>\(htmlEscape(sanitize($0.name).text))</th>" }
+        if includeSource {
+            headerCells.insert("<th>\(htmlEscape(sanitized(AppLocalization.string("Source"))))</th>", at: 0)
+        }
+        var bodyRows: [String] = []
+        for row in rows {
+            var cells: [String] = []
+            if includeSource {
+                cells.append("<td>\(row.memberIndex + 1)</td>")
+            }
+            for index in columns.indices {
+                let cell = index < row.cells.count ? row.cells[index] : nil
+                if let cell, cell.isCoveredByMerge { continue }
+                let value = htmlCellText(cell, strict: strict)
+                var attributes = ""
+                if let cell {
+                    if cell.rowSpan > 1 { attributes += " rowspan=\"\(cell.rowSpan)\"" }
+                    if cell.colSpan > 1 { attributes += " colspan=\"\(cell.colSpan)\"" }
+                }
+                let escaped = htmlEscape(value)
+                    .replacingOccurrences(of: "\n", with: "<br>")
+                cells.append("<td\(attributes)>\(escaped)</td>")
+            }
+            // Keep one <tr> per selected row even when every grid slot is
+            // covered by an earlier rowspan/colspan, so HTML row count stays
+            // aligned with TSV and rowspans never clamp at the table edge.
+            bodyRows.append("<tr>\(cells.joined())</tr>")
+        }
+        let header = "<thead><tr>\(headerCells.joined())</tr></thead>"
+        let body = "<tbody>\(bodyRows.joined())</tbody>"
+        let documentStart = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body>"
+        let tableOpen = "<table border=\"1\" cellspacing=\"0\" cellpadding=\"4\">"
+        return documentStart + tableOpen + header + body + "</table></body></html>"
+    }
+
+    // swiftlint:disable cyclomatic_complexity
+    /// HTML 单元格保留逻辑换行（后续转为 `<br>`），仍清掉不可见/控制符与公式风险。
+    private static func htmlCellText(_ cell: TableCellEvidence?, strict: Bool) -> String {
+        guard let cell, !cell.isMissing, !cell.isCoveredByMerge else { return "" }
+        let value: String
+        switch cell.state {
+        case .value(let number):
+            value = TableText.format(number)
+        case .converted(let number, _, _, _, _, _):
+            value = TableText.format(number)
+        case .text:
+            value = cell.effectiveText
+        case .needsReview:
+            if strict { return "" }
+            value = cell.effectiveText
+        case .missing:
+            return ""
+        }
+        let scalars = Array(value.unicodeScalars)
+        var index = 0
+        while index < scalars.count, isInvisiblePrefix(scalars[index]) { index += 1 }
+        var output = ""
+        var lastWasSpace = false
+        for scalar in scalars.dropFirst(index) {
+            if scalar == "\n" {
+                output.append("\n")
+                lastWasSpace = false
+                continue
+            }
+            if isCellBreaking(scalar) || isInvisibleFormat(scalar) {
+                if !lastWasSpace {
+                    output.append(" ")
+                    lastWasSpace = true
+                }
+                continue
+            }
+            output.append(Character(String(scalar)))
+            lastWasSpace = scalar == " "
+        }
+        var text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if TableText.looksLikeFormula(text), !isStrictNumber(text) {
+            text = "'" + text
+        }
+        return text
+    }
+
     /// 语义化 HTML 表格，用于剪贴板富文本与导出；HTML 转义所有单元格文本。
     static func html(
         columns: [TableColumn],
@@ -160,7 +313,8 @@ enum TableTransfer {
 
     /// 单个格子的导出文本。
     static func cellText(_ cell: TableCellEvidence?, strict: Bool) -> TableCellTransfer {
-        guard let cell, !cell.isMissing else { return .empty }
+        guard let cell, !cell.isMissing, !cell.isCoveredByMerge else { return .empty }
+        if cell.isExplicitlyEmpty { return .empty }
         let value: String
         switch cell.state {
         case .value(let number):
@@ -185,6 +339,8 @@ enum TableTransfer {
             controlReplaced: clean.warnings.contains(where: isControlWarning) ? 1 : 0
         )
     }
+
+    // swiftlint:enable cyclomatic_complexity
 
     /// 单元格清洗：分隔符与不可见字符换成空格，公式首字转义。
     static func sanitize(_ raw: String) -> (text: String, warnings: [TableTransferWarning]) {
@@ -253,21 +409,68 @@ enum TableTransfer {
         return pasteboard.writeObjects([item])
     }
 
-    /// 明确另存为 UTF-8 文本。返回写入的 URL；取消或失败返回 `nil`。
+    /// Outcome of an explicit save attempt, separating cancellation, lock denial
+    /// after the modal panel re-entered the run loop, and write failure.
+    enum SaveOutcome: Equatable {
+        case saved(URL)
+        case cancelled
+        case denied
+        case failed
+    }
+
+    /// Pure decision/write step after the save panel closes. `canWrite` is
+    /// evaluated immediately before writing so a lock during the modal panel
+    /// prevents the file write.
     @MainActor
-    static func save(_ tsv: TableTSV, suggestedName: String = suggestedFileName) -> URL? {
-        guard !tsv.text.isEmpty else { return nil }
+    static func finishSave(
+        panelURL: URL?,
+        canWrite: @MainActor () -> Bool,
+        write: (URL) throws -> Void
+    ) -> SaveOutcome {
+        guard let url = panelURL else { return .cancelled }
+        guard canWrite() else { return .denied }
+        do {
+            try write(url)
+            return .saved(url)
+        } catch {
+            return .failed
+        }
+    }
+
+    /// 明确另存为 UTF-8 文本。返回写入的 URL；取消、锁定或失败返回 `nil`。
+    @MainActor
+    static func save(
+        _ tsv: TableTSV,
+        suggestedName: String = suggestedFileName,
+        canWrite: @MainActor () -> Bool = { true }
+    ) -> URL? {
+        guard
+            case .saved(let url) = saveOutcome(
+                tsv,
+                suggestedName: suggestedName,
+                canWrite: canWrite
+            )
+        else { return nil }
+        return url
+    }
+
+    /// 明确另存为 UTF-8 文本，并区分取消、授权锁定与写入失败。
+    @MainActor
+    static func saveOutcome(
+        _ tsv: TableTSV,
+        suggestedName: String = suggestedFileName,
+        canWrite: @MainActor () -> Bool = { true }
+    ) -> SaveOutcome {
+        guard !tsv.text.isEmpty else { return .failed }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType.tabSeparatedText]
         panel.nameFieldStringValue = suggestedName
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        do {
-            try tsv.text.write(to: url, atomically: true, encoding: .utf8)
-            return url
-        } catch {
-            return nil
+        let response = panel.runModal()
+        let url = response == .OK ? panel.url : nil
+        return finishSave(panelURL: url, canWrite: canWrite) { target in
+            try tsv.text.write(to: target, atomically: true, encoding: .utf8)
         }
     }
 

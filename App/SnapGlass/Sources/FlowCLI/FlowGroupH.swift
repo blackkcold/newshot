@@ -1,6 +1,7 @@
 import BarcodeCore
 import CoreGraphics
 import Foundation
+import PlusAPI
 
 /// Group H: capture-time context actions, consent switches and the direct table
 /// review-board path. Pure logic and in-memory fixtures only; no screen, TCC or
@@ -77,6 +78,7 @@ enum FlowGroupH {
 
     // MARK: - Action builder
 
+    @MainActor
     // swiftlint:disable:next function_body_length
     private static func checkBuilder(_ recorder: FlowRecorder) {
         let code = "验证码 481920，详见 https://example.com 或 help@example.com"
@@ -101,8 +103,60 @@ enum FlowGroupH {
             barcodePayloads: []
         )
         recorder.check(
-            "检测到表格版式时排在最前",
-            table.first?.kind == .reviewTable
+            "检测到表格版式时排在最前且默认锁定标记透传",
+            table.first?.kind == .reviewTable && table.first?.isLocked == true
+        )
+
+        let lockedTableWithText = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "A paragraph worth copying from a screenshot.",
+            barcodePayloads: []
+        )
+        recorder.check(
+            "锁定表格占用列表时仍显式提供免费 Copy Text",
+            lockedTableWithText.first?.kind == .reviewTable
+                && lockedTableWithText.first?.isLocked == true
+                && lockedTableWithText.contains {
+                    if case .copyRecognizedText("A paragraph worth copying from a screenshot.") = $0.kind {
+                        return !$0.isLocked
+                    }
+                    return false
+                }
+                && lockedTableWithText.count == 2
+        )
+        let authorizedTableWithText = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "A paragraph worth copying from a screenshot.",
+            barcodePayloads: [],
+            tableAvailable: true
+        )
+        recorder.check(
+            "授权表格动作不锁定且不额外插入复制文字",
+            authorizedTableWithText.first?.kind == .reviewTable
+                && authorizedTableWithText.first?.isLocked == false
+                && authorizedTableWithText.count == 1
+        )
+
+        let presenceRow = TableRowGroup(
+            index: 0,
+            rect: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.1),
+            cells: [
+                TableTextLine(
+                    text: "Price",
+                    rect: CGRect(x: 0.1, y: 0.1, width: 0.2, height: 0.1),
+                    confidence: 99
+                ),
+                TableTextLine(
+                    text: "Model",
+                    rect: CGRect(x: 0.5, y: 0.1, width: 0.2, height: 0.1),
+                    confidence: 99
+                ),
+            ]
+        )
+        recorder.check(
+            "表格存在性使用纯布尔 helper 且空输入为假",
+            TableLayout.hasTableLayout(from: [presenceRow])
+                && !TableLayout.hasTableLayout(from: [])
         )
 
         let barcodeURL = "https://example.com"
@@ -161,6 +215,52 @@ enum FlowGroupH {
             "动作 id、标题和图标完整且不重复",
             actions.count == Set(actions.map(\.id)).count
                 && actions.allSatisfy { !$0.titleKey.isEmpty && !$0.symbolName.isEmpty }
+        )
+
+        let fixture = FlowTableAuthorizationFixture(authorized: true)
+        let authorizedActions = CaptureContextActionBuilder.build(
+            hasTable: true,
+            ocrText: "https://example.com",
+            barcodePayloads: [.classify("https://example.com", type: .qr)],
+            tableAvailable: true
+        )
+        let lockedActions = CaptureContextActionBuilder.refreshedForTableAvailability(
+            authorizedActions,
+            tableAvailable: false
+        )
+        recorder.check(
+            "授权转锁定只刷新表格动作元数据并保留其他动作",
+            lockedActions.first?.kind == .reviewTable
+                && lockedActions.first?.isLocked == true
+                && lockedActions.first?.displaySymbolName == "lock.fill"
+                && lockedActions.count == authorizedActions.count
+                && lockedActions.dropFirst().map(\.id) == authorizedActions.dropFirst().map(\.id)
+        )
+        let unlockedActions = CaptureContextActionBuilder.refreshedForTableAvailability(
+            lockedActions,
+            tableAvailable: true
+        )
+        recorder.check(
+            "锁定转授权刷新回解锁元数据",
+            unlockedActions.first?.isLocked == false
+                && unlockedActions.first?.displaySymbolName == "tablecells"
+        )
+
+        fixture.setAuthorized(false, reason: .subscriptionInactive)
+        let liveLocked = TableAutomationGate(registry: fixture.registry).isAuthorized
+        recorder.check(
+            "实时锁定动作执行拒绝并显示锁定视图",
+            !liveLocked
+                && TableAutomationExecutionDecision.reviewTable(authorized: liveLocked)
+                    == .showLockedView
+        )
+        fixture.setAuthorized(true)
+        let liveUnlocked = TableAutomationGate(registry: fixture.registry).isAuthorized
+        recorder.check(
+            "实时解锁后陈旧锁定动作也可打开表格",
+            liveUnlocked
+                && TableAutomationExecutionDecision.reviewTable(authorized: liveUnlocked)
+                    == .openTable
         )
     }
 
@@ -226,21 +326,31 @@ enum FlowGroupH {
             return
         }
 
-        let direct = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil)
+        let lockedRegistry = PlusCapabilityRegistry()
+        let locked = ReviewBoardModel(images: [image], onClose: {}, onEnd: nil, registry: lockedRegistry)
+        locked.start()
+        try? await Task.sleep(for: .milliseconds(150))
+        recorder.check(
+            "公开构建直达核对板默认锁定不扫描",
+            locked.status == .locked && locked.template == nil && locked.makePayload() == nil
+        )
+
+        let authorization = FlowTableAuthorizationFixture(authorized: true)
+        let direct = ReviewBoardModel(
+            images: [image],
+            onClose: {},
+            onEnd: nil,
+            registry: authorization.registry
+        )
         recorder.check(
             "截图直达核对板不显示临时组结束入口",
             !direct.canEndGroup
         )
         direct.start()
-        var waited = 0.0
-        while waited < 20 {
-            if direct.status == .ready { break }
-            if case .failed(let reason) = direct.status {
-                recorder.check("截图直达核对板可识别表格", false, "status failed: \(reason)")
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(100))
-            waited += 0.1
+        let ready = await FlowTableWait.forReady(direct, timeout: 20)
+        if !ready {
+            recorder.check("截图直达核对板可识别表格", false, "status=\(direct.status)")
+            return
         }
         recorder.check(
             "截图直达核对板可识别出至少两列",

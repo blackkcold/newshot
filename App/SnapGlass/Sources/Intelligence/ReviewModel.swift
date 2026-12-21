@@ -2,82 +2,7 @@ import Combine
 import CoreGraphics
 import Foundation
 import OCRCore
-
-/// 核对板的一行：来源序号、整行矩形和按列排好的格子。
-struct TableReviewRow: Identifiable, Sendable, Equatable {
-    let id: UUID
-    let memberIndex: Int
-    /// 整行在原图里的归一化矩形，点格子时用它描出原行。
-    let rowRect: CGRect
-    var cells: [TableCellEvidence]
-}
-
-/// 一个来源的状态。告警只说明「哪里不对」，不替用户补值。
-struct TableReviewMember: Identifiable, Sendable, Equatable {
-    /// 与 `images` 同序的序号（0 起）。
-    let id: Int
-    let warnings: [TableMemberWarning]
-    let headerFound: Bool
-    let fit: ColumnTemplateFit
-    let rowCount: Int
-}
-
-/// 回查状态：右栏换成原图并描出一行，不新开窗口。
-struct TableReviewInspection: Sendable, Equatable {
-    let memberIndex: Int
-    let rowID: UUID?
-    let cellID: UUID?
-    /// 要描出的矩形（整行）。
-    let rect: CGRect
-}
-
-/// 核对板的一行提示。
-enum TableReviewNotice: Equatable {
-    case copied(rows: Int, empty: Int)
-    case saved
-    case saveFailed
-    case nothingToExport
-    case corrected
-    case undone
-    case converted
-    case cannotConvert
-    case columnUpdated
-    case columnAdded
-    case columnRemoved
-    case columnRestored
-    case lastColumn
-}
-
-/// 扫描失败的原因。
-enum TableReviewFailure: Equatable {
-    case recognitionFailed(index: Int)
-    case noColumns
-    case noRows
-}
-
-extension TableReviewFailure {
-    /// 一行说明；四语共用同一键。
-    func localizedText() -> String {
-        switch self {
-        case .recognitionFailed(let index):
-            return AppLocalization.string("Couldn't read source %d", index + 1)
-        case .noColumns:
-            return AppLocalization.string("No table columns found · use the original images")
-        case .noRows:
-            return AppLocalization.string("No rows found in these images")
-        }
-    }
-}
-
-/// 需要用户先看的疑点。
-struct TableReviewDoubt: Identifiable, Equatable {
-    let id: UUID
-    let memberIndex: Int
-    let rowID: UUID
-    let columnName: String
-    let issue: TableCellIssue?
-    let isMissing: Bool
-}
+import PlusAPI
 
 /// 核对板的状态：一次扫描、一个模板、一张汇总表。
 ///
@@ -86,6 +11,10 @@ struct TableReviewDoubt: Identifiable, Equatable {
 @MainActor
 final class ReviewBoardModel: ObservableObject {
     enum Status: Equatable {
+        /// Initial locked state before any scan work has been started.
+        case locked
+        /// An already-ready draft kept visible and readable, but read-only.
+        case readOnlyLocked
         case scanning(done: Int, total: Int)
         case ready
         case failed(TableReviewFailure)
@@ -94,10 +23,17 @@ final class ReviewBoardModel: ObservableObject {
     let images: [CGImage]
     /// 宿主是否给了「结束本组」的处理口；没给就不在菜单里承诺清除。
     let canEndGroup: Bool
-    private let onClose: () -> Void
-    private let onEnd: () -> Void
+    let onClose: () -> Void
+    let onEnd: () -> Void
+    /// The single authorization gate for this model and all its child views.
+    private let gate: TableAutomationGate
+    private var registryCancellable: AnyCancellable?
+    private var lastAuthorizedState: Bool
 
-    @Published private(set) var status: Status = .scanning(done: 0, total: 0)
+    @Published private(set) var status: Status
+    @Published private(set) var capabilityStatus: PlusCapabilityStatus
+    /// Increments when authorization changes so views can retry `start()` on unlock.
+    @Published private(set) var authorizationRevision: UInt64 = 0
     @Published private(set) var template: ColumnTemplate?
     @Published private(set) var rows: [TableReviewRow] = []
     @Published private(set) var members: [TableReviewMember] = []
@@ -112,164 +48,211 @@ final class ReviewBoardModel: ObservableObject {
     /// 是否带上来源序号；默认带，方便回查。
     @Published var includeSource = true
 
-    private let pipeline: OCRPipeline
+    private let injectedEngine: (any TableStructureEngine)?
+    private var engine: (any TableStructureEngine)?
     private var scanTask: Task<Void, Never>?
     private var undoRecord: ReviewUndo?
     private var columnUndo: ColumnRemovalUndo?
     private var hasStarted = false
 
-    init(images: [CGImage], onClose: @escaping () -> Void, onEnd: (() -> Void)? = nil) {
+    init(
+        images: [CGImage],
+        onClose: @escaping () -> Void,
+        onEnd: (() -> Void)? = nil,
+        engine: (any TableStructureEngine)? = nil,
+        registry: PlusCapabilityRegistry = .shared,
+        gate: TableAutomationGate? = nil
+    ) {
+        let resolvedGate = gate ?? TableAutomationGate(registry: registry)
+        let resolvedStatus = resolvedGate.status()
+        let authorized = resolvedStatus.state == .authorized
         self.images = images
         self.canEndGroup = onEnd != nil
         self.onClose = onClose
         self.onEnd = onEnd ?? onClose
-        self.pipeline = OCRPipeline(
-            options: OCROptions(languages: Self.ocrLanguages, preserveLayout: true)
-        )
-        self.thumbnails = images.map { PartPixels.downscaled($0, maxDimension: 160) }
-    }
-
-    // MARK: - 派生
-
-    var doubts: [TableReviewDoubt] {
-        var result: [TableReviewDoubt] = []
-        for row in rows {
-            for (index, cell) in row.cells.enumerated() {
-                guard let column = column(at: index) else { continue }
-                if cell.isMissing {
-                    result.append(
-                        TableReviewDoubt(
-                            id: cell.id,
-                            memberIndex: row.memberIndex,
-                            rowID: row.id,
-                            columnName: column.name,
-                            issue: nil,
-                            isMissing: true
-                        )
-                    )
-                } else if let issue = cell.issue {
-                    result.append(
-                        TableReviewDoubt(
-                            id: cell.id,
-                            memberIndex: row.memberIndex,
-                            rowID: row.id,
-                            columnName: column.name,
-                            issue: issue,
-                            isMissing: false
-                        )
-                    )
+        self.gate = resolvedGate
+        self.capabilityStatus = resolvedStatus
+        self.lastAuthorizedState = authorized
+        self.status = authorized ? .scanning(done: 0, total: 0) : .locked
+        self.injectedEngine = engine
+        if let observedRegistry = resolvedGate.registry {
+            self.registryCancellable = observedRegistry.objectWillChange.sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await Task.yield()
+                    self?.syncAuthorization()
                 }
             }
         }
-        return result
     }
 
-    var inspectedCell: TableCellEvidence? {
-        guard let id = inspection?.cellID else { return nil }
-        return cell(for: id)
+    /// Whether the model is currently authorized for new work and delivery.
+    var isAuthorized: Bool { gate.isAuthorized }
+
+    /// Whether the model is currently locked (including read-only ready drafts).
+    var isLocked: Bool { !gate.isAuthorized }
+
+    /// Re-reads authorization and transitions between locked, scanning and
+    /// read-only states. Cancels in-flight scans and discards partial output.
+    func syncAuthorization() {
+        let newStatus = gate.status()
+        capabilityStatus = newStatus
+        if newStatus.state == .authorized {
+            applyAuthorizedState()
+        } else {
+            applyLockedState()
+        }
     }
 
-    var canConvertInspected: Bool {
-        guard let cell = inspectedCell else { return false }
-        return cell.convertedToColumnUnit() != nil
+    private func applyAuthorizedState() {
+        if !lastAuthorizedState {
+            lastAuthorizedState = true
+            authorizationRevision &+= 1
+        }
+        if notice == .locked { notice = nil }
+        switch status {
+        case .locked:
+            status = .scanning(done: 0, total: 0)
+        case .readOnlyLocked:
+            status = .ready
+        default:
+            break
+        }
     }
 
-    func image(at index: Int) -> CGImage? {
-        images.indices.contains(index) ? images[index] : nil
+    private func applyLockedState() {
+        if lastAuthorizedState {
+            lastAuthorizedState = false
+            authorizationRevision &+= 1
+        }
+        if let task = scanTask {
+            task.cancel()
+            scanTask = nil
+        }
+        let hasReadyDraft =
+            (status == .ready || status == .readOnlyLocked) && !rows.isEmpty
+        if hasReadyDraft {
+            if status != .readOnlyLocked {
+                status = .readOnlyLocked
+            }
+            return
+        }
+        switch status {
+        case .scanning, .failed, .ready:
+            status = .locked
+            hasStarted = false
+        default:
+            break
+        }
     }
 
-    func thumbnail(at index: Int) -> CGImage? {
-        thumbnails.indices.contains(index) ? thumbnails[index] : nil
+    /// Returns whether a mutation or delivery may proceed; locked calls fail
+    /// closed and record a dedicated locked notice instead of a false export error.
+    func authorize(notify: Bool = true) -> Bool {
+        syncAuthorization()
+        guard gate.isAuthorized else {
+            if notify { notice = .locked }
+            return false
+        }
+        return true
     }
 
-    func column(at index: Int) -> TableColumn? {
-        guard let columns = template?.columns, columns.indices.contains(index) else { return nil }
-        return columns[index]
+    /// Updates the local notice from an extension method in the same module.
+    func setNotice(_ newNotice: TableReviewNotice?) {
+        notice = newNotice
     }
 
-    func cell(for id: UUID) -> TableCellEvidence? {
-        guard let location = locate(id) else { return nil }
-        return rows[location.row].cells[location.cell]
+    private func ensureResources() {
+        if thumbnails.isEmpty {
+            thumbnails = images.map { PartPixels.downscaled($0, maxDimension: 160) }
+        }
+        if engine == nil {
+            engine = injectedEngine ?? TableRecognitionPreferences.makeEngine()
+        }
     }
 
     // MARK: - 扫描
 
     func start() {
+        syncAuthorization()
+        guard gate.isAuthorized else { return }
         guard !hasStarted else { return }
         hasStarted = true
+        ensureResources()
         status = .scanning(done: 0, total: images.count)
         scanTask = Task { [weak self] in
             await self?.scan()
         }
     }
 
+    private func scanAllowsWork() -> Bool {
+        if Task.isCancelled { return false }
+        if gate.isAuthorized { return true }
+        syncAuthorization()
+        return false
+    }
+
     private func scan() async {
-        var perMember: [[TableTextLine]] = []
-        perMember.reserveCapacity(images.count)
+        guard let engine else {
+            syncAuthorization()
+            return
+        }
+        guard scanAllowsWork() else { return }
+        var structures: [TableStructure] = []
+        structures.reserveCapacity(images.count)
+        let options = TableRecognitionOptions(
+            languages: Self.ocrLanguages,
+            preserveLayout: true
+        )
         for (index, image) in images.enumerated() {
-            if Task.isCancelled { return }
             do {
-                let result = try await pipeline.recognize(image)
-                perMember.append(TableLayout.lines(from: result))
+                let structure = try await engine.recognizeTable(in: image, options: options)
+                guard scanAllowsWork() else { return }
+                guard structure.isValid else {
+                    status = .failed(.recognitionFailed(index: index))
+                    return
+                }
+                structures.append(structure)
+            } catch is CancellationError {
+                return
             } catch {
+                guard scanAllowsWork() else { return }
                 status = .failed(.recognitionFailed(index: index))
                 return
             }
+            guard scanAllowsWork() else { return }
             status = .scanning(done: index + 1, total: images.count)
         }
-        build(perMember: perMember)
+        guard scanAllowsWork() else { return }
+        build(structures: structures)
     }
 
-    private func build(perMember: [[TableTextLine]]) {
-        guard let first = perMember.first else {
+    private func build(structures: [TableStructure]) {
+        guard !Task.isCancelled, gate.isAuthorized else {
+            syncAuthorization()
+            return
+        }
+        let sizes = images.map { CGSize(width: $0.width, height: $0.height) }
+        guard
+            let built = TableStructureReviewAdapter.build(
+                structures: structures,
+                imageSizes: sizes
+            )
+        else {
             status = .failed(.noColumns)
             return
         }
-        let firstRows = TableLayout.rows(from: first)
-        let imageSize = images.first.map { CGSize(width: $0.width, height: $0.height) } ?? .zero
-        guard let template = TableLayout.makeTemplate(from: firstRows, imageSize: imageSize) else {
-            status = .failed(.noColumns)
+        guard gate.isAuthorized else {
+            syncAuthorization()
             return
         }
-        self.template = template
-
-        var collectedMembers: [TableReviewMember] = []
-        var collectedRows: [TableReviewRow] = []
-        for (index, lines) in perMember.enumerated() {
-            let rowGroups = TableLayout.rows(from: lines)
-            let table = TableLayout.extractRows(
-                from: rowGroups,
-                template: template,
-                memberIndex: index,
-                revision: UInt64(index + 1)
-            )
-            collectedMembers.append(
-                TableReviewMember(
-                    id: index,
-                    warnings: table.warnings,
-                    headerFound: table.headerFound,
-                    fit: table.fit,
-                    rowCount: table.rows.count
-                )
-            )
-            for cells in table.rows {
-                let rect = cells.reduce(CGRect.null) { partial, cell in
-                    cell.isMissing ? partial : partial.union(cell.rect)
-                }
-                let rowRect = rect.isNull ? CGRect(x: 0, y: 0, width: 1, height: 1) : rect
-                collectedRows.append(
-                    TableReviewRow(
-                        id: UUID(),
-                        memberIndex: index,
-                        rowRect: rowRect,
-                        cells: cells
-                    )
-                )
-            }
+        guard !built.rows.isEmpty else {
+            status = .failed(.noRows)
+            return
         }
-        members = collectedMembers
-        rows = collectedRows
-        status = collectedRows.isEmpty ? .failed(.noRows) : .ready
+        template = built.template
+        members = built.members
+        rows = built.rows
+        status = .ready
     }
 
     // MARK: - 选择与回查
@@ -278,16 +261,26 @@ final class ReviewBoardModel: ObservableObject {
         selectedCellID = cellID
     }
 
-    /// 点格子：右栏换成该来源的原图，并描出整行；返回后仍是同一格。
+    /// 点格子：右栏换成该来源的原图，并描出整格；返回后仍是同一格。
     func inspect(cellID: UUID) {
         guard let location = locate(cellID) else { return }
         let row = rows[location.row]
+        let cell = row.cells[location.cell]
         selectedCellID = cellID
+        let rects: [CGRect]
+        if cell.rowSpan > 1 || cell.colSpan > 1 {
+            rects = [cell.rect]
+        } else if !cell.lineRects.isEmpty {
+            rects = cell.lineRects
+        } else {
+            rects = [cell.rect]
+        }
         inspection = TableReviewInspection(
             memberIndex: row.memberIndex,
             rowID: row.id,
             cellID: cellID,
-            rect: row.rowRect
+            rect: cell.rect,
+            rects: rects.isEmpty ? [cell.rect] : rects
         )
     }
 
@@ -298,7 +291,8 @@ final class ReviewBoardModel: ObservableObject {
             memberIndex: memberIndex,
             rowID: nil,
             cellID: nil,
-            rect: CGRect(x: 0, y: 0, width: 1, height: 1)
+            rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+            rects: [CGRect(x: 0, y: 0, width: 1, height: 1)]
         )
     }
 
@@ -310,6 +304,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 用户更正一格。只改这一格，原文保留；撤销栈只保留上一步。
     func correct(cellID: UUID, text: String) {
+        guard authorize() else { return }
         guard let location = locate(cellID), let template else { return }
         guard template.columns.indices.contains(location.cell) else { return }
         let current = rows[location.row].cells[location.cell]
@@ -325,6 +320,7 @@ final class ReviewBoardModel: ObservableObject {
     }
 
     func undoLastCorrection() {
+        guard authorize() else { return }
         guard let undoRecord else { return }
         guard let location = locate(undoRecord.cell.id) else {
             self.undoRecord = nil
@@ -339,6 +335,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 用户确认换算：`720 min ÷ 60 = 12 h`，原值保留在证据里。
     func convertUnit(cellID: UUID) {
+        guard authorize() else { return }
         guard let location = locate(cellID) else { return }
         let current = rows[location.row].cells[location.cell]
         guard let converted = current.convertedToColumnUnit() else {
@@ -353,6 +350,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 改一列的类型或单位：只重算本组这一列，不改任何来源。
     func setColumnKind(_ columnID: UUID, kind: TableColumnKind) {
+        guard authorize() else { return }
         guard var template, let index = template.columns.firstIndex(where: { $0.id == columnID })
         else { return }
         guard template.columns[index].kind != kind else { return }
@@ -367,7 +365,7 @@ final class ReviewBoardModel: ObservableObject {
         for rowIndex in rows.indices {
             guard rows[rowIndex].cells.indices.contains(columnIndex) else { continue }
             let cell = rows[rowIndex].cells[columnIndex]
-            guard !cell.isMissing else { continue }
+            guard !cell.isMissing, !cell.isCoveredByMerge, !cell.isExplicitlyEmpty else { continue }
             let text = cell.correction ?? cell.original
             rows[rowIndex].cells[columnIndex].state = ColumnTemplate.classify(
                 text: text,
@@ -382,6 +380,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 加一列：默认文本列，落在末尾空隙；已有行同步补一个空格子，等用户自己填。
     func addColumn() {
+        guard authorize() else { return }
         guard var template else { return }
         let name = AppLocalization.string("Column %d", template.columns.count + 1)
         template.appendColumn(named: name, kind: .text)
@@ -410,6 +409,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 改名只动列定义；已填的值与更正都留在单元格里。
     func renameColumn(_ columnID: UUID, name: String) {
+        guard authorize() else { return }
         guard var template else { return }
         guard template.renameColumn(id: columnID, name: name) else { return }
         self.template = template
@@ -417,6 +417,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 关闭列管理时把空列名补成通用名，避免导出空表头。
     func normalizeEmptyColumnNames() {
+        guard authorize() else { return }
         guard var template else { return }
         var changed = false
         for index in template.columns.indices {
@@ -432,8 +433,18 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 删一列，连同这一列的格子一起移出；保留一份可原位撤销的快照。
     func removeColumn(_ columnID: UUID) {
+        guard authorize() else { return }
         guard var template, let index = template.columns.firstIndex(where: { $0.id == columnID })
         else { return }
+        if rows.contains(where: { row in
+            row.cells.enumerated().contains { cellIndex, cell in
+                !cell.isCoveredByMerge && cell.colSpan > 1
+                    && cellIndex <= index && index < cellIndex + cell.colSpan
+            }
+        }) {
+            notice = .columnInMergedSpan
+            return
+        }
         let column = template.columns[index]
         guard let removedIndex = template.removeColumn(id: columnID) else {
             notice = .lastColumn
@@ -458,6 +469,7 @@ final class ReviewBoardModel: ObservableObject {
 
     /// 原位撤销删列，把列定义和那一列的每一格一起放回去。
     func undoColumnRemoval() {
+        guard authorize() else { return }
         guard let columnUndo, var template else { return }
         template.insertColumn(columnUndo.column, at: columnUndo.index)
         self.template = template
@@ -471,75 +483,9 @@ final class ReviewBoardModel: ObservableObject {
         notice = .columnRestored
     }
 
-    /// 需要手工补列的情形：只有一列，或所有来源都没认出表头。
-    var needsManualColumns: Bool {
-        guard let template else { return false }
-        if template.columns.count <= 1 { return true }
-        return !members.isEmpty && members.allSatisfy { !$0.headerFound }
-    }
-
-    // MARK: - 交付
-
-    func makePayload() -> TableClipboardPayload? {
-        guard let template else { return nil }
-        return TableTransfer.payload(
-            columns: template.columns,
-            rows: rows.map(\.cells),
-            strict: isStrict,
-            includeSource: includeSource
-        )
-    }
-
-    func makeTSV() -> TableTSV? {
-        makePayload()?.tsv
-    }
-
-    /// 本机已核对的草稿，只给对照面板本地显示，不随图片上传。
-    func verifiedSummary() -> String? {
-        guard let tsv = makeTSV(), !tsv.isEmpty else { return nil }
-        guard tsv.text.count > 1_200 else { return tsv.text }
-        return String(tsv.text.prefix(1_200))
-    }
-
-    func copyToPasteboard() {
-        guard let payload = makePayload(), !payload.tsv.isEmpty else {
-            notice = .nothingToExport
-            return
-        }
-        guard TableTransfer.copy(payload) else {
-            notice = .nothingToExport
-            return
-        }
-        notice = .copied(rows: payload.tsv.rowCount, empty: payload.tsv.emptyCells)
-    }
-
-    func saveFile() {
-        guard let tsv = makeTSV(), !tsv.isEmpty else {
-            notice = .nothingToExport
-            return
-        }
-        notice = TableTransfer.save(tsv) == nil ? .saveFailed : .saved
-    }
-
-    func dragProvider() -> NSItemProvider? {
-        guard let tsv = makeTSV(), !tsv.isEmpty else { return nil }
-        return TableTransfer.itemProvider(tsv)
-    }
-
-    // MARK: - 收起与结束
-
-    func close() {
-        onClose()
-    }
-
-    /// 结束本组：清后果由宿主执行，这里只转发用户的明确确认。
-    func endGroup() {
-        onEnd()
-    }
-
     // MARK: - 定位
 
-    private func locate(_ cellID: UUID) -> (row: Int, cell: Int)? {
+    func locate(_ cellID: UUID) -> (row: Int, cell: Int)? {
         for (rowIndex, row) in rows.enumerated() {
             if let cellIndex = row.cells.firstIndex(where: { $0.id == cellID }) {
                 return (rowIndex, cellIndex)

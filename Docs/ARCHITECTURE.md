@@ -325,8 +325,9 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 | `App/SnapGlass/Sources/Intelligence/` | 临时取图意图、票号、表面、核对板、局部选择、列模板、本机标题与检索、扩展接缝 |
 | `Intelligence/FlowFeature.swift` / `FlowPreferences.swift` | 12 个选择的目录、默认值、依赖关系、级联关闭与变更通知；本版提供 11 个，`suggestions`（截图快捷操作）独立于 Lift 且默认关闭；`visualIndex` 仍为不可开启的实验占位，Cloud 两项另需配置服务 |
 | `Intelligence/Derived*` | 同意快照、后台准入、加密派生库、内存索引、处理器、标题策略与检索 |
-| `FlowCloudStatus.swift` / `FlowPlanHost.swift` 与 `Packages/PlusAPI` | 公开的云端状态/设置页扩展接缝；默认无服务配置，闭源扩展不在本仓 |
-| `Intelligence/CaptureContextAction*` / `CaptureContextPresenter` | 截图时本机识别结果驱动的情境动作（表格/二维码/链接/验证码/邮箱/文字）、响应式动作行与落点快捷条；`Windows/Intelligence*` 包住「本机增强 / 云端增强 / 实验功能」设置卡片、每卡图示与简短文案 |
+| `FlowCloudStatus.swift` / `FlowPlanHost.swift` 与 `Packages/PlusAPI` | 公开的云端状态/设置页扩展接缝；默认无服务配置，闭源扩展不在本仓。`PlusCapabilityRegistry` 提供通用、中性的本地能力授权槽位（当前 `.tableAutomation`），默认 fail-closed 为 `.unavailable` |
+| `Intelligence/TableAutomationGate.swift` | 表格自动化的单一公共授权决策与中性文案键；App 与 FlowCLI 共用，默认锁定 |
+| `Intelligence/CaptureContextAction*` / `CaptureContextPresenter` | 截图时本机识别结果驱动的情境动作（表格/二维码/链接/验证码/邮箱/文字）、响应式动作行与落点快捷条；表格动作在锁定态带元数据并保留免费 Copy Text，点击锁定只打开中性/提供方解锁视图。`Windows/Intelligence*` 包住「本机增强 / 云端增强 / 实验功能」设置卡片、每卡图示与简短文案 |
 | `Permissions/SpeechRecognitionPermission.swift` | 设备端语音的系统授权门；只在显式开关后请求，系统状态变化会撤回存储选择 |
 | `Overlays/AreaTrackingView+{Interaction,Layout,Reuse}.swift`、`ReuseActionBarView.swift` | 动作栏布局回退、键盘归属、复用会话与专用小栏 |
 | `MenuBar/CaptureViewModel+{Capture,Lift}.swift` | 选区确认后的意图分流、临时取图、复用入口 |
@@ -361,7 +362,8 @@ Cocoa 存在两条互不相通的解析路径，两条都必须覆盖：
 ### 扩展接缝（公开部分）
 
 - `FlowCloudStatus.current` 默认 `.notConfigured`；公开核心不配置云端服务，Cloud 开关不可开启。
-- `FlowPlanHost` 默认无 builder；`Packages/PlusAPI` 提供 `PlusServiceSnapshot`、`FlowPlanHost`、`PlusCompareRegistry`、`PlusExtensionRegistry` 等通用扩展协议与无实现默认值。
+- `FlowPlanHost` 默认无 builder；`Packages/PlusAPI` 提供 `PlusServiceSnapshot`、`FlowPlanHost`、`PlusCompareRegistry`、`PlusExtensionRegistry`、`PlusCapabilityRegistry` 等通用扩展协议与无实现默认值。
+- 表格自动化识别在公开构建中默认锁定/不可用：`ReviewBoardModel` 持有一个可注入的 `TableAutomationGate` 并作为单一授权源，子视图共享 `.locked` / `.readOnlyLocked` 状态；锁定态不创建模型或启动扫描，扫描中锁定会取消并丢弃未完成结果，已就绪内容保留只读且禁止编辑/列管理/复制/导出/拖拽；设置卡片锁定态不写入 `@AppStorage`。其他本机能力保持免费、不设订阅门控。
 - 本公开核心不包含云端客户端、订阅或模型调用实现；相关扩展按 `Docs/RIVER-HANDOFF.md` 路由。
 
 ---

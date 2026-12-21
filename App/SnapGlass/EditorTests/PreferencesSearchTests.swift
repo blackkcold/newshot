@@ -61,9 +61,28 @@ struct PreferencesSearchTests {
         #expect(quickActions.contains { $0.section == .intelligence })
         let table = PreferencesSearch.results(for: "表格")
         #expect(table.contains { $0.id == "intelligence.quickActions" })
+        #expect(table.contains { $0.id == "intelligence.table" })
 
         let allIntelligence = PreferencesSearch.results(for: "智能")
         #expect(allIntelligence.allSatisfy { $0.section == .intelligence })
+    }
+
+    @Test func tableRecognitionEntryStaysNeutralAndSearchable() {
+        let table = PreferencesSearch.results(for: "table automation")
+        #expect(table.contains { $0.id == "intelligence.table" })
+        let locked = PreferencesSearch.results(for: "锁定")
+        #expect(locked.contains { $0.id == "intelligence.table" })
+
+        guard let entry = PreferencesSearch.index.first(where: { $0.id == "intelligence.table" }) else {
+            Issue.record("missing intelligence.table entry")
+            return
+        }
+        #expect(entry.cardTitle == "Table Recognition")
+        #expect(entry.title == "Table recognition engine")
+        let keywords = entry.keywords.map { $0.lowercased() }
+        #expect(keywords.contains("table automation"))
+        #expect(!keywords.contains("free"))
+        #expect(!keywords.contains("no subscription"))
     }
 
     @Test func materialQueryFindsTheShelfMaterialSetting() {

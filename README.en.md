@@ -221,7 +221,7 @@ In one sentence: a confirmed capture can be lifted as a temporary copy, the same
 
 **Where to turn it on**
 
-Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** (shown as 智能截图增强 in Simplified Chinese) in the sidebar. The page is grouped into Local, Cloud and Experiment sections, all off by default; every card pairs its switches with a small illustration and concise copy. **Quick Actions** uses local recognition on the current screenshot to show only the options that matched (table, QR/barcode, verification code, link, email, or text); no extra options appear when nothing is recognized. **Find similar images by appearance** remains an unavailable experiment shown only in developer mode/test builds. The two Cloud choices need a configured hosted service (see below).
+Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** (shown as 智能截图增强 in Simplified Chinese) in the sidebar. The page is grouped into Local, Cloud and Experiment sections, all off by default; every card pairs its switches with a small illustration and concise copy. **Quick Actions** uses local recognition on the current screenshot to show only the options that matched (table, QR/barcode, verification code, link, email, or text); no extra options appear when nothing is recognized. **Find similar images by appearance** remains an unavailable experiment shown only in developer mode/test builds. The two Cloud choices need a configured hosted service (see below). Table automation is locked/unavailable by default in this public build and needs an installed capability extension plus authorization; other local enhancements stay free.
 
 | Turn this on | To use |
 |---|---|
@@ -275,7 +275,7 @@ Settings (<kbd>⌘</kbd> + <kbd>,</kbd>) → **Intelligence** (shown as 智能�
 **Cloud and subscription**
 
 - This public core build has **no hosted service**: no endpoint, region, account, sign-in, purchase, restore, or charging. Both Cloud switches are unavailable, the Subscription card says "Hosted service is not connected", and Purchase / Restore are disabled.
-- Local features need no subscription. Whether a plan ships later is a separate manual release decision, not something bought from this page.
+- Other local features need no subscription. Since 1.20.0 table automation (the capture-time table action, table recognition/review board, inline and full editing, column management, copy/export/drag, and the engine setting) is gated through the generic capability extension; this public build is locked/unavailable by default, the Settings card shows neutral copy and disables the engine picker, and no purchase or unlock control is shown. Capture, OCR, annotations, barcodes, library, naming/search, Lift and local Flow remain free, on-device and offline.
 - If one is connected later, the code accepts only "quote first, then dispatch": you choose the evidence, at most five images per job, and only `none` / `ephemeral` retention classes. None of that path runs in this public core build.
 
 **Known gaps (not finished)**
@@ -401,7 +401,7 @@ Only the sources marked above are encrypted (history `History/v2` images / entri
 
 On-device Intelligence is part of this public core: **Settings → Intelligence / 智能截图增强**, with every enhancement off by default. Quick Actions, when enabled, shows only locally recognized options at capture time and shows nothing when nothing matches; appearance similarity remains an unavailable experiment. Even in a source build you must turn each choice on yourself; read "In development: on-device Intelligence" and the [Privacy Statement](Docs/PRIVACY.md) first.
 
-Cloud text / image requests and the subscription UI are unavailable in this public core build: there is no service address, account, or purchase flow, and Purchase / Restore are disabled. Do not pay for these entries, and there is no plan to buy.
+Cloud text / image requests and the subscription UI are unavailable in this public core build: there is no service address, account, or purchase flow, and Purchase / Restore are disabled. Do not pay for these entries, and there is no plan to buy. Table automation is likewise locked/unavailable by default in this public build with no fake purchase or unlock flow; other local features are unaffected.
 
 </details>
 

@@ -23,6 +23,7 @@ struct IntelligencePreferencesView: View {
         static let speech = "Speech Recognition"
         static let librarySearch = "Library Search"
         static let quickActions = "Quick Actions"
+        static let tableRecognition = "Table Recognition"
         static let cloud = "Cloud Comparison"
         static let subscription = "Subscription"
         static let turnOff = "Turn Off"
@@ -58,6 +59,10 @@ struct IntelligencePreferencesView: View {
                     IntelligenceQuickActionsCard(flow: flow, reduceMotion: reduceMotion)
                         .id(Card.quickActions)
                         .preferencesSearchHighlight(highlightedCard == Card.quickActions)
+
+                    IntelligenceTableRecognitionCard(reduceMotion: reduceMotion)
+                        .id(Card.tableRecognition)
+                        .preferencesSearchHighlight(highlightedCard == Card.tableRecognition)
 
                     if FlowCloudStatus.current.isAvailable || FlowPlanHost.isAvailable {
                         sectionHeader(

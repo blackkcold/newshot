@@ -402,6 +402,16 @@ enum PreferencesSearch {
             ]
         ),
         entry(
+            "intelligence.table", .intelligence, "Table Recognition",
+            "Table recognition engine",
+            [
+                "table recognition", "table automation", "table structure", "table",
+                "grid", "cells", "engine", "locked", "subscription",
+                "表格识别", "表格自动化", "表格结构", "表格", "网格", "单元格",
+                "识别引擎", "锁定", "订阅",
+            ]
+        ),
+        entry(
             "intelligence.recordingNames", .intelligence, "Recording Names",
             "Name new recordings",
             [

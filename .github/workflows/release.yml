@@ -60,11 +60,13 @@ jobs:
 
       - name: Verify sources
         run: |
+          bash scripts/check-river-boundary.sh
           bash scripts/check-localization.sh
           swift test --package-path Packages/SharedKit
+          swift test --package-path Packages/PlusAPI
 
           CURRENT_BUILD="$(tr -d '[:space:]' < build.txt)"
-          PREV_TAG="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+          PREV_TAG="$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^ 2>/dev/null || true)"
           if [ -n "$PREV_TAG" ] && git cat-file -e "$PREV_TAG:build.txt" 2>/dev/null; then
             PREV_BUILD="$(git show "$PREV_TAG:build.txt" | tr -d '[:space:]')"
             if [ "$CURRENT_BUILD" -le "$PREV_BUILD" ]; then
@@ -227,7 +229,7 @@ jobs:
           # 动态解析上一个 tag（当前 tag 的父提交上的最近 tag）
           try:
               prev = subprocess.check_output(
-                  ["git", "describe", "--tags", "--abbrev=0", f"{tag}^"],
+                  ["git", "describe", "--tags", "--match", "v[0-9]*", "--abbrev=0", f"{tag}^"],
                   text=True, stderr=subprocess.DEVNULL).strip()
           except Exception:
               prev = ""

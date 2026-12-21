@@ -15,8 +15,8 @@ settings:
     SWIFT_VERSION: "6.0"
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     ALWAYS_SEARCH_USER_PATHS: NO
-    MARKETING_VERSION: "1.19.0"
-    CURRENT_PROJECT_VERSION: "33"
+    MARKETING_VERSION: "1.20.0"
+    CURRENT_PROJECT_VERSION: "35"
   configs:
     Debug:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
@@ -377,6 +377,10 @@ targets:
       - path: App/SnapGlass/Sources/Intelligence/PartSegmentation.swift
       - path: App/SnapGlass/Sources/Intelligence/PartPickerModel.swift
       - path: App/SnapGlass/Sources/Intelligence/ReviewModel.swift
+      - path: App/SnapGlass/Sources/Intelligence/ReviewModelTypes.swift
+      - path: App/SnapGlass/Sources/Intelligence/ReviewModelExtensions.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableAutomationGate.swift
+      - path: App/SnapGlass/Sources/Intelligence/TableStructureReviewAdapter.swift
     dependencies:
       - package: SharedKit
       - package: PlusAPI

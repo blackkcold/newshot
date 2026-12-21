@@ -45,6 +45,11 @@ struct PreferenceKeysIntelligenceTests {
         #expect(PreferenceKeys.flowSuggestionsIntroSeen.hasPrefix("intelligence_"))
     }
 
+    @Test func tableEnginePreferenceHasStableKeyAndAutomaticDefault() {
+        #expect(PreferenceKeys.tableRecognitionEngine == "intelligence_tableEngine")
+        #expect(PreferenceDefaults.tableRecognitionEngine == "automatic")
+    }
+
     @Test func everyIntelligenceDefaultStaysOff() {
         let defaults: [(name: String, value: Bool)] = [
             ("flowLift", PreferenceDefaults.flowLift),

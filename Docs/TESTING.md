@@ -60,12 +60,13 @@ env HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp/" \
 |---|---|
 | `a` | 冻结裁切、选区票号与重试、动作栏布局、卡片 PNG/OCR、主体蒙版、多块摘取、遮挡失败阻断 |
 | `b` | 最近确认框、撤销、容量预留与归还、缩略图回收、空闲与硬期限 |
-| `c` | 合成表格 OCR、列模板和修订号、手动修正、单位换算、严格与宽松 TSV |
+| `c` | 合成表格 OCR、列模板和修订号、手动修正、单位换算、严格与宽松 TSV；表格自动化默认锁定、解锁、扫描中锁定取消与隔离假授权 provider |
 | `d` | 标题证据、授权与范围、缓存失效、加密分片重读、任务让位与取消 |
 | `e` | 48 kHz 时间映射、缺口、音轨角色、抽帧与语音采样计划、缺语音用途说明时拒绝 |
 | `g` | 测试密钥权限、加密往返、错钥拒绝 |
-| `h` | 截图快捷操作规则、同意开关默认/独立/级联、直达核对板模型 |
-| `i` | 捕获 Dock 布局与指针策略、快速标注渲染与缩放、内联表格展示/复制载荷、真实表格 OCR 精确矩阵、编辑器检查器规则与自动二维码识别 |
+| `h` | 截图快捷操作规则（含锁定表格元数据与免费 Copy Text、纯布尔表格存在性）、同意开关默认/独立/级联、直达核对板默认锁定与隔离授权路径 |
+| `i` | 捕获 Dock 布局与指针策略、快速标注渲染与缩放、内联表格展示/复制载荷、锁定态免费复制文字、真实表格 OCR 精确矩阵（隔离授权 provider）、编辑器检查器规则与自动二维码识别 |
+| `j` | 真实渲染表格截图（合并 4 行、多行文本、长 URL、空单元格、绿色选中框、底部截断）、有线网格结构引擎、核对板跨度/多行投影与复制载荷、默认锁定不扫描不导出、无框旧夹具回归、引擎偏好解析与锁定态偏好不写入 |
 
 配套定向测试：`swift test --package-path Packages/<包> --filter <套件> --no-parallel --disable-automatic-resolution`，分别使用 `SharedKit/PreferenceKeysIntelligenceTests`、`HistoryCore/DerivedInvalidationDoorTests`、`CaptureCore/EvidenceLeaseTests`、`LibraryCore/PublishedSegmentAccessTests`。设置搜索用 `EditorInteractionTests` scheme 加 `-only-testing:EditorInteractionTests/PreferencesSearchTests`。该目标中的 `LiftWorkspaceTestDouble` 只满足截图架编译依赖，不作为摘取行为的通过证据。
 

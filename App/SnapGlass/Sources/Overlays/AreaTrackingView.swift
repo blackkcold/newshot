@@ -1,6 +1,8 @@
 import AppKit
 import BarcodeCore
 import CaptureCore
+import Combine
+import PlusAPI
 @preconcurrency import ScreenCaptureKit
 import SharedKit
 import SwiftUI
@@ -91,6 +93,7 @@ final class AreaTrackingView: NSView {
     var contextActions: [CaptureContextAction] = []
     var contextTask: Task<Void, Never>?
     var contextGeneration = 0
+    private var contextCapabilityCancellable: AnyCancellable?
 
     init(
         frame frameRect: NSRect,
@@ -151,6 +154,12 @@ final class AreaTrackingView: NSView {
 
         configureBarcodePanel()
         configureQuickAnnotationBar()
+        contextCapabilityCancellable = PlusCapabilityRegistry.shared.objectWillChange.sink { [weak self] _ in
+            Task { @MainActor [weak self] in
+                await Task.yield()
+                self?.refreshContextTableAvailability()
+            }
+        }
     }
 
     @available(*, unavailable)

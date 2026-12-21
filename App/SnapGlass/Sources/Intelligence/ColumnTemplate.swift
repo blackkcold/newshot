@@ -284,13 +284,24 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
     let id: UUID
     let memberIndex: Int
     let memberRevision: UInt64
-    /// 单元格在原图里的归一化矩形，点击即可回查原行。
+    /// 单元格在原图里的归一化矩形；合并格为整个合并区域，左上原点。
     let rect: CGRect
     let original: String
     var correction: String?
     var state: TableCellState
     /// OCR 置信度百分比。
     let confidence: Int
+    /// 逻辑合并跨度：锚点格声明自身覆盖的行/列数；被覆盖占位格保持 1。
+    let rowSpan: Int
+    let colSpan: Int
+    /// 被前一行/列的合并格覆盖，只用于保持按列对齐的平铺数组，不渲染。
+    let isCoveredByMerge: Bool
+    /// 被覆盖占位格指向的锚点格 ID。
+    let anchorCellID: UUID?
+    /// 网格中确实为空、不是 OCR 失败的单元格；不进入疑点。
+    var isExplicitlyEmpty: Bool
+    /// 多行单元格内每条视觉文本行的原图矩形，供回查高亮。
+    let lineRects: [CGRect]
 
     init(
         id: UUID = UUID(),
@@ -300,7 +311,13 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
         original: String,
         correction: String? = nil,
         state: TableCellState,
-        confidence: Int
+        confidence: Int,
+        rowSpan: Int = 1,
+        colSpan: Int = 1,
+        isCoveredByMerge: Bool = false,
+        anchorCellID: UUID? = nil,
+        isExplicitlyEmpty: Bool = false,
+        lineRects: [CGRect] = []
     ) {
         self.id = id
         self.memberIndex = memberIndex
@@ -310,14 +327,22 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
         self.correction = correction
         self.state = state
         self.confidence = confidence
+        self.rowSpan = rowSpan
+        self.colSpan = colSpan
+        self.isCoveredByMerge = isCoveredByMerge
+        self.anchorCellID = anchorCellID
+        self.isExplicitlyEmpty = isExplicitlyEmpty
+        self.lineRects = lineRects
     }
 
     /// 用户看到并会交付的文本：更正优先，其次是原文。
     var effectiveText: String {
-        correction ?? original
+        if isCoveredByMerge || isExplicitlyEmpty { return "" }
+        return correction ?? original
     }
 
     var isVerified: Bool {
+        if isCoveredByMerge || isExplicitlyEmpty { return false }
         switch state {
         case .value, .text, .converted:
             return true
@@ -327,11 +352,13 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
     }
 
     var isMissing: Bool {
+        if isCoveredByMerge || isExplicitlyEmpty { return false }
         if case .missing = state { return true }
         return false
     }
 
     var issue: TableCellIssue? {
+        if isCoveredByMerge || isExplicitlyEmpty { return nil }
         if case .needsReview(let issue) = state { return issue }
         return nil
     }
@@ -343,6 +370,7 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
     }
 
     var exportedNumber: Decimal? {
+        if isCoveredByMerge || isExplicitlyEmpty { return nil }
         switch state {
         case .value(let value):
             return value
@@ -353,8 +381,9 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
         }
     }
 
-    /// 表格里显示的值。缺数据显示破折号，不补数字。
+    /// 表格里显示的值。缺数据显示破折号，真实空白保持空白，不补数字。
     var displayText: String {
+        if isCoveredByMerge || isExplicitlyEmpty { return "" }
         switch state {
         case .value(let value):
             return TableText.format(value)
@@ -376,6 +405,7 @@ struct TableCellEvidence: Identifiable, Sendable, Equatable {
         var updated = self
         let trimmed = text
         updated.correction = trimmed
+        updated.isExplicitlyEmpty = false
         updated.state = ColumnTemplate.classify(
             text: trimmed,
             column: column,
@@ -685,8 +715,10 @@ enum TableText {
     }
 
     /// 控制符、零宽字符、BOM 与方向控制符：原文里出现就说明复制来源不干净。
+    /// 单元格内的换行是有意的多行文本（例如编号列表/自动换行 URL），不算不可见字符。
     static func hasInvisibleCharacters(_ text: String) -> Bool {
         text.unicodeScalars.contains { scalar in
+            if scalar == "\n" || scalar == "\r" { return false }
             if scalar == "\u{200B}" || scalar == "\u{200C}" || scalar == "\u{200D}"
                 || scalar == "\u{FEFF}" || scalar == "\u{202A}" || scalar == "\u{202B}"
                 || scalar == "\u{202C}" || scalar == "\u{202D}" || scalar == "\u{202E}"

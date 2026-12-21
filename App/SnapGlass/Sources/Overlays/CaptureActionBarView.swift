@@ -72,6 +72,7 @@ final class CaptureActionBarView: NSVisualEffectView {
     private var contextButtons: [FirstMouseButton] = []
     private var overflowButton: FirstMouseButton?
     private var overflowActions: [CaptureContextAction] = []
+    private var capabilityObserver: CaptureActionBarCapabilityObserver?
     private var markupToolButtons: [QuickAnnotationTool: FirstMouseButton] = [:]
     private let quickColorButton = FirstMouseButton()
     private let quickWidthButton = FirstMouseButton()
@@ -102,6 +103,10 @@ final class CaptureActionBarView: NSVisualEffectView {
 
         configureActionButtons()
         configureMarkupControls()
+        capabilityObserver = CaptureActionBarCapabilityObserver { [weak self] in
+            guard let self else { return }
+            self.setContextActions(self.contextActions)
+        }
 
         stack.setViews(
             [copyButton, copyMenuButton, editButton, pinButton, markupToggleButton, liftButton],
@@ -451,8 +456,20 @@ final class CaptureActionBarView: NSVisualEffectView {
         copyButton.imagePosition = isCompact ? .imageOnly : .imageLeading
         for (index, button) in contextButtons.enumerated() {
             guard contextActions.indices.contains(index) else { continue }
-            button.title = isCompact ? "" : AppLocalization.string(contextActions[index].titleKey)
+            let action = contextActions[index]
+            button.title = isCompact ? "" : AppLocalization.string(action.titleKey)
             button.imagePosition = isCompact ? .imageOnly : .imageLeading
+            button.image = NSImage(
+                systemSymbolName: action.displaySymbolName,
+                accessibilityDescription: nil
+            )
+            let title = AppLocalization.string(action.titleKey)
+            let accessibleTitle =
+                action.isLocked
+                ? TableAutomationCopy.lockedActionTitle(title)
+                : title
+            button.toolTip = accessibleTitle
+            button.setAccessibilityLabel(accessibleTitle)
         }
         stack.spacing = isCompact ? DS.Space.s4 : DS.Space.s8
         contextStack.spacing = isCompact ? DS.Space.s4 : DS.Space.s6
@@ -464,40 +481,49 @@ final class CaptureActionBarView: NSVisualEffectView {
     /// Shows only actions produced by local recognition; passing an empty list
     /// must leave the base bar untouched, with no empty row or placeholder.
     func setContextActions(_ actions: [CaptureContextAction]) {
-        guard actions.map(\.id) != contextActions.map(\.id) else { return }
-        contextActions = actions
+        let resolved = CaptureContextActionBuilder.refreshedForTableAvailability(
+            actions,
+            tableAvailable: TableAutomationGate().isAuthorized
+        )
+        guard resolved != contextActions else { return }
+        contextActions = resolved
         contextButtons.forEach { $0.removeFromSuperview() }
         contextButtons.removeAll()
         overflowButton?.removeFromSuperview()
         overflowButton = nil
         overflowActions = []
 
-        guard !actions.isEmpty else {
+        guard !resolved.isEmpty else {
             contextStack.isHidden = true
             needsLayout = true
             superview?.needsLayout = true
             return
         }
 
-        let inline = Array(actions.prefix(CaptureContextActionBuilder.maximumInlineActions))
+        let inline = Array(resolved.prefix(CaptureContextActionBuilder.maximumInlineActions))
         for (index, action) in inline.enumerated() {
             let button = FirstMouseButton()
+            let title = AppLocalization.string(action.titleKey)
+            let accessibleTitle =
+                action.isLocked
+                ? TableAutomationCopy.lockedActionTitle(title)
+                : title
             configure(
                 button,
-                title: isCompact ? "" : AppLocalization.string(action.titleKey),
-                symbol: action.symbolName,
-                toolTip: AppLocalization.string(action.titleKey),
+                title: isCompact ? "" : title,
+                symbol: action.displaySymbolName,
+                toolTip: accessibleTitle,
                 action: #selector(contextButtonClicked(_:))
             )
             if isCompact { button.imagePosition = .imageOnly }
             button.tag = index
             button.controlSize = .small
-            button.setAccessibilityLabel(AppLocalization.string(action.titleKey))
+            button.setAccessibilityLabel(accessibleTitle)
             contextStack.addArrangedSubview(button)
             contextButtons.append(button)
         }
 
-        overflowActions = Array(actions.dropFirst(CaptureContextActionBuilder.maximumInlineActions))
+        overflowActions = Array(resolved.dropFirst(CaptureContextActionBuilder.maximumInlineActions))
         if !overflowActions.isEmpty {
             let button = FirstMouseButton()
             configure(
@@ -729,12 +755,16 @@ final class CaptureActionBarView: NSVisualEffectView {
         guard let overflowButton else { return }
         let menu = NSMenu()
         for (index, action) in overflowActions.enumerated() {
+            let title = AppLocalization.string(action.titleKey)
             let item = NSMenuItem(
-                title: AppLocalization.string(action.titleKey),
+                title: action.isLocked ? TableAutomationCopy.lockedActionTitle(title) : title,
                 action: #selector(contextMenuItemSelected(_:)),
                 keyEquivalent: ""
             )
-            item.image = NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil)
+            item.image = NSImage(
+                systemSymbolName: action.displaySymbolName,
+                accessibilityDescription: nil
+            )
             item.tag = index
             item.target = self
             menu.addItem(item)
