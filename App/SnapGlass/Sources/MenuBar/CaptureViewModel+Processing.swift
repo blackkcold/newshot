@@ -217,14 +217,14 @@ extension CaptureViewModel {
             forKey: PreferenceKeys.historySaveFullText,
             defaultValue: PreferenceDefaults.historySaveFullText
         )
-        let shouldSaveToHistory =
-            switch destination {
-            case .configured: autoSave
-            case .clipboardOnly: imageCopySucceeded
-            case .editorOnly: true
-            case .pinOnly: true
-            case .contextActionOnly: true
-            }
+        // Automatic capture paths all honour the switch as read at save time,
+        // including captures that waited on async OCR or editor setup.
+        // Clipboard-only captures additionally require a successful copy.
+        let shouldSaveToHistory = HistoryAutomaticSaveDecision.shouldPersist(
+            autoSaveEnabled: autoSave,
+            requiresCopySuccess: destination == .clipboardOnly,
+            copySucceeded: imageCopySucceeded
+        )
         guard shouldSaveToHistory else { return nil }
         return await saveToHistoryAndWait(
             image: image,

@@ -141,11 +141,9 @@ enum TableAutomationCopy {
             return "Table automation requires an active subscription."
         case .revoked:
             return "Table automation access was revoked."
-        case .offlineExpired:
-            return "The offline grace period has ended. Reconnect to restore table automation."
         case .invalidResponse:
             return "Table automation could not be verified right now."
-        case .offlineGrace, .unavailable, .none:
+        case .offlineGrace, .offlineExpired, .unavailable, .none:
             return "Table automation is currently locked."
         }
     }

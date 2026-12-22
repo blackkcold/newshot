@@ -203,13 +203,28 @@ enum AgentMode {
         let homePath = home.standardizedFileURL.resolvingSymlinksInPath().path
         guard path != homePath else { throw ParseFailure.unsafeRoot(path) }
 
-        let protected = [
-            home.appendingPathComponent("Movies/\(ProductPaths.recordingsDirectoryName)", isDirectory: true),
-            home.appendingPathComponent(
-                "Library/Application Support/\(ProductPaths.applicationSupportDirectoryName)", isDirectory: true),
+        let namespaces = [
+            ProductPaths.currentStorageNamespace,
+            ProductPaths.StorageNamespace.legacy,
+        ]
+        var protected = [
             home.appendingPathComponent("Library/Preferences", isDirectory: true),
             home.appendingPathComponent("Library/Containers/com.snapglass.app", isDirectory: true),
         ]
+        for namespace in namespaces {
+            protected.append(
+                home.appendingPathComponent(
+                    "Movies/\(namespace.recordingsDirectoryName)",
+                    isDirectory: true
+                )
+            )
+            protected.append(
+                home.appendingPathComponent(
+                    "Library/Application Support/\(namespace.applicationSupportDirectoryName)",
+                    isDirectory: true
+                )
+            )
+        }
         for base in protected {
             let basePath = base.standardizedFileURL.resolvingSymlinksInPath().path
             if path == basePath || path.hasPrefix(basePath + "/") {

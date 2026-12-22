@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import Foundation
 import SharedKit
 
@@ -20,8 +21,8 @@ public struct RecoverableRecording: Sendable, Hashable, Identifiable {
 
     /// How far the session's journal got before it stopped.
     public enum Condition: Sendable, Hashable {
-        /// The journal already recorded progress (a checkpoint, publish intent,
-        /// or closed segment) but no publish.
+        /// The journal recorded committed checkpoints or unfinished progress,
+        /// even when an earlier segment was already published.
         case interrupted
         /// Only the `register` line exists; media was written but never journaled.
         case unregistered
@@ -35,15 +36,32 @@ public struct RecoverableRecording: Sendable, Hashable, Identifiable {
     public let condition: Condition
     /// Journal start time, else the session directory's creation date.
     public let createdAt: Date
-    /// Longest probed material duration in seconds, or `0` when probing failed.
+    /// Estimated recoverable duration in seconds, or `0` when unknown.
     ///
-    /// A zero duration means "unknown", not "empty": the caller must hide the
-    /// duration rather than print `0:00`.
+    /// Durable committed checkpoints contribute their ledger ranges in order;
+    /// register-only orphans fall back to the longest probed material. A zero
+    /// duration means "unknown", not "empty": the caller must hide the duration
+    /// rather than print `0:00`.
     public let duration: TimeInterval
     /// Non-empty media files that can be previewed and exported in place.
+    ///
+    /// For journaled sessions this lists only durable committed media that has
+    /// not already been published or adopted, never an active uncommitted file.
     public let materials: [URL]
     /// Bytes of media that exist but cannot be used (for example 0-byte files).
     public let discardedByteCount: Int64
+    /// Only a catalog selection with no published, adopted or publishing segment can be discarded.
+    public var canDiscard: Bool { source?.discardable == true }
+
+    fileprivate struct Source: Sendable, Hashable {
+        let directory: URL
+        let device: UInt64
+        let inode: UInt64
+        let journalDigest: Data?
+        let discardable: Bool
+    }
+
+    fileprivate var source: Source?
 
     /// Creates one recoverable recording description.
     ///
@@ -81,7 +99,7 @@ public enum RecordingRecoveryCatalog {
     /// Video extensions the catalog treats as recorded media.
     private static let videoExtensions: Set<String> = ["mp4", "mov"]
 
-    /// Scans one recording root for sessions with usable media but no publish.
+    /// Scans one recording root for sessions with recoverable or unprocessed media.
     ///
     /// A single unreadable session never fails the scan and never hides the
     /// others: unreadable journals, unsupported schemas and I/O errors simply
@@ -113,11 +131,19 @@ public enum RecordingRecoveryCatalog {
                 (try? RecordingLedgerFileSystem.validateNoSymlink(child)) != nil,
                 let sessionID = UUID(uuidString: child.lastPathComponent)
             else { continue }
-            if let recording = await inspect(
+            guard let identity = directoryIdentity(child),
+                let journal = readJournal(sessionRoot: child, fileManager: fileManager)
+            else { continue }
+            if var recording = await inspect(
                 sessionID: sessionID,
                 sessionRoot: child,
+                journal: journal,
                 fileManager: fileManager
             ) {
+                recording.source = .init(
+                    directory: child, device: identity.device, inode: identity.inode,
+                    journalDigest: journal.digest, discardable: !journal.hasPublication && !journal.hasPublishIntent
+                )
                 recordings.append(recording)
             }
         }
@@ -128,16 +154,120 @@ public enum RecordingRecoveryCatalog {
 
     // MARK: One session
 
+    /// Resolves the exact directory selected by the user, never a different copy with the same UUID.
+    /// For discard, the journal must still be the one inspected before confirmation.
+    public static func verifiedSessionDirectory(
+        for recording: RecoverableRecording, forDiscard: Bool = false
+    ) -> URL? {
+        guard let source = recording.source,
+            source.directory.lastPathComponent == recording.id.uuidString.lowercased(),
+            source.directory.deletingLastPathComponent().lastPathComponent == ProductPaths.sessionsDirectoryName,
+            let current = directoryIdentity(source.directory),
+            current.device == source.device, current.inode == source.inode
+        else { return nil }
+        if forDiscard {
+            guard source.discardable,
+                let journal = readJournal(sessionRoot: source.directory, fileManager: .default),
+                !journal.hasPublication, !journal.hasPublishIntent, journal.digest == source.journalDigest
+            else { return nil }
+        }
+        return source.directory
+    }
+
+    private static func directoryIdentity(_ url: URL) -> (device: UInt64, inode: UInt64)? {
+        guard (try? RecordingLedgerFileSystem.validateNoSymlink(url)) != nil,
+            RecordingLedgerFileSystem.isDirectory(url),
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+            let device = attributes[.systemNumber] as? NSNumber,
+            let inode = attributes[.systemFileNumber] as? NSNumber
+        else { return nil }
+        return (device.uint64Value, inode.uint64Value)
+    }
+
+    /// Checks the journal, not a stale library row, before moving a whole session.
+    /// A single published segment can share its index with other pending checkpoints.
+    public static func canDeletePublishedSession(
+        in recordingRoot: URL, sessionID: UUID, startedAt: Date, segmentIDs: Set<UUID>
+    ) async -> Bool {
+        let directory = recordingRoot.appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
+            .appendingPathComponent(sessionID.uuidString.lowercased(), isDirectory: true)
+        guard !segmentIDs.isEmpty, let identity = directoryIdentity(directory),
+            let journal = readJournal(sessionRoot: directory, fileManager: .default),
+            journal.hasPublication,
+            let ledger = try? RecordingSessionLedger(
+                sessionRoot: directory,
+                indexURL: directory.deletingLastPathComponent().appendingPathComponent("recording-index.json"),
+                sessionID: sessionID, readOnly: true
+            )
+        else { return false }
+        let snapshot = await ledger.recoverySnapshot()
+        guard let record = snapshot.record, record.startedAt == startedAt,
+            Set(record.segments.map(\.id)) == segmentIDs,
+            record.segments.allSatisfy({ $0.state == .published || $0.state == .missing })
+        else { return false }
+        let plan = await RecordingRecoveryPlanner.makePlan(snapshot: snapshot, sessionRoot: directory)
+        guard !plan.hasRemainingWork, let current = directoryIdentity(directory),
+            identity == current,
+            let latest = readJournal(sessionRoot: directory, fileManager: .default),
+            latest.digest == journal.digest
+        else { return false }
+        return true
+    }
+
     private static func inspect(
         sessionID: UUID,
         sessionRoot: URL,
+        journal: JournalSummary,
         fileManager: FileManager
     ) async -> RecoverableRecording? {
-        guard let journal = readJournal(sessionRoot: sessionRoot, fileManager: fileManager) else {
-            // Unreadable or future-schema journal: skip this session only.
-            return nil
+        let journalURL = sessionRoot.appendingPathComponent("journal.ndjson")
+        if fileManager.fileExists(atPath: journalURL.path) {
+            let indexURL = sessionRoot.deletingLastPathComponent()
+                .appendingPathComponent("recording-index.json")
+            let ledger: RecordingSessionLedger
+            do {
+                ledger = try RecordingSessionLedger(
+                    sessionRoot: sessionRoot,
+                    indexURL: indexURL,
+                    sessionID: sessionID,
+                    fileManager: RecordingSendableFileManager(fileManager),
+                    now: { Date() },
+                    readOnly: true
+                )
+            } catch {
+                return nil
+            }
+            let snapshot = await ledger.recoverySnapshot()
+            let plan = await RecordingRecoveryPlanner.makePlan(
+                snapshot: snapshot, sessionRoot: sessionRoot
+            )
+            if plan.hasCommittedCheckpointRecords {
+                guard plan.hasRemainingWork else { return nil }
+                let materials = plan.displayMediaURLs
+                guard !materials.isEmpty else { return nil }
+                let kind: RecoverableRecording.Kind
+                if let record = snapshot.record {
+                    kind = record.kind == .audio ? .audio : .screen
+                } else if !snapshot.screenCheckpoints.isEmpty {
+                    kind = .screen
+                } else {
+                    kind = journal.kind ?? inferredKind(from: materials)
+                }
+                let createdAt =
+                    journal.startedAt
+                    ?? creationDate(of: sessionRoot, fileManager: fileManager)
+                return RecoverableRecording(
+                    id: sessionID,
+                    kind: kind,
+                    condition: .interrupted,
+                    createdAt: createdAt,
+                    duration: plan.totalDurationSeconds,
+                    materials: materials,
+                    discardedByteCount: 0
+                )
+            }
+            if journal.hasPublication { return nil }
         }
-        guard !journal.hasPublication else { return nil }
 
         var materials: [URL] = []
         var discardedByteCount: Int64 = 0
@@ -172,15 +302,23 @@ public enum RecordingRecoveryCatalog {
         let startedAt: Date?
         let hasProgress: Bool
         let hasPublication: Bool
+        let hasPublishIntent: Bool
+        let digest: Data?
     }
 
     private static func readJournal(sessionRoot: URL, fileManager: FileManager) -> JournalSummary? {
         let journalURL = sessionRoot.appendingPathComponent("journal.ndjson")
+        guard (try? RecordingLedgerFileSystem.validateNoSymlink(journalURL, allowingMissing: true)) != nil else {
+            return nil
+        }
         guard fileManager.fileExists(atPath: journalURL.path) else {
             // A crash before `register` still leaves media behind; it is recoverable.
-            return JournalSummary(kind: nil, startedAt: nil, hasProgress: false, hasPublication: false)
+            return JournalSummary(
+                kind: nil, startedAt: nil, hasProgress: false, hasPublication: false,
+                hasPublishIntent: false, digest: nil
+            )
         }
-        guard (try? RecordingLedgerFileSystem.validateNoSymlink(journalURL)) != nil,
+        guard RecordingLedgerFileSystem.isRegularFile(journalURL),
             let data = try? Data(contentsOf: journalURL),
             data.isEmpty || data.last == 0x0A
         else { return nil }
@@ -189,6 +327,7 @@ public enum RecordingRecoveryCatalog {
         var startedAt: Date?
         var hasProgress = false
         var hasPublication = false
+        var hasPublishIntent = false
         let decoder = JSONDecoder()
         for line in data.split(separator: 0x0A, omittingEmptySubsequences: true) {
             guard let core = try? decoder.decode(JournalCoreProbe.self, from: Data(line)) else { return nil }
@@ -201,6 +340,7 @@ public enum RecordingRecoveryCatalog {
                 }
             case "checkpoint", "screenCheckpoint", "publishIntent", "segmentClosed":
                 hasProgress = true
+                if core.core.payload.kind == "publishIntent" { hasPublishIntent = true }
             case "published", "adopted":
                 hasPublication = true
             default:
@@ -213,7 +353,9 @@ public enum RecordingRecoveryCatalog {
             kind: kind,
             startedAt: startedAt,
             hasProgress: hasProgress,
-            hasPublication: hasPublication
+            hasPublication: hasPublication,
+            hasPublishIntent: hasPublishIntent,
+            digest: Data(SHA256.hash(data: data))
         )
     }
 

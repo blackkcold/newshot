@@ -10,16 +10,48 @@ public enum RecordingRecoveryAdoptionError: Error, Equatable, Sendable {
     case journalUnreadable
     /// The session has no media this build can reference in place.
     case noUsableMedia
-    /// Another segment already owns segment index 0.
+    /// Another segment already owns a requested recovery segment index.
     case segmentConflict
 }
 
-/// Turns an interrupted session into an ordinary index entry without touching media.
+/// The result of adopting every readable committed range of one session.
+public struct RecordingRecoveryOutcome: Sendable, Hashable {
+    /// The session record as the ledger projects it after adoption.
+    public let record: RecordingSessionRecord
+    /// Number of newly adopted segments appended by this call; zero on a repeat.
+    public let recoveredSegmentCount: Int
+    /// Whether committed or adopted leftovers still need attention or another retry.
+    public let hasUnprocessedMedia: Bool
+    /// Media files that remain unprocessed or unrecovered after this call.
+    public let unprocessedMediaURLs: [URL]
+
+    /// Creates a recovery outcome.
+    ///
+    /// - Parameters:
+    ///   - record: Projected session record after adoption.
+    ///   - recoveredSegmentCount: Newly adopted segments in this call.
+    ///   - hasUnprocessedMedia: Whether work remains for a later retry or review.
+    ///   - unprocessedMediaURLs: Remaining media URLs, in ledger order.
+    public init(
+        record: RecordingSessionRecord,
+        recoveredSegmentCount: Int,
+        hasUnprocessedMedia: Bool,
+        unprocessedMediaURLs: [URL]
+    ) {
+        self.record = record
+        self.recoveredSegmentCount = recoveredSegmentCount
+        self.hasUnprocessedMedia = hasUnprocessedMedia
+        self.unprocessedMediaURLs = unprocessedMediaURLs
+    }
+}
+
+/// Turns an interrupted session into ordinary index entries without touching media.
 ///
-/// Adoption only journls metadata: it references the files the recorder already
+/// Adoption only journals metadata: it references the files the recorder already
 /// wrote, so no byte is copied or re-encoded and the original folder stays the
-/// single source of truth. The journal line is an `adopted` payload, which the
-/// ledger projects into `publishedSessions` exactly like a normal publication.
+/// single source of truth. Each readable durable checkpoint becomes an ordered
+/// published segment in place; published segments keep their index and raw media
+/// is never moved or rewritten.
 public enum RecordingRecoveryAdoption {
     /// File extensions treated as audio material.
     private static let audioExtensions: Set<String> = ["caf", "wav", "aif", "aiff", "m4a"]
@@ -43,6 +75,34 @@ public enum RecordingRecoveryAdoption {
         indexURL: URL,
         fileManager: FileManager = .default
     ) async throws -> RecordingSessionRecord {
+        try await adoptWithOutcome(
+            recording, recordingRoot: recordingRoot, indexURL: indexURL, fileManager: fileManager
+        ).record
+    }
+
+    /// Adopts every readable committed range and reports whether anything remains.
+    ///
+    /// Existing published segments keep their index. Each readable committed
+    /// checkpoint after them becomes its own ordered published segment referencing
+    /// its original video and audio files in place. Unreadable or missing committed
+    /// media is never referenced as complete; it stays in the returned remaining
+    /// URLs and in the catalog so the caller can retry instead of reporting success.
+    ///
+    /// - Parameters:
+    ///   - recording: Catalog entry to adopt.
+    ///   - recordingRoot: Root that contains the session's `.SnapGlassSessions`.
+    ///   - indexURL: Index cache for that root; the journal stays authoritative.
+    ///   - fileManager: File manager used for reads and journal writes.
+    /// - Returns: The projected record plus counts and remaining media URLs.
+    /// - Throws: ``RecordingRecoveryAdoptionError`` when the session cannot be adopted.
+    @discardableResult
+    // swiftlint:disable:next function_body_length
+    public static func adoptWithOutcome(
+        _ recording: RecoverableRecording,
+        recordingRoot: URL,
+        indexURL: URL,
+        fileManager: FileManager = .default
+    ) async throws -> RecordingRecoveryOutcome {
         let root: URL
         do {
             root = try RecordingLedgerFileSystem.canonicalDirectory(recordingRoot, create: false)
@@ -54,7 +114,10 @@ public enum RecordingRecoveryAdoption {
             root
             .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent(recording.id.uuidString.lowercased(), isDirectory: true)
-        guard RecordingLedgerFileSystem.isDirectory(sessionRoot) else {
+        guard RecordingLedgerFileSystem.isDirectory(sessionRoot),
+            (try? RecordingLedgerFileSystem.validateNoSymlink(sessionRoot)) != nil,
+            RecordingRecoveryCatalog.verifiedSessionDirectory(for: recording)?.path == sessionRoot.path
+        else {
             throw RecordingRecoveryAdoptionError.sessionUnavailable
         }
 
@@ -74,7 +137,8 @@ public enum RecordingRecoveryAdoption {
             throw RecordingRecoveryAdoptionError.sessionUnavailable
         }
 
-        if (try? await ledger.snapshot()) == nil {
+        let existingSnapshot = try? await ledger.snapshot()
+        if existingSnapshot == nil {
             // No `register` line survived: adopt the media and register the kind
             // the catalog resolved, which is what a normal session would have done.
             do {
@@ -90,29 +154,136 @@ public enum RecordingRecoveryAdoption {
                 throw RecordingRecoveryAdoptionError.journalUnreadable
             }
         }
+        let beforeSegmentCount = (try? await ledger.snapshot())?.segments.count ?? 0
+        let recoverySnapshot = await ledger.recoverySnapshot()
+        let plan = await RecordingRecoveryPlanner.makePlan(
+            snapshot: recoverySnapshot, sessionRoot: sessionRoot
+        )
+        if plan.hasCommittedCheckpointRecords {
+            return try await adoptCommittedPlan(
+                plan,
+                ledger: ledger,
+                sessionRoot: sessionRoot
+            )
+        }
 
-        let plan = try materialPlan(recording: recording, sessionRoot: sessionRoot, fileManager: fileManager)
+        let legacyPlan = try materialPlan(
+            recording: recording, sessionRoot: sessionRoot, fileManager: fileManager
+        )
         let segment = PublishedSegment(
             id: UUID(),
             index: 0,
-            files: plan.files,
+            files: legacyPlan.files,
             startSample: 0,
-            sampleCount: plan.sampleCount,
-            trackMap: Dictionary(uniqueKeysWithValues: plan.files.keys.map { ($0, 0) }),
+            sampleCount: legacyPlan.sampleCount,
+            trackMap: Dictionary(uniqueKeysWithValues: legacyPlan.files.keys.map { ($0, 0) }),
             missingRanges: [],
             state: .published,
-            videoURL: plan.videoURL,
-            videoTrackIndex: plan.videoURL == nil ? nil : 0,
-            materialURL: plan.materialURL
+            videoURL: legacyPlan.videoURL,
+            videoTrackIndex: legacyPlan.videoURL == nil ? nil : 0,
+            materialURL: legacyPlan.materialURL
         )
         do {
             _ = try await ledger.adoptPublishedSegment(segment)
-            return try await ledger.snapshot()
+            let record = try await ledger.snapshot()
+            return RecordingRecoveryOutcome(
+                record: record,
+                recoveredSegmentCount: max(0, record.segments.count - beforeSegmentCount),
+                hasUnprocessedMedia: false,
+                unprocessedMediaURLs: []
+            )
         } catch RecordingSessionLedgerError.idempotencyConflict {
             throw RecordingRecoveryAdoptionError.segmentConflict
         } catch {
             throw RecordingRecoveryAdoptionError.journalUnreadable
         }
+    }
+
+    private static func adoptCommittedPlan(
+        _ plan: RecoveryPlan,
+        ledger: RecordingSessionLedger,
+        sessionRoot: URL
+    ) async throws -> RecordingRecoveryOutcome {
+        var recoveredCount = 0
+        var sawConflict = false
+        for unit in plan.recoverableUnits {
+            guard
+                let index = await ledger.nextRecoverySegmentIndex(
+                    preferring: unit.assignedIndex,
+                    reserved: plan.reservedIndexes
+                )
+            else {
+                throw RecordingRecoveryAdoptionError.segmentConflict
+            }
+            let segment = PublishedSegment(
+                id: UUID(),
+                index: index,
+                files: unit.files,
+                startSample: 0,
+                sampleCount: unit.sampleCount,
+                trackMap: Dictionary(uniqueKeysWithValues: unit.files.keys.map { ($0, 0) }),
+                missingRanges: [],
+                state: .published,
+                videoURL: unit.videoURL,
+                videoTrackIndex: unit.videoURL == nil ? nil : 0,
+                materialURL: unit.materialURL
+            )
+            do {
+                _ = try await ledger.adoptPublishedSegment(segment)
+                recoveredCount += 1
+            } catch RecordingSessionLedgerError.idempotencyConflict {
+                sawConflict = true
+                continue
+            } catch RecordingSessionLedgerError.invalidPublication,
+                RecordingSessionLedgerError.invalidCheckpoint
+            {
+                continue
+            } catch {
+                throw RecordingRecoveryAdoptionError.journalUnreadable
+            }
+        }
+
+        let record: RecordingSessionRecord
+        do {
+            record = try await ledger.snapshot()
+        } catch {
+            throw RecordingRecoveryAdoptionError.journalUnreadable
+        }
+        if recoveredCount == 0 {
+            if plan.recoverableUnits.isEmpty, plan.unprocessedMediaURLs.isEmpty {
+                return RecordingRecoveryOutcome(
+                    record: record,
+                    recoveredSegmentCount: 0,
+                    hasUnprocessedMedia: false,
+                    unprocessedMediaURLs: []
+                )
+            }
+            let hasUsableSegment = record.segments.contains {
+                $0.state == .published || $0.state == .missing
+            }
+            if !hasUsableSegment {
+                if sawConflict { throw RecordingRecoveryAdoptionError.segmentConflict }
+                throw RecordingRecoveryAdoptionError.noUsableMedia
+            }
+        }
+        let remaining = await remainingPlan(ledger: ledger, sessionRoot: sessionRoot)
+        let hasUnprocessed = remaining.hasRemainingWork || (!plan.recoverableUnits.isEmpty && recoveredCount == 0)
+        return RecordingRecoveryOutcome(
+            record: record,
+            recoveredSegmentCount: recoveredCount,
+            hasUnprocessedMedia: hasUnprocessed,
+            unprocessedMediaURLs: remaining.remainingMediaURLs
+        )
+    }
+
+    private static func remainingPlan(
+        ledger: RecordingSessionLedger,
+        sessionRoot: URL
+    ) async -> RecoveryPlan {
+        let snapshot = await ledger.recoverySnapshot()
+        return await RecordingRecoveryPlanner.makePlan(
+            snapshot: snapshot, sessionRoot: sessionRoot
+        )
     }
 
     // MARK: Material mapping
@@ -147,8 +318,8 @@ public enum RecordingRecoveryAdoption {
             let role = role(forFileName: material.lastPathComponent) ?? .mixed
             let name = roleName(role)
             guard let frames = audioFrameCount(of: material), frames > 0 else { continue }
-            // One file per track role. When a session journaled several chunks,
-            // the longest one is adopted and the rest stay untouched on disk.
+            // Register-only legacy fallback: sessions with durable checkpoint
+            // records are handled by RecordingRecoveryPlanner instead.
             if let existingFrames = framesByRole[name], existingFrames >= frames { continue }
             files[name] = relative
             framesByRole[name] = frames

@@ -21,7 +21,8 @@ extension RecordingSessionLedger {
         _ checkpoint: ScreenCheckpointRecord,
         root: URL,
         fileManager: FileManager,
-        allowMissing: Bool
+        allowMissing: Bool,
+        verifyContents: Bool = true
     ) throws {
         do {
             let videoPath = try RecordingLedgerFileSystem.validateChild(
@@ -36,6 +37,7 @@ extension RecordingSessionLedger {
             if let audio = checkpoint.audioCheckpoint {
                 guard audio.segmentIndex == checkpoint.segmentIndex,
                     audio.startSample >= 0, audio.sampleCount > 0,
+                    audio.startSample <= Int64.max - audio.sampleCount,
                     !audio.trackFiles.isEmpty
                 else { throw RecordingSessionLedgerError.invalidCheckpoint }
                 for path in audio.trackFiles.values {
@@ -53,7 +55,8 @@ extension RecordingSessionLedger {
             for (relativePath, expectedHash) in checkpoint.contentHashes {
                 try Self.validateScreenCheckpointFile(
                     relativePath, expectedHash: expectedHash,
-                    root: root, fileManager: fileManager, allowMissing: allowMissing
+                    root: root, fileManager: fileManager, allowMissing: allowMissing,
+                    verifyContents: verifyContents
                 )
             }
         } catch let error as RecordingSessionLedgerError {
@@ -63,12 +66,14 @@ extension RecordingSessionLedger {
         }
     }
 
+    // swiftlint:disable:next function_parameter_count
     private static func validateScreenCheckpointFile(
         _ relativePath: String,
         expectedHash: String,
         root: URL,
         fileManager: FileManager,
-        allowMissing: Bool
+        allowMissing: Bool,
+        verifyContents: Bool
     ) throws {
         try RecordingLedgerFileSystem.validateRelativePath(relativePath)
         guard expectedHash.count == 64, expectedHash.allSatisfy(\.isHexDigit) else {
@@ -77,6 +82,9 @@ extension RecordingSessionLedger {
         let url = try RecordingLedgerFileSystem.resolve(
             relativePath, under: root, allowingMissing: allowMissing
         )
+        // Journal replay validates the path and digest schema; each associated
+        // track is checked together with its video before recovery.
+        guard verifyContents else { return }
         if RecordingLedgerFileSystem.isRegularFile(url) {
             guard try RecordingLedgerFileSystem.sha256(of: url) == expectedHash else {
                 throw RecordingSessionLedgerError.journalCorrupt
@@ -99,6 +107,7 @@ extension RecordingSessionLedger {
     ) throws {
         guard intent.segmentIndex >= 0, intent.effectiveRange.startSample >= 0,
             intent.effectiveRange.sampleCount > 0, intent.coverage.segmentIndex == intent.segmentIndex,
+            intent.effectiveRange.startSample <= Int64.max - intent.effectiveRange.sampleCount,
             intent.coverage.segmentStartSample == intent.effectiveRange.startSample,
             intent.coverage.segmentEndSample == intent.effectiveRange.endSample,
             !intent.contentHashes.isEmpty, intent.stagingURL.isFileURL, intent.reservedFinalURL.isFileURL,
@@ -312,6 +321,7 @@ extension RecordingSessionLedger {
     static func validateAdoptedSegment(_ segment: PublishedSegment, sessionRoot: URL) throws {
         guard segment.state == .published, segment.index >= 0,
             segment.startSample >= 0, segment.sampleCount > 0,
+            segment.startSample <= Int64.max - segment.sampleCount,
             (segment.videoURL == nil) == (segment.videoTrackIndex == nil),
             segment.materialURL != nil || segment.videoURL != nil,
             !segment.files.isEmpty || segment.videoURL != nil,

@@ -38,6 +38,7 @@ public actor RecordingDeletionService {
         self.fileManager = fileManager
     }
 
+    // swiftlint:disable function_body_length
     /// Moves a recording's session folder and media files to the Trash.
     ///
     /// Only files below one of the group's roots are considered. Nested
@@ -59,6 +60,21 @@ public actor RecordingDeletionService {
                 .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
                 .appendingPathComponent(group.sessionID.uuidString.lowercased(), isDirectory: true)
             if fileManager.fileExists(atPath: sessionFolder.path) {
+                guard
+                    await RecordingRecoveryCatalog.canDeletePublishedSession(
+                        in: root, sessionID: group.sessionID, startedAt: group.startedAt,
+                        segmentIDs: Set(group.segments.map(\.id))
+                    )
+                else {
+                    return RecordingDeletionReport(
+                        deletedSessionCount: 0, trashedURLs: [],
+                        failures: [
+                            LibraryLocalization.string(
+                                "Recording kept. Check for unfinished segments and refresh the library before deleting."
+                            )
+                        ]
+                    )
+                }
                 candidates.insert(sessionFolder.standardizedFileURL)
             }
         }
@@ -128,6 +144,7 @@ public actor RecordingDeletionService {
             failures: failures
         )
     }
+    // swiftlint:enable function_body_length
 
     private func invalidateIndexes(for roots: [URL]) {
         for root in roots {

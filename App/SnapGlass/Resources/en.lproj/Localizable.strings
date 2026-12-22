@@ -1075,6 +1075,9 @@
 "Checking for unfinished recordings…" = "Checking for unfinished recordings…";
 "Could not check for unfinished recordings." = "Could not check for unfinished recordings.";
 "Could not save this recording. The original folder was kept." = "Could not save this recording. The original folder was kept.";
+"Part of this recording is in your library. You can retry the remaining segments." = "Part of this recording is in your library. You can retry the remaining segments.";
+"Originals are protected. Retry to recover the remaining segments." = "Originals are protected. Retry to recover the remaining segments.";
+"Recording kept. Check for unfinished segments and refresh the library before deleting." = "Recording kept. Check for unfinished segments and refresh the library before deleting.";
 "Could not move this recording to the Trash. The recording was kept." = "Could not move this recording to the Trash. The recording was kept.";
 "Checks for unfinished recordings at launch" = "Checks for unfinished recordings at launch";
 

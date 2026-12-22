@@ -299,7 +299,7 @@ extension RecordingSessionLedger {
         case "register":
             try applyRegister(payload, to: &state, sessionID: context.sessionID)
         case "checkpoint":
-            try applyCheckpoint(payload, to: &state, root: context.root)
+            try applyCheckpoint(payload, to: &state, context: context)
         case "screenCheckpoint":
             try applyScreenCheckpoint(payload, to: &state, context: context)
         case "publishIntent":
@@ -335,11 +335,12 @@ extension RecordingSessionLedger {
     private static func applyCheckpoint(
         _ payload: LedgerJournalPayload,
         to state: inout LedgerState,
-        root: URL
+        context: LedgerApplyContext
     ) throws {
         guard let checkpoint = payload.checkpoint, payload.record == nil, payload.intent == nil,
             payload.published == nil, payload.closed == nil, checkpoint.segmentIndex >= 0,
             checkpoint.range.startSample >= 0, checkpoint.range.sampleCount > 0,
+            checkpoint.range.startSample <= Int64.max - checkpoint.range.sampleCount,
             !checkpoint.files.isEmpty
         else { throw RecordingSessionLedgerError.journalCorrupt }
         if let prior = state.checkpoints[checkpoint.checkpointID] {
@@ -349,16 +350,27 @@ extension RecordingSessionLedger {
         if let prior = state.segmentIDs[checkpoint.segmentIndex], prior != checkpoint.segmentID {
             throw RecordingSessionLedgerError.journalCorrupt
         }
-        try verifyCheckpointFiles(checkpoint, root: root)
+        try verifyCheckpointFiles(checkpoint, root: context.root, replay: context.replay)
         state.segmentIDs[checkpoint.segmentIndex] = checkpoint.segmentID
         state.checkpoints[checkpoint.checkpointID] = checkpoint
     }
 
-    /// Re-checks every committed track file that is still present on disk.
-    private static func verifyCheckpointFiles(_ checkpoint: LedgerCheckpoint, root: URL) throws {
+    /// A damaged file is not a corrupt journal. Recovery checks each track's
+    /// digest before adoption; preview and collection verify it before use.
+    private static func verifyCheckpointFiles(
+        _ checkpoint: LedgerCheckpoint,
+        root: URL,
+        replay: Bool
+    ) throws {
         for file in checkpoint.files.values {
-            let url = try RecordingLedgerFileSystem.resolve(file.relativePath, under: root, allowingMissing: true)
-            if RecordingLedgerFileSystem.isRegularFile(url) {
+            let url = try RecordingLedgerFileSystem.resolve(file.relativePath, under: root, allowingMissing: replay)
+            guard file.sha256.count == 64, file.sha256.allSatisfy(\.isHexDigit) else {
+                throw RecordingSessionLedgerError.journalCorrupt
+            }
+            if !replay {
+                guard RecordingLedgerFileSystem.isRegularFile(url) else {
+                    throw RecordingSessionLedgerError.invalidCheckpoint
+                }
                 guard try RecordingLedgerFileSystem.sha256(of: url) == file.sha256 else {
                     throw RecordingSessionLedgerError.journalCorrupt
                 }
@@ -376,12 +388,14 @@ extension RecordingSessionLedger {
             payload.intent == nil, payload.published == nil, payload.closed == nil,
             checkpoint.segmentIndex >= 0, checkpoint.chunkIndex >= 0,
             checkpoint.videoRange.startSample >= 0, checkpoint.videoRange.sampleCount > 0,
+            checkpoint.videoRange.startSample <= Int64.max - checkpoint.videoRange.sampleCount,
             checkpoint.coverage.segmentIndex == checkpoint.segmentIndex,
             checkpoint.coverage.segmentEndSample > checkpoint.coverage.segmentStartSample,
             !checkpoint.contentHashes.isEmpty
         else { throw RecordingSessionLedgerError.journalCorrupt }
         try validateScreenCheckpoint(
-            checkpoint, root: context.root, fileManager: context.fileManager, allowMissing: context.replay
+            checkpoint, root: context.root, fileManager: context.fileManager,
+            allowMissing: context.replay, verifyContents: !context.replay
         )
         var chunks = state.screenCheckpoints[checkpoint.segmentIndex] ?? [:]
         if let prior = chunks[checkpoint.chunkIndex], prior != checkpoint {
@@ -389,6 +403,25 @@ extension RecordingSessionLedger {
         }
         chunks[checkpoint.chunkIndex] = checkpoint
         state.screenCheckpoints[checkpoint.segmentIndex] = chunks
+    }
+
+    /// Stable projection identity for a screen checkpoint before it is sealed or adopted.
+    ///
+    /// Screen checkpoints record a segment index but no opaque segment UUID. This
+    /// derived value is only used when projecting a snapshot; it is never written
+    /// into `state.segmentIDs`, so a later adopted or published line keeps its own
+    /// journaled identity and old journals replay unchanged.
+    static func screenSegmentID(sessionID: UUID, segmentIndex: Int) -> UUID {
+        let input = Data("screen-segment:\(sessionID.uuidString.lowercased()):\(segmentIndex)".utf8)
+        var hash = Array(SHA256.hash(data: input).prefix(16))
+        hash[6] = (hash[6] & 0x0F) | 0x50
+        hash[8] = (hash[8] & 0x3F) | 0x80
+        return UUID(
+            uuid: (
+                hash[0], hash[1], hash[2], hash[3], hash[4], hash[5], hash[6], hash[7],
+                hash[8], hash[9], hash[10], hash[11], hash[12], hash[13], hash[14], hash[15]
+            )
+        )
     }
 
     private static func applyPublishIntent(
@@ -432,6 +465,7 @@ extension RecordingSessionLedger {
         guard let closed = payload.closed, payload.record == nil, payload.checkpoint == nil,
             payload.intent == nil, payload.published == nil,
             closed.coverage.segmentIndex >= 0,
+            closed.coverage.segmentStartSample >= 0,
             closed.coverage.segmentEndSample > closed.coverage.segmentStartSample
         else { throw RecordingSessionLedgerError.journalCorrupt }
         let index = closed.coverage.segmentIndex

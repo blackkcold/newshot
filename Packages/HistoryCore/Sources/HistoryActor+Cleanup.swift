@@ -3,27 +3,6 @@ import Foundation
 // MARK: - HistoryActor Cleanup
 
 extension HistoryActor {
-    /// 驱逐最旧的条目
-    ///
-    /// - Parameter persistedEntries: 调用方已取得的持久化快照。`save` 的满额预检
-    ///   与这里共用同一份快照，避免一次保存里重复合并磁盘缓存。
-    /// - Throws: 删除条目时抛出 ``HistoryError/fileIOError``；当所有条目都是收藏或
-    ///   受保护条目时抛出 ``HistoryError/storageFull(current:max:)``。
-    func evictOldest(in persistedEntries: [UUID: HistoryEntry]) async throws {
-        let sorted = persistedEntries.values.sorted { $0.timestamp < $1.timestamp }
-        guard let oldest = sorted.first else { return }
-
-        if oldest.isFavourite || oldest.isProtected {
-            // 尝试找非收藏且非保护的最旧条目
-            guard let nonFavourite = sorted.first(where: { !$0.isFavourite && !$0.isProtected }) else {
-                throw HistoryError.storageFull(current: entries.count, max: maxEntries)
-            }
-            try await delete(id: nonFavourite.id)
-        } else {
-            try await delete(id: oldest.id)
-        }
-    }
-
     /// 执行清理策略
     func enforceCleanup() async throws {
         // One snapshot for the whole pass. `save` has just called

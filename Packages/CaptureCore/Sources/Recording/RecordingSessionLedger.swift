@@ -246,7 +246,9 @@ public actor RecordingSessionLedger {
     public func commit(_ checkpoint: CheckpointCommit) async throws {
         try ensureWritable()
         guard checkpoint.segmentIndex >= 0, checkpoint.range.startSample >= 0,
-            checkpoint.range.sampleCount > 0, !checkpoint.trackURLs.isEmpty
+            checkpoint.range.sampleCount > 0,
+            checkpoint.range.startSample <= Int64.max - checkpoint.range.sampleCount,
+            !checkpoint.trackURLs.isEmpty
         else { throw RecordingSessionLedgerError.invalidCheckpoint }
         guard state.record != nil else { throw RecordingSessionLedgerError.missingSession }
 
@@ -297,6 +299,7 @@ public actor RecordingSessionLedger {
             checkpoint.chunkIndex >= 0,
             checkpoint.videoRange.startSample >= 0,
             checkpoint.videoRange.sampleCount > 0,
+            checkpoint.videoRange.startSample <= Int64.max - checkpoint.videoRange.sampleCount,
             checkpoint.coverage.segmentIndex == checkpoint.segmentIndex,
             checkpoint.coverage.segmentEndSample > checkpoint.coverage.segmentStartSample,
             !checkpoint.contentHashes.isEmpty
@@ -314,11 +317,11 @@ public actor RecordingSessionLedger {
     /// Reads screen checkpoints for this session in segment/chunk order.
     public func screenCheckpoints(sessionID requestedSessionID: UUID) async throws -> [ScreenCheckpointRecord] {
         guard requestedSessionID == sessionID else { throw RecordingSessionLedgerError.sessionMismatch }
-        return state.screenCheckpoints.keys.sorted().flatMap { segmentIndex in
-            (state.screenCheckpoints[segmentIndex] ?? [:]).keys.sorted().compactMap {
-                state.screenCheckpoints[segmentIndex]?[$0]
-            }
+        let checkpoints = recoverySnapshot().screenCheckpoints
+        for checkpoint in checkpoints {
+            try validateScreenCheckpoint(checkpoint, allowMissing: true)
         }
+        return checkpoints
     }
 
     /// Projects the current session record from journaled state.

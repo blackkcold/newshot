@@ -30,7 +30,8 @@ extension RecordingExportViewModel {
                         in: exportRoot.root,
                         indexURL: exportRoot.indexURL
                     )
-                    for record in found where Self.isCompleted(record) {
+                    for source in found {
+                        guard let record = Self.exportableRecord(source) else { continue }
                         if let index = indexByID[record.id] {
                             // The same session can exist in two scanned folders; keep the newest copy.
                             if record.startedAt > records[index].startedAt {
@@ -84,46 +85,64 @@ extension RecordingExportViewModel {
 
     /// Adopts one interrupted session so the normal list, preview, and export use it.
     ///
-    /// - Parameter sessionID: Session chosen in the recoverable group.
-    func recoverRecording(_ sessionID: UUID) async {
-        guard recoveringRecordingID == nil,
-            let recording = recoverableRecordings.first(where: { $0.id == sessionID })
+    /// - Parameter recording: The exact catalog row selected in the recoverable group.
+    func recoverRecording(_ recording: RecoverableRecording) async {
+        guard recoveringRecordingID == nil, discardingRecordingID == nil, !isExporting,
+            recoverableRecordings.contains(recording)
         else { return }
+        let sessionID = recording.id
         recoveringRecordingID = sessionID
+        defer { recoveringRecordingID = nil }
         recoveryNotice = nil
         message = nil
         do {
-            _ = try await RecordingRecoveryService.shared.recover(recording)
-            recoverableRecordings.removeAll { $0.id == sessionID }
-            recoveringRecordingID = nil
-            recoveryNotice = .recovered
-            // The adopted session is an ordinary entry now: reload so selection,
+            let outcome = try await RecordingRecoveryService.shared.recoverWithOutcome(recording)
+            // The adopted segments are ordinary entries now: reload so selection,
             // preview, and export all use the existing list path.
             await loadPublishedSessions()
-            await selectSession(sessionID)
+            recoverableRecordings = await RecordingRecoveryService.shared.scan(roots: roots)
+            guard let directory = RecordingRecoveryCatalog.verifiedSessionDirectory(for: recording),
+                let root = roots.first(where: {
+                    $0.root.resolvingSymlinksInPath().path
+                        == directory.deletingLastPathComponent().deletingLastPathComponent().path
+                }),
+                let record = Self.exportableRecord(outcome.record),
+                let index = publishedSessions.firstIndex(where: { $0.id == sessionID })
+            else {
+                message = .sessionUnavailable
+                return
+            }
+            // Duplicate UUIDs may exist in a second root. Open the recovered copy.
+            publishedSessions[index] = record
+            exportRootBySessionID[sessionID] = root
+            await selectSession(sessionID, reload: true)
+            guard session?.id == sessionID else { return }
+            recoveryNotice = outcome.hasUnprocessedMedia ? .partiallyRecovered : .recovered
         } catch {
-            recoveringRecordingID = nil
+            recoverableRecordings = await RecordingRecoveryService.shared.scan(roots: roots)
             message = .recoveryFailed
         }
     }
 
     /// Moves one interrupted session folder to the Trash.
     ///
-    /// - Parameter sessionID: Session chosen in the recoverable group.
-    func discardRecording(_ sessionID: UUID) async {
-        guard discardingRecordingID == nil,
-            let recording = recoverableRecordings.first(where: { $0.id == sessionID })
-        else { return }
-        discardingRecordingID = sessionID
+    /// - Parameter recording: The catalog row shown when the confirmation opened.
+    func discardRecording(_ recording: RecoverableRecording) async {
+        guard discardingRecordingID == nil, recoveringRecordingID == nil, !isExporting else { return }
+        guard recording.canDiscard, recoverableRecordings.contains(recording) else {
+            message = .discardFailed
+            return
+        }
+        discardingRecordingID = recording.id
+        defer { discardingRecordingID = nil }
         recoveryNotice = nil
         message = nil
         do {
             try await RecordingRecoveryService.shared.discard(recording)
-            recoverableRecordings.removeAll { $0.id == sessionID }
-            discardingRecordingID = nil
+            recoverableRecordings.removeAll { $0 == recording }
             recoveryNotice = .discarded
         } catch {
-            discardingRecordingID = nil
+            recoverableRecordings = await RecordingRecoveryService.shared.scan(roots: roots)
             message = .discardFailed
         }
     }
@@ -133,9 +152,9 @@ extension RecordingExportViewModel {
         recoveryNotice = nil
     }
 
-    func selectSession(_ sessionID: UUID) async {
+    func selectSession(_ sessionID: UUID, reload: Bool = false) async {
         guard publishedSessions.contains(where: { $0.id == sessionID }) else { return }
-        guard selectedSessionID != sessionID || session == nil else { return }
+        guard reload || selectedSessionID != sessionID || session == nil else { return }
         guard let exportRoot = exportRootBySessionID[sessionID] else {
             message = .sessionUnavailable
             return
@@ -174,7 +193,7 @@ extension RecordingExportViewModel {
         do {
             let (openedLedger, record, service) = try await task.value
             guard generation == sessionGeneration else { return }
-            guard Self.isCompleted(record) else {
+            guard let record = Self.exportableRecord(record) else {
                 isOpeningSession = false
                 message = .sessionUnavailable
                 return
@@ -215,11 +234,18 @@ extension RecordingExportViewModel {
         invalidateAssessment()
     }
 
-    nonisolated static func isCompleted(_ record: RecordingSessionRecord) -> Bool {
-        guard record.segments.contains(where: { $0.state == .published || $0.state == .missing }) else {
-            return false
+    /// A pending checkpoint is never offered for export. Keep live, unadopted
+    /// recordings out of the list while exposing successfully recovered parts.
+    nonisolated static func exportableRecord(_ record: RecordingSessionRecord) -> RecordingSessionRecord? {
+        let ready = record.segments.filter { $0.state == .published || $0.state == .missing }
+        guard !ready.isEmpty else { return nil }
+        if ready.count == record.segments.count { return record }
+        guard ready.contains(where: { $0.state == .published && (!$0.files.isEmpty || $0.videoURL != nil) }) else {
+            return nil
         }
-        return record.segments.allSatisfy { $0.state == .published || $0.state == .missing }
+        return RecordingSessionRecord(
+            id: record.id, kind: record.kind, layout: record.layout, startedAt: record.startedAt, segments: ready
+        )
     }
 
     static func defaultStem(for record: RecordingSessionRecord) -> String {

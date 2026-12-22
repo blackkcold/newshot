@@ -131,6 +131,37 @@ struct LibraryHealthTests {
         #expect(report.recordingRoots == [root.standardizedFileURL.path])
     }
 
+    @Test func deletionRechecksForUnrecoveredMediaEvenWhenOnlyPublishedSegmentsAreVisible() async throws {
+        let root = try makeRecordingRoot("partial-delete")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = UUID()
+        let relative = "segment-00000000/mixed-0001.caf"
+        try await registerPublishedSession(root: root, sessionID: id, relativePath: relative)
+        let metadata = RecordingLibraryStore(fileURL: root.appendingPathComponent("metadata.json"))
+        let service = RecordingLibraryService(roots: [LibraryRoot(kind: .audio, root: root)], metadataStore: metadata)
+        let stale = try #require(await service.scan().groups.first)
+        let sessions = sessionsDirectory(root)
+        let session = sessions.appendingPathComponent(id.uuidString.lowercased(), isDirectory: true)
+        let pending = session.appendingPathComponent("segment-00000000/mixed-0002.caf")
+        try Data("not recovered".utf8).write(to: pending)
+        let ledger = try RecordingSessionLedger(
+            sessionRoot: session, indexURL: sessions.appendingPathComponent("recording-index.json"), sessionID: id
+        )
+        try await ledger.commit(
+            CheckpointCommit(
+                checkpointID: UUID(), segmentIndex: 0,
+                range: SampleRange(startSample: 48_000, sampleCount: 48_000),
+                trackURLs: [.mixed: pending], committedAt: Date()
+            ))
+
+        let report = await RecordingDeletionService(metadataStore: metadata).delete(stale)
+        #expect(!report.succeeded)
+        #expect(report.deletedSessionCount == 0)
+        #expect(report.trashedURLs.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: pending.path))
+        #expect(FileManager.default.fileExists(atPath: session.appendingPathComponent(relative).path))
+    }
+
     @Test func looseMediaSkipsReferencedAndHiddenSessionFiles() async throws {
         let root = try makeRecordingRoot("loose")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -176,6 +207,43 @@ struct LibraryHealthTests {
     }
 
     // MARK: - Legacy folders
+
+    @Test func defaultLegacySupportPathsKeepOldCandidatesForNormalInstances() {
+        let home = URL(fileURLWithPath: "/Users/synthetic", isDirectory: true)
+        let applicationSupport =
+            home
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Application Support", isDirectory: true)
+        let containerSupport =
+            home
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Containers", isDirectory: true)
+            .appendingPathComponent("com.snapglass.app", isDirectory: true)
+            .appendingPathComponent("Data", isDirectory: true)
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("Application Support", isDirectory: true)
+        let expected = ["SnapGlass", "NewShot"].flatMap { name in
+            [
+                applicationSupport.appendingPathComponent(name, isDirectory: true),
+                containerSupport.appendingPathComponent(name, isDirectory: true),
+            ]
+        }
+
+        let paths = LibraryHealthService.defaultLegacySupportPaths(
+            homeDirectory: home,
+            isolationEnabled: false
+        )
+        #expect(paths == expected)
+    }
+
+    @Test func defaultLegacySupportPathsAreEmptyForIsolatedInstances() {
+        let home = URL(fileURLWithPath: "/Users/synthetic", isDirectory: true)
+        let paths = LibraryHealthService.defaultLegacySupportPaths(
+            homeDirectory: home,
+            isolationEnabled: true
+        )
+        #expect(paths.isEmpty)
+    }
 
     @Test func reportsOnlyLegacyFoldersThatStillHoldLibraryData() async throws {
         let base = try makeSupportRoot("legacy")

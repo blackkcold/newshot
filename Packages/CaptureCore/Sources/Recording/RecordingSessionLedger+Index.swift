@@ -129,7 +129,14 @@ extension RecordingSessionLedger {
         guard let base = state.record else { throw RecordingSessionLedgerError.missingSession }
         var segments: [PublishedSegment] = []
         for index in Self.segmentIndices(in: state).sorted() {
-            guard let id = state.segmentIDs[index] ?? state.closed[index]?.segmentID else { continue }
+            let id: UUID
+            if let stored = state.segmentIDs[index] ?? state.closed[index]?.segmentID {
+                id = stored
+            } else if state.screenCheckpoints[index] != nil {
+                id = Self.screenSegmentID(sessionID: sessionID, segmentIndex: index)
+            } else {
+                continue
+            }
             if let adopted = state.adopted[id] {
                 segments.append(adopted)
                 continue
@@ -145,6 +152,7 @@ extension RecordingSessionLedger {
     private static func segmentIndices(in state: LedgerState) -> Set<Int> {
         Set(state.segmentIDs.keys)
             .union(state.checkpoints.values.map(\.segmentIndex))
+            .union(Set(state.screenCheckpoints.keys))
             .union(state.intents.values.map(\.segmentIndex))
             .union(state.closed.keys)
             .union(state.published.values.map(\.index))
@@ -153,12 +161,15 @@ extension RecordingSessionLedger {
 
     private func segmentProjection(index: Int, id: UUID) -> PublishedSegment {
         let checkpoints = state.checkpoints.values.filter { $0.segmentIndex == index }
+        let screenRanges = (state.screenCheckpoints[index] ?? [:]).values.map(\.videoRange)
         let start =
             state.closed[index]?.coverage.segmentStartSample
-            ?? checkpoints.map(\.range.startSample).min() ?? 0
+            ?? checkpoints.map(\.range.startSample).min()
+            ?? screenRanges.map(\.startSample).min() ?? 0
         let end =
             state.closed[index]?.coverage.segmentEndSample
-            ?? checkpoints.map(\.range.endSample).max() ?? start
+            ?? checkpoints.map(\.range.endSample).max()
+            ?? screenRanges.map(\.endSample).max() ?? start
         let intent = state.intents[id]
         let published = state.published[id]
         let stateValue: PublishedSegmentState
@@ -187,7 +198,10 @@ extension RecordingSessionLedger {
     // MARK: Progress
 
     func progressFacts() -> LedgerProgressFacts {
-        let end = state.checkpoints.values.map(\.range.endSample).max() ?? 0
+        let audioEnd = state.checkpoints.values.map(\.range.endSample).max() ?? 0
+        let screenEnd =
+            state.screenCheckpoints.values.flatMap { $0.values }.map(\.videoRange.endSample).max() ?? 0
+        let end = max(audioEnd, screenEnd)
         let committedAt = state.checkpoints.values.map(\.committedAt).max()
         let publishedCount = state.published.values.filter { isPublishedProductValid($0) }.count
         return LedgerProgressFacts(sampleEnd: end, committedAt: committedAt, publishedCount: publishedCount)

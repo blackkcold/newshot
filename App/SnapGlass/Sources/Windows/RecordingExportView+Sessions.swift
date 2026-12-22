@@ -57,7 +57,7 @@ extension RecordingExportView {
         }
     }
 
-    /// Interrupted sessions that still have media but no index entry.
+    /// Interrupted sessions, including pending segments of a partial recovery.
     @ViewBuilder
     var recoverableSection: some View {
         if !viewModel.recoverableRecordings.isEmpty || viewModel.isScanningRecoverable {
@@ -87,19 +87,24 @@ extension RecordingExportView {
         }
 
         if let notice = viewModel.recoveryNotice {
-            Label(recoveryNoticeText(notice), systemImage: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
-                .accessibilityElement(children: .combine)
-                .task {
-                    try? await Task.sleep(for: .seconds(5))
-                    viewModel.clearRecoveryNotice()
-                }
+            Label(
+                recoveryNoticeText(notice),
+                systemImage: notice == .partiallyRecovered ? "exclamationmark.circle" : "checkmark.circle.fill"
+            )
+            .font(.caption)
+            .foregroundStyle(notice == .partiallyRecovered ? Color.orange : Color.green)
+            .accessibilityElement(children: .combine)
+            .task(id: notice) {
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                viewModel.clearRecoveryNotice()
+            }
         }
     }
 
     func recoverableRow(_ recording: RecoverableRecording) -> some View {
-        let isBusy = viewModel.recoveringRecordingID != nil || viewModel.discardingRecordingID != nil
+        let isBusy =
+            viewModel.isExporting || viewModel.recoveringRecordingID != nil
+            || viewModel.discardingRecordingID != nil
         let isRecovering = viewModel.recoveringRecordingID == recording.id
         let isDiscarding = viewModel.discardingRecordingID == recording.id
         return VStack(alignment: .leading, spacing: 4) {
@@ -133,18 +138,25 @@ extension RecordingExportView {
                         .controlSize(.small)
                 }
                 Spacer(minLength: 2)
-                Button("Save to list") {
-                    Task { await viewModel.recoverRecording(recording.id) }
+                Button(recording.canDiscard ? LocalizedStringKey("Save to list") : LocalizedStringKey("Retry")) {
+                    Task { await viewModel.recoverRecording(recording) }
                 }
                 .disabled(isBusy)
                 .frame(minHeight: 24)
-                .accessibilityLabel(Text("Save to list"))
-                Button("Delete") {
-                    discardTarget = recording.id
+                if recording.canDiscard {
+                    Button("Delete") {
+                        discardTarget = recording
+                    }
+                    .disabled(isBusy)
+                    .frame(minHeight: 24)
+                    .accessibilityLabel(Text("Move incomplete recording to the Trash"))
                 }
-                .disabled(isBusy)
-                .frame(minHeight: 24)
-                .accessibilityLabel(Text("Move incomplete recording to the Trash"))
+            }
+            if !recording.canDiscard {
+                Text("Originals are protected. Retry to recover the remaining segments.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 6)
@@ -157,6 +169,8 @@ extension RecordingExportView {
         switch notice {
         case .recovered:
             AppLocalization.string("Recovered recording added to your list.")
+        case .partiallyRecovered:
+            AppLocalization.string("Part of this recording is in your library. You can retry the remaining segments.")
         case .discarded:
             AppLocalization.string("Recording moved to the Trash.")
         }

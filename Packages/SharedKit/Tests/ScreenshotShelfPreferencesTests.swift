@@ -1,3 +1,4 @@
+// swiftlint:disable type_body_length
 import Foundation
 import Testing
 
@@ -231,6 +232,365 @@ struct ScreenshotShelfPreferencesTests {
         #expect(try Data(contentsOf: existingFile) == Data("keep this recording".utf8))
     }
 
+    @Test func isolatedRecordingDestinationDefaultsToIsolatedMoviesDirectory() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let namespace = isolatedNamespace()
+        let moviesDirectory = syntheticMoviesDirectory
+        let expected =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass-com.example.variant", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == expected
+        )
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .audio,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == expected
+        )
+    }
+
+    @Test func isolatedRecordingDestinationIgnoresStoredLegacyDefaultOverride() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let namespace = isolatedNamespace()
+        let moviesDirectory = syntheticMoviesDirectory
+        let legacyDefault =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+        defaults.set(
+            legacyDefault.path,
+            forKey: PreferenceKeys.recordingScreenCustomOutputDirectory
+        )
+        defaults.set(
+            legacyDefault.path,
+            forKey: PreferenceKeys.recordingAudioCustomOutputDirectory
+        )
+        defaults.set(
+            "synthetic-volume-uuid",
+            forKey: PreferenceKeys.recordingScreenCustomOutputVolumeUUID
+        )
+        defaults.set(true, forKey: PreferenceKeys.recordingPerKindPreferencesSeeded)
+
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == nil
+        )
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .audio,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == nil
+        )
+        #expect(
+            RecordingDestinationPreferences.customDirectoryVolumeUUID(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == nil
+        )
+
+        let expected =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass-com.example.variant", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == expected
+        )
+    }
+
+    @Test func isolatedNamespaceDoesNotSeedOrScanLegacySharedOverride() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let namespace = isolatedNamespace()
+        let moviesDirectory = syntheticMoviesDirectory
+        let legacyDefault =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+        defaults.set(
+            legacyDefault.path,
+            forKey: PreferenceKeys.recordingCustomOutputDirectory
+        )
+
+        RecordingDestinationPreferences.seedLegacySharedValuesIfNeeded(
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace
+        )
+
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingScreenCustomOutputDirectory) == nil
+        )
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingAudioCustomOutputDirectory) == nil
+        )
+        #expect(defaults.bool(forKey: PreferenceKeys.recordingPerKindPreferencesSeeded))
+        #expect(
+            RecordingDestinationPreferences.knownDirectories(
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ).isEmpty
+        )
+    }
+
+    @Test func isolatedNamespaceKeepsExplicitCustomAndKnownDirectories() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let namespace = isolatedNamespace()
+        let moviesDirectory = syntheticMoviesDirectory
+        let legacyDefault =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+        let customDirectory = URL(
+            fileURLWithPath: "/Users/synthetic/Recordings",
+            isDirectory: true
+        )
+        let otherKnownDirectory = URL(
+            fileURLWithPath: "/Users/synthetic/Exports",
+            isDirectory: true
+        )
+        defaults.set(
+            customDirectory.path,
+            forKey: PreferenceKeys.recordingScreenCustomOutputDirectory
+        )
+        defaults.set(
+            [legacyDefault.path, otherKnownDirectory.path],
+            forKey: PreferenceKeys.recordingKnownOutputRoots
+        )
+
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == customDirectory.standardizedFileURL
+        )
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == customDirectory.standardizedFileURL
+        )
+        #expect(
+            RecordingDestinationPreferences.knownDirectories(
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == [otherKnownDirectory.standardizedFileURL]
+        )
+    }
+
+    @Test func isolatedNamespaceBlocksLegacyPathMatchingCaseWithoutOverwritingPreference() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let namespace = isolatedNamespace()
+        let moviesDirectory = syntheticMoviesDirectory
+        let validDirectory = URL(
+            fileURLWithPath: "/Users/synthetic/Recordings",
+            isDirectory: true
+        )
+        let blockedDirectory = URL(
+            fileURLWithPath: "/users/SYNTHETIC/movies/SNAPGLASS/Recordings",
+            isDirectory: true
+        )
+        defaults.set(
+            validDirectory.path,
+            forKey: PreferenceKeys.recordingScreenCustomOutputDirectory
+        )
+        defaults.set(
+            "synthetic-existing-volume",
+            forKey: PreferenceKeys.recordingScreenCustomOutputVolumeUUID
+        )
+
+        RecordingDestinationPreferences.setCustomDirectory(
+            blockedDirectory,
+            for: .screen,
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace
+        )
+
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingScreenCustomOutputDirectory)
+                == validDirectory.path
+        )
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingScreenCustomOutputVolumeUUID)
+                == "synthetic-existing-volume"
+        )
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == validDirectory.standardizedFileURL
+        )
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == validDirectory.standardizedFileURL
+        )
+    }
+
+    @Test func isolatedNamespaceBlocksSymlinkToLegacyRootWithoutOverwritingPreference() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "RecordingDestinationPreferencesTests-\(UUID().uuidString)",
+                isDirectory: true
+            )
+        defer { try? FileManager.default.removeItem(at: root) }
+        let moviesDirectory = root.appendingPathComponent("Movies", isDirectory: true)
+        let legacyRoot = moviesDirectory.appendingPathComponent("SnapGlass", isDirectory: true)
+        let legacyRecordings =
+            legacyRoot
+            .appendingPathComponent("Recordings", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: legacyRecordings,
+            withIntermediateDirectories: true
+        )
+        let legacyLink = root.appendingPathComponent("LegacyLink", isDirectory: true)
+        try FileManager.default.createSymbolicLink(
+            at: legacyLink,
+            withDestinationURL: legacyRoot
+        )
+        let linkedDirectory = legacyLink.appendingPathComponent("Recordings", isDirectory: true)
+        let namespace = isolatedNamespace()
+        let validDirectory = URL(
+            fileURLWithPath: "/Users/synthetic/Recordings",
+            isDirectory: true
+        )
+        defaults.set(
+            validDirectory.path,
+            forKey: PreferenceKeys.recordingScreenCustomOutputDirectory
+        )
+        defaults.set(
+            "synthetic-existing-volume",
+            forKey: PreferenceKeys.recordingScreenCustomOutputVolumeUUID
+        )
+
+        RecordingDestinationPreferences.setCustomDirectory(
+            linkedDirectory,
+            for: .screen,
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace
+        )
+
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingScreenCustomOutputDirectory)
+                == validDirectory.path
+        )
+        #expect(
+            defaults.string(forKey: PreferenceKeys.recordingScreenCustomOutputVolumeUUID)
+                == "synthetic-existing-volume"
+        )
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == validDirectory.standardizedFileURL
+        )
+
+        let (blockedDefaults, blockedSuiteName) = try makeDefaults()
+        defer { blockedDefaults.removePersistentDomain(forName: blockedSuiteName) }
+        blockedDefaults.set(
+            linkedDirectory.path,
+            forKey: PreferenceKeys.recordingScreenCustomOutputDirectory
+        )
+        blockedDefaults.set(true, forKey: PreferenceKeys.recordingPerKindPreferencesSeeded)
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: blockedDefaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace
+            ) == nil
+        )
+    }
+
+    @Test func legacyNamespaceStillHonorsExplicitLegacyRecordingDirectory() throws {
+        let (defaults, suiteName) = try makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let moviesDirectory = syntheticMoviesDirectory
+        let legacyDefault =
+            moviesDirectory
+            .appendingPathComponent("SnapGlass", isDirectory: true)
+            .appendingPathComponent("Recordings", isDirectory: true)
+
+        RecordingDestinationPreferences.setCustomDirectory(
+            legacyDefault,
+            for: .screen,
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: .legacy
+        )
+
+        #expect(
+            RecordingDestinationPreferences.customDirectory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: .legacy
+            ) == legacyDefault.standardizedFileURL
+        )
+        #expect(
+            RecordingDestinationPreferences.directory(
+                for: .screen,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: .legacy
+            ) == legacyDefault.standardizedFileURL
+        )
+    }
+
+    private var syntheticMoviesDirectory: URL {
+        URL(fileURLWithPath: "/Users/synthetic/Movies", isDirectory: true)
+    }
+
+    private func isolatedNamespace() -> ProductPaths.StorageNamespace {
+        ProductPaths.storageNamespace(
+            isolationEnabled: true,
+            bundleIdentifier: "com.example.variant"
+        )
+    }
+
     private func makeDefaults() throws -> (UserDefaults, String) {
         let suiteName = "ScreenshotShelfPreferencesTests-\(UUID().uuidString)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
@@ -239,3 +599,4 @@ struct ScreenshotShelfPreferencesTests {
         return (defaults, suiteName)
     }
 }
+// swiftlint:enable type_body_length

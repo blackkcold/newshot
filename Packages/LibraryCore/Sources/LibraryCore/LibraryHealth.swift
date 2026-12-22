@@ -382,7 +382,7 @@ public struct LibraryHealthService: Sendable {
     ///
     /// Both the plain user folder and the sandbox container are checked; a
     /// folder only appears in the report when it still holds `History` or
-    /// `Library` data.
+    /// `Library` data. Isolated storage namespaces return no legacy candidates.
     ///
     /// - Parameter fileManager: File manager used to locate the home folder.
     /// - Returns: Candidate folders, including the canonical one so the caller
@@ -390,13 +390,23 @@ public struct LibraryHealthService: Sendable {
     public static func defaultLegacySupportPaths(
         fileManager: FileManager = .default
     ) -> [URL] {
-        let home = fileManager.homeDirectoryForCurrentUser
+        defaultLegacySupportPaths(
+            homeDirectory: fileManager.homeDirectoryForCurrentUser,
+            isolationEnabled: ProductPaths.currentStorageNamespace.isIsolated
+        )
+    }
+
+    static func defaultLegacySupportPaths(
+        homeDirectory: URL,
+        isolationEnabled: Bool
+    ) -> [URL] {
+        guard !isolationEnabled else { return [] }
         let applicationSupport =
-            home
+            homeDirectory
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
         let containerSupport =
-            home
+            homeDirectory
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Containers", isDirectory: true)
             .appendingPathComponent("com.snapglass.app", isDirectory: true)

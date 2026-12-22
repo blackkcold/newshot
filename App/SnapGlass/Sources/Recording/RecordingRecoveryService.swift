@@ -21,14 +21,16 @@ actor RecordingRecoveryService {
         case journalUnreadable
         /// The session has no media this build can reference in place.
         case noUsableMedia
-        /// Segment index 0 is already published or publishing.
+        /// The requested segment index is already published or publishing.
         case segmentConflict
         /// Moving the folder to the Trash failed.
         case discardFailed
     }
 
     private let logger = Logger(subsystem: "com.snapglass", category: "recording.recovery")
-    private var scanRoots: [RecordingExportRoot] = []
+    // Adoption suspends while reading media. Don't let a second window move
+    // the folder or open a second writable ledger during those suspension points.
+    private var recoveringDirectories: Set<URL> = []
 
     /// Scans every configured root and merges duplicate session IDs.
     ///
@@ -37,25 +39,17 @@ actor RecordingRecoveryService {
     @discardableResult
     func scan(roots: [RecordingExportRoot]? = nil) async -> [RecoverableRecording] {
         let roots = roots ?? RecordingExportRoots.current(in: .standard)
-        scanRoots = roots
-        var byID: [UUID: (recording: RecoverableRecording, root: RecordingExportRoot)] = [:]
+        var byID: [UUID: RecoverableRecording] = [:]
         for root in roots where isDirectory(root.root) {
             // The catalog builds its own file manager, so no non-Sendable value
             // crosses the actor boundary here.
             let found = await RecordingRecoveryCatalog.scan(recordingRoot: root.root)
             for recording in found {
-                if let existing = byID[recording.id] {
-                    // The same session can exist in two configured folders.
-                    if recording.createdAt > existing.recording.createdAt {
-                        byID[recording.id] = (recording, root)
-                    }
-                } else {
-                    byID[recording.id] = (recording, root)
-                }
+                if let existing = byID[recording.id], existing.createdAt >= recording.createdAt { continue }
+                byID[recording.id] = recording
             }
         }
         let merged: [RecoverableRecording] = byID.values
-            .map { $0.recording }
             .sorted { lhs, rhs in
                 if lhs.createdAt == rhs.createdAt {
                     return lhs.id.uuidString < rhs.id.uuidString
@@ -68,8 +62,7 @@ actor RecordingRecoveryService {
 
     /// Adopts one interrupted session into the index of its own root.
     ///
-    /// The session folder is kept exactly where it is: a failure leaves both the
-    /// media and the journal untouched.
+    /// The original media stays in place. A retry reuses any segments already journaled.
     ///
     /// - Parameter recording: Session chosen by the user.
     /// - Returns: The session record the list will now show.
@@ -78,15 +71,38 @@ actor RecordingRecoveryService {
     ///   ``ServiceError/noUsableMedia``, or ``ServiceError/segmentConflict``) when
     ///   the journal cannot be replayed or its media cannot be referenced.
     func recover(_ recording: RecoverableRecording) async throws -> RecordingSessionRecord {
-        let root = try resolveRoot(for: recording)
+        try await recoverWithOutcome(recording).record
+    }
+
+    /// Adopts every readable committed range and reports whether work remains.
+    ///
+    /// A partial result keeps the original session folder and the unprocessed
+    /// media discoverable; the caller keeps the recoverable row so the user can
+    /// retry instead of being told the whole recording was recovered.
+    ///
+    /// - Parameter recording: Session chosen by the user.
+    /// - Returns: The projected record, newly recovered segment count, and remaining media.
+    /// - Throws: The same mapped failures as ``recover(_:)``.
+    @discardableResult
+    func recoverWithOutcome(_ recording: RecoverableRecording) async throws -> RecordingRecoveryOutcome {
+        guard let directory = RecordingRecoveryCatalog.verifiedSessionDirectory(for: recording),
+            recoveringDirectories.insert(directory).inserted
+        else { throw ServiceError.sessionUnavailable }
+        defer { recoveringDirectories.remove(directory) }
+        let root = RecordingExportRoot(
+            kind: recording.kind == .audio ? .audio : .screen,
+            root: directory.deletingLastPathComponent().deletingLastPathComponent()
+        )
         do {
-            let record = try await RecordingRecoveryAdoption.adopt(
+            let outcome = try await RecordingRecoveryAdoption.adoptWithOutcome(
                 recording,
                 recordingRoot: root.root,
                 indexURL: root.indexURL
             )
             logger.notice("recovery adopted session \(recording.id.uuidString, privacy: .public)")
-            return record
+            logger.notice("recovery outcome segments=\(outcome.recoveredSegmentCount, privacy: .public)")
+            logger.notice("recovery outcome remaining=\(outcome.hasUnprocessedMedia, privacy: .public)")
+            return outcome
         } catch let error as RecordingRecoveryAdoptionError {
             logger.error("recovery adopt failed: \(String(describing: error), privacy: .public)")
             throw Self.map(error)
@@ -105,9 +121,9 @@ actor RecordingRecoveryService {
     ///   gone, and ``ServiceError/discardFailed`` when the folder cannot be moved
     ///   to the Trash.
     func discard(_ recording: RecoverableRecording) async throws {
-        let root = try resolveRoot(for: recording)
-        let directory = Self.sessionDirectory(recording: recording, root: root)
-        guard isDirectory(directory) else { throw ServiceError.sessionUnavailable }
+        guard let directory = RecordingRecoveryCatalog.verifiedSessionDirectory(for: recording, forDiscard: true),
+            !recoveringDirectories.contains(directory)
+        else { throw ServiceError.sessionUnavailable }
         do {
             try FileManager.default.trashItem(at: directory, resultingItemURL: nil)
         } catch {
@@ -115,44 +131,6 @@ actor RecordingRecoveryService {
             throw ServiceError.discardFailed
         }
         logger.notice("recovery moved session \(recording.id.uuidString, privacy: .public) to the Trash")
-    }
-
-    // MARK: Roots
-
-    private func resolveRoot(for recording: RecoverableRecording) throws -> RecordingExportRoot {
-        for root in scanRoots {
-            let directory = Self.sessionDirectory(recording: recording, root: root)
-            if isDirectory(directory) { return root }
-        }
-        // Fall back to the root implied by the scanned media path, so a recovery
-        // still works when the folder list changed between scan and action.
-        if let material = recording.materials.first {
-            let sessionsDirectory =
-                material
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-            if sessionsDirectory.lastPathComponent == ProductPaths.sessionsDirectoryName {
-                let kind: RecordingKind = recording.kind == .audio ? .audio : .screen
-                let root = RecordingExportRoot(
-                    kind: kind,
-                    root: sessionsDirectory.deletingLastPathComponent()
-                )
-                if isDirectory(Self.sessionDirectory(recording: recording, root: root)) {
-                    return root
-                }
-            }
-        }
-        throw ServiceError.sessionUnavailable
-    }
-
-    private static func sessionDirectory(
-        recording: RecoverableRecording,
-        root: RecordingExportRoot
-    ) -> URL {
-        root.root
-            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
-            .appendingPathComponent(recording.id.uuidString.lowercased(), isDirectory: true)
     }
 
     private func isDirectory(_ url: URL) -> Bool {

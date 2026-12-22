@@ -32,6 +32,8 @@ enum RecordingExportViewMessage: Sendable, Equatable {
 enum RecordingRecoveryNotice: Sendable, Equatable {
     /// The session was adopted and now appears in the normal list.
     case recovered
+    /// The usable segments are in the list; the remaining ones can be retried.
+    case partiallyRecovered
     /// The session folder was moved to the Trash.
     case discarded
 }
@@ -57,7 +59,7 @@ final class RecordingExportViewModel: ObservableObject {
     @Published var previewSegmentID: UUID?
     @Published var message: RecordingExportViewMessage?
     @Published var succeededOutputURL: URL?
-    /// Interrupted sessions that still have media but no published entry.
+    /// Interrupted sessions, including unfinished parts of a published recording.
     @Published var recoverableRecordings: [RecoverableRecording] = []
     /// Whether a recovery scan is running.
     @Published var isScanningRecoverable = false

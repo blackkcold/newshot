@@ -1075,6 +1075,9 @@
 "Checking for unfinished recordings…" = "未完了の録音を確認しています…";
 "Could not check for unfinished recordings." = "未完了の録音を確認できませんでした。";
 "Could not save this recording. The original folder was kept." = "この録音を保存できませんでした。元のフォルダは保持されています。";
+"Part of this recording is in your library. You can retry the remaining segments." = "一部をライブラリに保存しました。残りの区間は復元を再試行できます。";
+"Originals are protected. Retry to recover the remaining segments." = "元のファイルは保護されています。残りの区間の復元を再試行できます。";
+"Recording kept. Check for unfinished segments and refresh the library before deleting." = "元のファイルを残しました。未完了の区間を確認し、ライブラリを更新してから削除してください。";
 "Could not move this recording to the Trash. The recording was kept." = "この録音をゴミ箱に移動できませんでした。録音は保持されています。";
 "Checks for unfinished recordings at launch" = "起動時に未完了の録音を確認";
 
