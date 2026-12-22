@@ -1075,6 +1075,9 @@
 "Checking for unfinished recordings…" = "正在检查未完成的录制…";
 "Could not check for unfinished recordings." = "无法检查未完成的录制。";
 "Could not save this recording. The original folder was kept." = "无法保存这个录制，原始文件夹已保留。";
+"Part of this recording is in your library. You can retry the remaining segments." = "部分片段已存入资料库，其余片段可重试恢复。";
+"Originals are protected. Retry to recover the remaining segments." = "原件已受保护，可重试恢复剩余片段。";
+"Recording kept. Check for unfinished segments and refresh the library before deleting." = "已保留录制。请检查未完成的片段，刷新资料库后再删除。";
 "Could not move this recording to the Trash. The recording was kept." = "无法将这个录制移到废纸篓，录制已保留。";
 "Checks for unfinished recordings at launch" = "启动时检查未完成的录制";
 

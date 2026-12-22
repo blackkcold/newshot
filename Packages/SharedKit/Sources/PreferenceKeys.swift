@@ -1,3 +1,4 @@
+// swiftlint:disable file_length
 import Foundation
 
 /// UserDefaults keys shared by the app and feature modules.
@@ -370,21 +371,23 @@ public enum RecordingDestinationPreferences {
 
     /// Returns the selected destination for `kind`, defaulting to `Movies/SnapGlass/Recordings`.
     ///
+    /// In an isolated storage namespace, stored paths inside the legacy
+    /// `Movies/SnapGlass` tree are ignored; explicit destinations elsewhere remain honored.
     /// This lookup never creates the directory.
-    ///
-    /// - Parameters:
-    ///   - kind: The recording kind whose destination should be read.
-    ///   - defaults: Defaults store containing the optional custom directory.
-    ///   - moviesDirectory: Optional Movies-directory override, primarily for tests.
-    ///   - fileManager: File manager used to locate the user's Movies directory.
-    /// - Returns: The custom or default directory, or `nil` if Movies cannot be resolved.
     public static func directory(
         for kind: RecordingOutputKind = .screen,
         in defaults: UserDefaults = .standard,
         moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
         fileManager: FileManager = .default
     ) -> URL? {
-        if let customDirectory = customDirectory(for: kind, in: defaults) {
+        if let customDirectory = customDirectory(
+            for: kind,
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        ) {
             return customDirectory
         }
         guard
@@ -395,7 +398,7 @@ public enum RecordingDestinationPreferences {
         }
         return
             moviesDirectory
-            .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
+            .appendingPathComponent(namespace.recordingsDirectoryName, isDirectory: true)
             .appendingPathComponent("Recordings", isDirectory: true)
     }
 
@@ -404,32 +407,66 @@ public enum RecordingDestinationPreferences {
     /// Before the one-time seed has run, the legacy shared key is still read so an
     /// upgraded user's existing folder is found. Once the marker exists, a missing
     /// per-kind key means the user reset it (or never chose one) and the legacy key
-    /// is never consulted again.
+    /// is never consulted again. Isolated namespaces ignore legacy-tree paths.
     public static func customDirectory(
         for kind: RecordingOutputKind = .screen,
-        in defaults: UserDefaults = .standard
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
     ) -> URL? {
         if let path = defaults.string(forKey: customDirectoryKey(for: kind)), !path.isEmpty {
-            return URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+            let directory = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+            return isBlockedLegacyPath(
+                directory,
+                namespace: namespace,
+                moviesDirectory: moviesDirectory,
+                fileManager: fileManager
+            ) ? nil : directory
         }
         guard defaults.object(forKey: PreferenceKeys.recordingPerKindPreferencesSeeded) == nil else {
             return nil
         }
-        return legacyCustomDirectory(in: defaults)
+        guard let legacyDirectory = legacyCustomDirectory(in: defaults) else { return nil }
+        return isBlockedLegacyPath(
+            legacyDirectory,
+            namespace: namespace,
+            moviesDirectory: moviesDirectory,
+            fileManager: fileManager
+        ) ? nil : legacyDirectory
     }
 
     /// Remembers a user-selected directory without creating it or moving files.
     ///
     /// Also records the folder for export-window discovery, including after it is
-    /// later changed or reset.
+    /// later changed or reset. Isolated namespaces ignore blocked legacy paths
+    /// without overwriting an existing valid preference.
     public static func setCustomDirectory(
         _ directory: URL,
         for kind: RecordingOutputKind = .screen,
-        in defaults: UserDefaults = .standard
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
     ) {
         guard directory.isFileURL else { return }
-        seedLegacySharedValuesIfNeeded(in: defaults)
         let standardized = directory.standardizedFileURL
+        guard
+            !isBlockedLegacyPath(
+                standardized,
+                namespace: namespace,
+                moviesDirectory: moviesDirectory,
+                fileManager: fileManager
+            )
+        else {
+            return
+        }
+        seedLegacySharedValuesIfNeeded(
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        )
         defaults.set(standardized.path, forKey: customDirectoryKey(for: kind))
         let volumeKey = customDirectoryVolumeUUIDKey(for: kind)
         if let volumeUUID = RecordingVolumeIdentityPolicy.volumeUUIDString(for: standardized),
@@ -441,20 +478,41 @@ public enum RecordingDestinationPreferences {
             // must not capture the current (system) UUID and bypass the guard.
             defaults.removeObject(forKey: volumeKey)
         }
-        rememberDirectory(standardized, in: defaults)
+        rememberDirectory(
+            standardized,
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        )
     }
 
     /// Returns the persistent volume UUID captured when the custom folder was chosen.
     ///
     /// `nil` means the setting predates UUID capture, the volume does not report a
-    /// persistent UUID, or the custom folder is not currently set. Callers must not
-    /// treat a missing value as a mismatch.
+    /// persistent UUID, the custom folder is not currently set, or an isolated
+    /// namespace ignores a legacy stored path. Callers must not treat a missing
+    /// value as a mismatch.
     public static func customDirectoryVolumeUUID(
         for kind: RecordingOutputKind = .screen,
-        in defaults: UserDefaults = .standard
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
     ) -> String? {
         let pathKey = customDirectoryKey(for: kind)
         guard let path = defaults.string(forKey: pathKey), !path.isEmpty else {
+            return nil
+        }
+        let directory = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        guard
+            !isBlockedLegacyPath(
+                directory,
+                namespace: namespace,
+                moviesDirectory: moviesDirectory,
+                fileManager: fileManager
+            )
+        else {
             return nil
         }
         guard let value = defaults.string(forKey: customDirectoryVolumeUUIDKey(for: kind)),
@@ -471,9 +529,17 @@ public enum RecordingDestinationPreferences {
     /// visible; the legacy keys are never removed.
     public static func reset(
         for kind: RecordingOutputKind = .screen,
-        in defaults: UserDefaults = .standard
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
     ) {
-        seedLegacySharedValuesIfNeeded(in: defaults)
+        seedLegacySharedValuesIfNeeded(
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        )
         defaults.removeObject(forKey: customDirectoryKey(for: kind))
         defaults.removeObject(forKey: customDirectoryVolumeUUIDKey(for: kind))
     }
@@ -482,19 +548,40 @@ public enum RecordingDestinationPreferences {
     ///
     /// New values already present are never overwritten. The marker is written
     /// last, after every value has been computed and applied. Legacy keys are
-    /// retained for upgrade discovery.
-    public static func seedLegacySharedValuesIfNeeded(in defaults: UserDefaults = .standard) {
+    /// retained for upgrade discovery; isolated namespaces skip blocked legacy paths.
+    public static func seedLegacySharedValuesIfNeeded(
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
+    ) {
         guard defaults.object(forKey: PreferenceKeys.recordingPerKindPreferencesSeeded) == nil else {
             return
         }
 
         var pending: [String: Any] = [:]
-        let legacyPath = legacyCustomDirectoryPath(in: defaults)
-        if let legacyPath {
+        let rawLegacyPath = legacyCustomDirectoryPath(in: defaults)
+        let legacyDirectory = rawLegacyPath.map {
+            URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL
+        }
+        let acceptedLegacyPath: String?
+        if let rawLegacyPath, let legacyDirectory,
+            !isBlockedLegacyPath(
+                legacyDirectory,
+                namespace: namespace,
+                moviesDirectory: moviesDirectory,
+                fileManager: fileManager
+            )
+        {
+            acceptedLegacyPath = rawLegacyPath
+        } else {
+            acceptedLegacyPath = nil
+        }
+        if let acceptedLegacyPath {
             for kind in RecordingOutputKind.allCases {
                 let key = customDirectoryKey(for: kind)
                 if defaults.object(forKey: key) == nil {
-                    pending[key] = legacyPath
+                    pending[key] = acceptedLegacyPath
                 }
             }
         }
@@ -508,10 +595,13 @@ public enum RecordingDestinationPreferences {
         for (key, value) in pending {
             defaults.set(value, forKey: key)
         }
-        if let legacyPath {
+        if let legacyDirectory, acceptedLegacyPath != nil {
             rememberDirectory(
-                URL(fileURLWithPath: legacyPath, isDirectory: true).standardizedFileURL,
-                in: defaults
+                legacyDirectory,
+                in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace,
+                fileManager: fileManager
             )
         }
         defaults.set(true, forKey: PreferenceKeys.recordingPerKindPreferencesSeeded)
@@ -522,12 +612,29 @@ public enum RecordingDestinationPreferences {
     /// Includes previously used folders and the legacy shared custom folder, even
     /// after the user changes or resets the current destination. This list is for
     /// discovery only; it never changes where new recordings are written.
-    public static func knownDirectories(in defaults: UserDefaults = .standard) -> [URL] {
+    /// Isolated namespaces exclude paths inside the legacy `Movies/SnapGlass` tree.
+    public static func knownDirectories(
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
+    ) -> [URL] {
         var standardizedPaths: [String] = []
 
         func append(_ path: String?) {
             guard let path, !path.isEmpty else { return }
-            let standardized = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL.path
+            let standardizedURL = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+            guard
+                !isBlockedLegacyPath(
+                    standardizedURL,
+                    namespace: namespace,
+                    moviesDirectory: moviesDirectory,
+                    fileManager: fileManager
+                )
+            else {
+                return
+            }
+            let standardized = standardizedURL.path
             guard !standardizedPaths.contains(standardized) else { return }
             standardizedPaths.append(standardized)
         }
@@ -540,9 +647,26 @@ public enum RecordingDestinationPreferences {
     }
 
     /// Records a folder for export-window discovery without creating it.
-    public static func rememberDirectory(_ directory: URL, in defaults: UserDefaults = .standard) {
+    public static func rememberDirectory(
+        _ directory: URL,
+        in defaults: UserDefaults = .standard,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        fileManager: FileManager = .default
+    ) {
         guard directory.isFileURL else { return }
-        let path = directory.standardizedFileURL.path
+        let standardized = directory.standardizedFileURL
+        guard
+            !isBlockedLegacyPath(
+                standardized,
+                namespace: namespace,
+                moviesDirectory: moviesDirectory,
+                fileManager: fileManager
+            )
+        else {
+            return
+        }
+        let path = standardized.path
         var paths = (defaults.stringArray(forKey: PreferenceKeys.recordingKnownOutputRoots) ?? [])
             .filter { !$0.isEmpty && $0 != path }
         paths.insert(path, at: 0)
@@ -566,6 +690,65 @@ public enum RecordingDestinationPreferences {
             !path.isEmpty
         else {
             return nil
+        }
+        return path
+    }
+
+    private static func isBlockedLegacyPath(
+        _ url: URL,
+        namespace: ProductPaths.StorageNamespace,
+        moviesDirectory: URL?,
+        fileManager: FileManager
+    ) -> Bool {
+        guard namespace.isIsolated else { return false }
+        let movies =
+            moviesDirectory
+            ?? fileManager.urls(for: .moviesDirectory, in: .userDomainMask).first
+            ?? fileManager.homeDirectoryForCurrentUser
+            .appendingPathComponent("Movies", isDirectory: true)
+        let legacyRoot =
+            movies
+            .appendingPathComponent(
+                ProductPaths.StorageNamespace.legacy.recordingsDirectoryName,
+                isDirectory: true
+            )
+            .standardizedFileURL
+        let candidate = url.standardizedFileURL
+        let resolvedCandidate = resolvedPath(for: candidate, fileManager: fileManager)
+        let resolvedLegacyRoot = resolvedPath(for: legacyRoot, fileManager: fileManager)
+        for (candidateURL, legacyURL) in [
+            (candidate, legacyRoot),
+            (resolvedCandidate, legacyRoot),
+            (candidate, resolvedLegacyRoot),
+            (resolvedCandidate, resolvedLegacyRoot),
+        ] {
+            let candidatePath = normalizedPath(candidateURL)
+            let legacyPath = normalizedPath(legacyURL)
+            if candidatePath == legacyPath || candidatePath.hasPrefix(legacyPath + "/") {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func resolvedPath(for url: URL, fileManager: FileManager) -> URL {
+        var probe = url.standardizedFileURL
+        var suffix: [String] = []
+        while !fileManager.fileExists(atPath: probe.path), probe.path != "/" {
+            suffix.insert(probe.lastPathComponent, at: 0)
+            probe.deleteLastPathComponent()
+        }
+        var resolved = probe.resolvingSymlinksInPath()
+        for component in suffix {
+            resolved.appendPathComponent(component)
+        }
+        return resolved.standardizedFileURL
+    }
+
+    private static func normalizedPath(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path.lowercased()
+        if path.count > 1, path.hasSuffix("/") {
+            return String(path.dropLast())
         }
         return path
     }
@@ -763,3 +946,4 @@ public enum CaptureOverlayMode: String, CaseIterable, Sendable {
     /// Display the frame captured immediately before the overlay appeared.
     case snapshot
 }
+// swiftlint:enable file_length

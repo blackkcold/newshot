@@ -7,7 +7,7 @@ struct RecordingExportView: View {
     @ObservedObject var viewModel: RecordingExportViewModel
     @State var trimTarget: RecordingExportTrimTarget?
     /// Session waiting for the delete confirmation.
-    @State var discardTarget: UUID?
+    @State var discardTarget: RecoverableRecording?
 
     var body: some View {
         ScrollView {
@@ -48,10 +48,10 @@ struct RecordingExportView: View {
             ),
             titleVisibility: .visible
         ) {
-            if let sessionID = discardTarget {
+            if let recording = discardTarget {
                 Button("Delete", role: .destructive) {
                     discardTarget = nil
-                    Task { await viewModel.discardRecording(sessionID) }
+                    Task { await viewModel.discardRecording(recording) }
                 }
             }
             Button("Cancel", role: .cancel) { discardTarget = nil }

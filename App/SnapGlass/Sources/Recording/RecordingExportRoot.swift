@@ -15,7 +15,13 @@ struct RecordingExportRoot: Sendable, Hashable {
     /// about a missing folder that is actually configured now.
     let isCurrent: Bool
 
-    init(kind: RecordingKind, root: URL, indexURL: URL? = nil, isCurrent: Bool = true) {
+    init(
+        kind: RecordingKind,
+        root: URL,
+        indexURL: URL? = nil,
+        isCurrent: Bool = true,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace
+    ) {
         let standardizedRoot = root.standardizedFileURL
         self.kind = kind
         self.root = standardizedRoot
@@ -23,7 +29,7 @@ struct RecordingExportRoot: Sendable, Hashable {
         self.indexURL =
             indexURL?.standardizedFileURL
             ?? standardizedRoot
-            .appendingPathComponent(ProductPaths.sessionsDirectoryName, isDirectory: true)
+            .appendingPathComponent(namespace.sessionsDirectoryName, isDirectory: true)
             .appendingPathComponent("recording-index.json")
     }
 }
@@ -36,15 +42,23 @@ enum RecordingExportRoots {
     /// the next recording is written. Duplicate standardized paths are scanned once.
     static func current(
         in defaults: UserDefaults = .standard,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        moviesDirectory: URL? = nil,
+        namespace: ProductPaths.StorageNamespace = ProductPaths.currentStorageNamespace,
+        agentRoot: URL? = AgentIsolation.recordingRoot()
     ) -> [RecordingExportRoot] {
         // The agent channel never scans or writes the user's library: every
         // export/scan path resolves the isolated root instead.
-        if let agentRoot = AgentIsolation.recordingRoot() {
-            return [RecordingExportRoot(kind: .screen, root: agentRoot)]
+        if let agentRoot {
+            return [RecordingExportRoot(kind: .screen, root: agentRoot, namespace: namespace)]
         }
 
-        RecordingDestinationPreferences.seedLegacySharedValuesIfNeeded(in: defaults)
+        RecordingDestinationPreferences.seedLegacySharedValuesIfNeeded(
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        )
 
         var roots: [RecordingExportRoot] = []
         var seenPaths = Set<String>()
@@ -53,7 +67,14 @@ enum RecordingExportRoots {
             guard let directory else { return }
             let standardized = directory.standardizedFileURL
             guard seenPaths.insert(standardized.path).inserted else { return }
-            roots.append(RecordingExportRoot(kind: kind, root: standardized, isCurrent: isCurrent))
+            roots.append(
+                RecordingExportRoot(
+                    kind: kind,
+                    root: standardized,
+                    isCurrent: isCurrent,
+                    namespace: namespace
+                )
+            )
         }
 
         // Screen first so a shared folder keeps the plan's single `.screen` label.
@@ -62,6 +83,8 @@ enum RecordingExportRoots {
             directory: RecordingDestinationPreferences.directory(
                 for: .screen,
                 in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace,
                 fileManager: fileManager
             )
         )
@@ -70,19 +93,36 @@ enum RecordingExportRoots {
             directory: RecordingDestinationPreferences.directory(
                 for: .audio,
                 in: defaults,
+                moviesDirectory: moviesDirectory,
+                namespace: namespace,
                 fileManager: fileManager
             )
         )
-        for directory in RecordingDestinationPreferences.knownDirectories(in: defaults) {
+        for directory in RecordingDestinationPreferences.knownDirectories(
+            in: defaults,
+            moviesDirectory: moviesDirectory,
+            namespace: namespace,
+            fileManager: fileManager
+        ) {
             append(kind: .screen, directory: directory, isCurrent: false)
         }
 
         if roots.isEmpty {
-            let fallback = fileManager.homeDirectoryForCurrentUser
+            let resolvedMoviesDirectory =
+                moviesDirectory
+                ?? fileManager.homeDirectoryForCurrentUser
                 .appendingPathComponent("Movies", isDirectory: true)
-                .appendingPathComponent(ProductPaths.recordingsDirectoryName, isDirectory: true)
+            let fallback =
+                resolvedMoviesDirectory
+                .appendingPathComponent(namespace.recordingsDirectoryName, isDirectory: true)
                 .appendingPathComponent("Recordings", isDirectory: true)
-            roots.append(RecordingExportRoot(kind: .screen, root: fallback))
+            roots.append(
+                RecordingExportRoot(
+                    kind: .screen,
+                    root: fallback,
+                    namespace: namespace
+                )
+            )
         }
         return roots
     }

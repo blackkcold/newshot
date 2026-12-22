@@ -488,12 +488,12 @@ enum FlowGroupJ {
 
         let expired = PlusCapabilityStatus(state: .locked, reason: .offlineExpired)
         recorder.check(
-            "离线宽限到期锁定映射专用状态且不允许选择引擎",
+            "只有设置显示离线到期原因，其他界面显示通用锁定信息",
             TableAutomationSettingsStatus.resolve(status: expired, now: now)
                 == .lockedOfflineExpired
                 && !TableAutomationSettingsStatus.resolve(status: expired, now: now).isAuthorized
                 && TableAutomationCopy.lockedMessageKey(for: expired)
-                    == "The offline grace period has ended. Reconnect to restore table automation."
+                    == "Table automation is currently locked."
         )
         let lockedOffline = PlusCapabilityStatus(
             state: .locked,

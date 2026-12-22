@@ -43,9 +43,6 @@ public actor LanguagePackDownloader {
     /// GitHub 语言数据仓库 URL。
     private let tessdataRepo = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main"
 
-    /// 语言数据目录的子路径（相对于 Application Support 目录）。
-    private static let tessdataSubpath = "\(ProductPaths.applicationSupportDirectoryName)/tessdata"
-
     /// 支持的 Tesseract 语言代码及其显示名称。
     ///
     /// 来源: 设计文档 7.1++ 节，首版支持 eng, chi_sim, chi_tra, jpn, kor。
@@ -364,8 +361,7 @@ public actor LanguagePackDownloader {
     ///
     /// - Returns: tessdata 目录的 URL。
     public static nonisolated func tessdataDirectory() -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return appSupport.appendingPathComponent(tessdataSubpath)
+        URL.appSupportDirectory.appendingPathComponent("tessdata", isDirectory: true)
     }
 
     // MARK: - 私有方法

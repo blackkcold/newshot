@@ -259,11 +259,6 @@ final class TesseractOCREngine: OCRProtocol, @unchecked Sendable {
     private let logHandlerLock = NSLock()
     private let languageDataPath: URL
 
-    // MARK: - 常量
-
-    /// Tesseract 语言数据目录的子路径（相对于 Application Support 目录）。
-    private static let tessdataSubpath = "\(ProductPaths.applicationSupportDirectoryName)/tessdata"
-
     // MARK: - 初始化
 
     init(languageDataPath: URL? = nil) {
@@ -421,8 +416,7 @@ final class TesseractOCREngine: OCRProtocol, @unchecked Sendable {
     ///
     /// - Returns: tessdata 目录的 URL。
     static func tessdataDirectory() -> URL {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return appSupport.appendingPathComponent(tessdataSubpath)
+        URL.appSupportDirectory.appendingPathComponent("tessdata", isDirectory: true)
     }
 
     /// 将 CGImage 转换为 RGBA 像素数据。

@@ -5,26 +5,44 @@ import SharedKit
 // MARK: - HistoryProtocol Implementation
 
 extension HistoryActor {
-    /// Persists an entry and its media, evicting older entries when the store is full.
+    /// Persists an entry, evicting an older entry only after the new entry commits.
     ///
     /// The metadata is encrypted into the entries directory, the source image is
     /// copied into encrypted image storage, and the thumbnail is copied unencrypted.
-    /// Saving an existing identifier replaces that entry. Files created by a failed
-    /// call are removed before the error is thrown, and the in-memory index keeps its
-    /// previous state. A successful save posts ``HistoryActor/imagesDidChange`` and
-    /// then runs the configured cleanup.
+    /// Saving an existing identifier replaces that entry without evicting another;
+    /// same-identifier media replacement follows the existing overwrite path and is
+    /// not rolled back by this save transaction. For a new entry, files created by a
+    /// failed call are removed before the error is thrown, the in-memory index keeps
+    /// its previous state, and existing entries and media remain intact. When the
+    /// entry limit is reached, an evictable (neither favourite nor protected) entry
+    /// is selected before any write and removed only after the new entry is
+    /// committed. Once committed, a failure to evict that entry or to run cleanup is
+    /// logged and deferred to a later save instead of being thrown; the change
+    /// notification is still posted.
     ///
     /// - Parameter entry: The entry to persist.
     /// - Throws: ``HistoryError/encryptionFailed(reason:)`` when the entry or image
     ///   cannot be encrypted, ``HistoryError/fileIOError(path:)`` when a media file
     ///   cannot be written, and ``HistoryError/storageFull(current:max:)`` when the
-    ///   entry limit is reached and no unprotected entry can be evicted.
+    ///   entry limit is reached and every existing entry is favourite or protected.
+    ///   Errors raised after the new entry has committed are recorded as warnings
+    ///   rather than thrown.
     public func save(_ entry: HistoryEntry) async throws {
-        // One snapshot per save: the capacity pre-check and the eviction share it.
-        // Nothing mutates `entries` between the check and `evictOldest`.
+        // One snapshot per save: reject or choose an eviction candidate before
+        // writing anything, then apply that choice only after the new entry commits.
         let existing = allPersistedEntries()
-        if existing.count >= maxEntries, entries[entry.id] == nil {
-            try await evictOldest(in: existing)
+        let evictionID: UUID?
+        switch HistorySaveCapacityDecision.decide(
+            existing: existing,
+            incomingID: entry.id,
+            maxEntries: maxEntries
+        ) {
+        case .proceed:
+            evictionID = nil
+        case .evict(let id):
+            evictionID = id
+        case .storageFull(let current, let max):
+            throw HistoryError.storageFull(current: current, max: max)
         }
 
         var mutableEntry = entry
@@ -65,11 +83,36 @@ extension HistoryActor {
         committed = true
         logger.info("历史条目已保存: \(entry.id)")
 
+        // Evict only after the new entry and its media are committed. This call
+        // is synchronous on the actor, so no other save can interleave between
+        // the capacity snapshot, commit, and eviction.
+        var evictionFailed = false
+        if let evictionID {
+            do {
+                try deleteEntry(id: evictionID)
+            } catch {
+                evictionFailed = true
+                logger.warning(
+                    "保存已提交；淘汰失败，保留新旧数据并延后清理: \(error.localizedDescription)"
+                )
+            }
+        }
+
         // Lets an open history window refresh itself after a new capture.
         NotificationCenter.default.post(name: Self.imagesDidChange, object: nil)
 
-        // 检查并执行清理
-        try await enforceCleanup()
+        // Do not run cleanup after the preselected eviction failed: it would start
+        // a second capacity-eviction pass while the first candidate is untouched.
+        guard !evictionFailed else { return }
+
+        // 保存已提交；清理失败只记录警告，后续保存再按既有策略重试。
+        do {
+            try await enforceCleanup()
+        } catch {
+            logger.warning(
+                "保存已提交，但清理失败，将在后续保存重试: \(error.localizedDescription)"
+            )
+        }
     }
 
     /// 将截图原图与缩略图复制到存储，返回更新后的条目。
@@ -282,6 +325,11 @@ extension HistoryActor {
     /// - Throws: ``HistoryError/fileIOError(path:)`` when a file cannot be staged; the
     ///   staged files are restored before the error surfaces.
     public func delete(id: UUID) async throws {
+        try deleteEntry(id: id)
+    }
+
+    /// Synchronous deletion body shared by explicit delete and post-commit eviction.
+    private func deleteEntry(id: UUID) throws {
         let transactionDir = tempDir.appendingPathComponent("delete-\(UUID().uuidString)")
         try transactionDir.ensureDirectoryExists()
         let files = [entryFileURL(for: id)] + (try mediaFiles(for: id))

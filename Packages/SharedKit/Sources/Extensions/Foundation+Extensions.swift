@@ -64,7 +64,40 @@ extension URL {
             for: .applicationSupportDirectory,
             in: .userDomainMask
         )
-        return paths[0].appendingPathComponent(ProductPaths.applicationSupportDirectoryName)
+        return appSupportDirectory(
+            for: ProductPaths.currentStorageNamespace,
+            baseDirectory: paths[0]
+        )
+    }
+
+    /// 指定命名空间下的应用支持目录。
+    ///
+    /// - Parameter namespace: 解析后的本机存储命名空间。
+    /// - Returns: 位于系统 Application Support 下的命名空间目录。
+    public static func appSupportDirectory(
+        for namespace: ProductPaths.StorageNamespace
+    ) -> URL {
+        let paths = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        )
+        return appSupportDirectory(for: namespace, baseDirectory: paths[0])
+    }
+
+    /// 在给定 Application Support 根目录下组合命名空间目录。
+    ///
+    /// - Parameters:
+    ///   - namespace: 解析后的本机存储命名空间。
+    ///   - baseDirectory: Application Support 根目录，测试可传入合成路径。
+    /// - Returns: 追加命名空间目录名后的 URL。
+    public static func appSupportDirectory(
+        for namespace: ProductPaths.StorageNamespace,
+        baseDirectory: URL
+    ) -> URL {
+        baseDirectory.appendingPathComponent(
+            namespace.applicationSupportDirectoryName,
+            isDirectory: true
+        )
     }
 
     /// 确保目录存在

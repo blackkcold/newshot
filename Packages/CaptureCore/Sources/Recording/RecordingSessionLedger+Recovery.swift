@@ -6,19 +6,23 @@ extension RecordingSessionLedger {
     func recoveryDetails() -> [RecoverableSession] {
         guard let record = try? currentRecord() else { return [] }
         let indexes = Set(state.checkpoints.values.map(\.segmentIndex))
+            .union(Set(state.screenCheckpoints.keys))
             .union(state.intents.values.map(\.segmentIndex))
             .union(state.closed.keys)
         return indexes.sorted().compactMap { index in
             let segment = record.segments.first(where: { $0.index == index })
             guard segment?.state != .published else { return nil }
-            let count =
-                state.checkpoints.values
+            let audioRanges = state.checkpoints.values
                 .filter { $0.segmentIndex == index }
-                .map(\.range.endSample).max() ?? 0
-            let start =
-                state.checkpoints.values
-                .filter { $0.segmentIndex == index }
-                .map(\.range.startSample).min() ?? 0
+                .map(\.range)
+            let screenRanges = (state.screenCheckpoints[index] ?? [:]).values
+                .map(\.videoRange)
+            let starts = audioRanges.map(\.startSample) + screenRanges.map(\.startSample)
+            let ends =
+                audioRanges.compactMap { safeEnd($0.startSample, $0.sampleCount) }
+                + screenRanges.compactMap { safeEnd($0.startSample, $0.sampleCount) }
+            let start = starts.min() ?? 0
+            let count = ends.max() ?? start
             let seconds = max(0, Double(count - start) / 48_000)
             return RecoverableSession(
                 sessionID: sessionID,
@@ -29,12 +33,68 @@ extension RecordingSessionLedger {
         }
     }
 
+    private func safeEnd(_ start: Int64, _ count: Int64) -> Int64? {
+        guard start >= 0, count > 0 else { return nil }
+        let (end, overflow) = start.addingReportingOverflow(count)
+        return overflow ? nil : end
+    }
+
+    /// Projects the journal facts recovery needs without writing anything.
+    func recoverySnapshot() -> RecoveryLedgerSnapshot {
+        let screenCheckpoints = state.screenCheckpoints.keys.sorted().flatMap { segmentIndex in
+            (state.screenCheckpoints[segmentIndex] ?? [:]).keys.sorted().compactMap {
+                state.screenCheckpoints[segmentIndex]?[$0]
+            }
+        }
+        let audioCheckpoints = state.checkpoints.values.sorted { lhs, rhs in
+            if lhs.segmentIndex != rhs.segmentIndex { return lhs.segmentIndex < rhs.segmentIndex }
+            if lhs.range.startSample != rhs.range.startSample {
+                return lhs.range.startSample < rhs.range.startSample
+            }
+            if lhs.committedAt != rhs.committedAt { return lhs.committedAt < rhs.committedAt }
+            return lhs.checkpointID.uuidString < rhs.checkpointID.uuidString
+        }
+        return RecoveryLedgerSnapshot(
+            record: try? currentRecord(),
+            screenCheckpoints: screenCheckpoints,
+            audioCheckpoints: audioCheckpoints,
+            publishedSegments: state.published.values.sorted { $0.index < $1.index },
+            adoptedSegments: state.adopted.values.sorted { $0.index < $1.index },
+            publishIntents: state.intents.values.sorted { $0.segmentIndex < $1.segmentIndex }
+        )
+    }
+
+    /// Picks the reserved index for a recovered unit, advancing only past real conflicts.
+    ///
+    /// Indices reserved for other checkpoint units are skipped so a retry cannot
+    /// take a later unit's slot or reorder already adopted segments.
+    func nextRecoverySegmentIndex(
+        preferring preferred: Int,
+        reserved: Set<Int>
+    ) -> Int? {
+        let occupied = Set(state.published.values.map(\.index))
+            .union(state.intents.values.map(\.segmentIndex))
+            .union(state.adopted.values.map(\.index))
+        if preferred >= 0, !occupied.contains(preferred) {
+            return preferred
+        }
+        var candidate = max(0, preferred)
+        while occupied.contains(candidate)
+            || (candidate != preferred && reserved.contains(candidate))
+        {
+            guard candidate < Int.max else { return nil }
+            candidate += 1
+        }
+        return reserved.contains(candidate) && candidate != preferred ? nil : candidate
+    }
+
     // MARK: Segment bookkeeping
 
     func recordClosedSegment(_ bundle: RecordingSegmentCheckpointBundle) async throws {
         try ensureWritable()
         let index = bundle.checkpoints.segmentIndex
         guard index >= 0, bundle.coverage.segmentIndex == index,
+            bundle.coverage.segmentStartSample >= 0,
             bundle.coverage.segmentEndSample > bundle.coverage.segmentStartSample,
             bundle.checkpoints.checkpoints.allSatisfy({ $0.segmentIndex == index })
         else { throw RecordingSessionLedgerError.invalidCheckpoint }

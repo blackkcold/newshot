@@ -63,8 +63,15 @@ struct IntelligenceTableRecognitionCard: View {
                             PreferencesCardCaption(
                                 text: "Table recognition runs entirely on this Mac."
                             )
-                            if case .authorizedOfflineGrace(let remaining) = settingsStatus {
-                                offlineNotice(remaining)
+                            if case .authorizedOfflineGrace = settingsStatus {
+                                TimelineView(.periodic(from: .now, by: 60)) { context in
+                                    let current = capability.status(for: .tableAutomation)
+                                    if case .authorizedOfflineGrace(let remaining) =
+                                        TableAutomationSettingsStatus.resolve(status: current, now: context.date)
+                                    {
+                                        offlineNotice(remaining)
+                                    }
+                                }
                             }
                         } else {
                             lockedState(status, settingsStatus: settingsStatus)
@@ -128,6 +135,11 @@ struct IntelligenceTableRecognitionCard: View {
     ) -> String {
         if let providerMessage = status.providerMessage, !providerMessage.isEmpty {
             return providerMessage
+        }
+        if case .lockedOfflineExpired = settingsStatus {
+            return AppLocalization.string(
+                "The offline grace period has ended. Reconnect to restore table automation."
+            )
         }
         if case .lockedOffline = settingsStatus {
             return AppLocalization.string(

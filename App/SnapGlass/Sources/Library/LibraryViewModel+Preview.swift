@@ -141,23 +141,47 @@ extension LibraryViewModel {
     // MARK: - Recoverable
 
     func recover(_ recording: RecoverableRecording) async {
+        guard !isBusy, recoverable.contains(recording) else { return }
+        isBusy = true
+        defer { isBusy = false }
         do {
-            _ = try await RecordingRecoveryService.shared.recover(recording)
-            recoverable.removeAll { $0.id == recording.id }
+            let service = RecordingRecoveryService.shared
+            let outcome = try await service.recoverWithOutcome(recording)
             await load()
-            showToast(AppLocalization.string("Recovered recording added to your list."))
+            recoverable = await service.scan(roots: RecordingExportRoots.current())
+            if outcome.hasUnprocessedMedia {
+                showToast(
+                    AppLocalization.string(
+                        "Part of this recording is in your library. You can retry the remaining segments."
+                    ),
+                    type: .info
+                )
+            } else {
+                showToast(AppLocalization.string("Recovered recording added to your list."))
+            }
         } catch {
-            showToast(error.localizedDescription, type: .error)
+            recoverable = await RecordingRecoveryService.shared.scan(roots: RecordingExportRoots.current())
+            showToast(
+                AppLocalization.string("Could not save this recording. The original folder was kept."),
+                type: .error
+            )
         }
     }
 
     func discard(_ recording: RecoverableRecording) async {
+        guard !isBusy, recording.canDiscard, recoverable.contains(recording) else { return }
+        isBusy = true
+        defer { isBusy = false }
         do {
             try await RecordingRecoveryService.shared.discard(recording)
-            recoverable.removeAll { $0.id == recording.id }
+            recoverable.removeAll { $0 == recording }
             showToast(AppLocalization.string("Recording moved to the Trash."))
         } catch {
-            showToast(error.localizedDescription, type: .error)
+            recoverable = await RecordingRecoveryService.shared.scan(roots: RecordingExportRoots.current())
+            showToast(
+                AppLocalization.string("Could not move this recording to the Trash. The recording was kept."),
+                type: .error
+            )
         }
     }
 }

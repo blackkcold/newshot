@@ -1,3 +1,4 @@
+import CaptureCore
 import SwiftUI
 
 // MARK: - Recoverable
@@ -39,12 +40,7 @@ struct LibraryRecoverableView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button("Save to library") {
-                                Task { await viewModel.recover(recording) }
-                            }
-                            Button("Move to Trash") {
-                                Task { await viewModel.discard(recording) }
-                            }
+                            LibraryRecoveryActions(viewModel: viewModel, recording: recording)
                         }
                         .padding(DS.Space.s10)
                         .background(
@@ -56,5 +52,34 @@ struct LibraryRecoverableView: View {
                 .padding(DS.Space.s12)
             }
         }
+    }
+}
+
+/// Both recovery surfaces must protect originals already used by the library.
+struct LibraryRecoveryActions: View {
+    @ObservedObject var viewModel: LibraryViewModel
+    let recording: RecoverableRecording
+
+    var body: some View {
+        HStack(spacing: DS.Space.s10) {
+            if recording.canDiscard {
+                Button("Save to library") {
+                    Task { await viewModel.recover(recording) }
+                }
+                Button("Move to Trash") {
+                    Task { await viewModel.discard(recording) }
+                }
+            } else {
+                Text("Originals are protected. Retry to recover the remaining segments.")
+                    .font(DS.Typography.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Retry") {
+                    Task { await viewModel.recover(recording) }
+                }
+                .accessibilityHint(Text("Originals are protected. Retry to recover the remaining segments."))
+            }
+        }
+        .disabled(viewModel.isBusy)
     }
 }

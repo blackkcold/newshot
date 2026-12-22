@@ -392,12 +392,7 @@ struct LibraryRecoverableSheet: View {
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Button("Save to library") {
-                                    Task { await viewModel.recover(recording) }
-                                }
-                                Button("Move to Trash") {
-                                    Task { await viewModel.discard(recording) }
-                                }
+                                LibraryRecoveryActions(viewModel: viewModel, recording: recording)
                             }
                             .padding(DS.Space.s10)
                             .background(
