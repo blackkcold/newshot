@@ -268,7 +268,7 @@ struct HistorySaveSafetyTests {
         let notifications = OSAllocatedUnfairLock(initialState: 0)
         let observer = NotificationCenter.default.addObserver(
             forName: HistoryActor.imagesDidChange,
-            object: nil,
+            object: history,
             queue: nil
         ) { _ in
             notifications.withLock { $0 += 1 }
@@ -311,7 +311,7 @@ struct HistorySaveSafetyTests {
         let notifications = OSAllocatedUnfairLock(initialState: 0)
         let observer = NotificationCenter.default.addObserver(
             forName: HistoryActor.imagesDidChange,
-            object: nil,
+            object: history,
             queue: nil
         ) { _ in
             notifications.withLock { $0 += 1 }

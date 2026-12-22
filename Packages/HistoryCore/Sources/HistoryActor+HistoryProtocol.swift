@@ -99,7 +99,7 @@ extension HistoryActor {
         }
 
         // Lets an open history window refresh itself after a new capture.
-        NotificationCenter.default.post(name: Self.imagesDidChange, object: nil)
+        NotificationCenter.default.post(name: Self.imagesDidChange, object: self)
 
         // Do not run cleanup after the preselected eviction failed: it would start
         // a second capacity-eviction pass while the first candidate is untouched.
