@@ -201,6 +201,74 @@ struct TableStructureEngineTests {
         #expect(empty.confidence == 100)
     }
 
+    @Test func ruledAssemblePreservesLineBreaksWhenRequested() async throws {
+        let geometry = RuledGridGeometry(
+            width: 200, height: 100,
+            columnEdges: [0, 1], rowEdges: [0, 1],
+            cells: [
+                RuledGridCell(
+                    row: 0, column: 0, rowSpan: 1, colSpan: 1,
+                    rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+                    hasInk: true
+                )
+            ],
+            warnings: []
+        )
+        let fullLines = [
+            line("First", x: 0.1, y: 0.10),
+            line("Second", x: 0.1, y: 0.30),
+        ]
+        let legacy = try await RuledGridTableStructureEngine.assemble(
+            geometry: geometry, fullLines: fullLines
+        ) { _ in [] }
+        #expect(legacy.cell(coveringRow: 0, column: 0)?.text == "First Second")
+        let preserved = try await RuledGridTableStructureEngine.assemble(
+            geometry: geometry, fullLines: fullLines, preserveLineBreaks: true
+        ) { _ in [] }
+        #expect(preserved.cell(coveringRow: 0, column: 0)?.text == "First\nSecond")
+    }
+
+    @Test func ruledAssembleRetriesLowConfidenceCellsAndKeepsHigherConfidenceText() async throws {
+        let geometry = RuledGridGeometry(
+            width: 200, height: 100,
+            columnEdges: [0, 0.5, 1], rowEdges: [0, 1],
+            cells: [
+                RuledGridCell(
+                    row: 0, column: 0, rowSpan: 1, colSpan: 1,
+                    rect: CGRect(x: 0, y: 0, width: 0.5, height: 1),
+                    hasInk: true
+                ),
+                RuledGridCell(
+                    row: 0, column: 1, rowSpan: 1, colSpan: 1,
+                    rect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
+                    hasInk: true
+                ),
+            ],
+            warnings: []
+        )
+        let fullLines = [
+            line("0ld", x: 0.10, y: 0.20, width: 0.20, confidence: 30),
+            line("G00d", x: 0.60, y: 0.20, width: 0.20, confidence: 30),
+        ]
+        var cropped: Set<String> = []
+        let structure = try await RuledGridTableStructureEngine.assemble(
+            geometry: geometry, fullLines: fullLines
+        ) { cell in
+            cropped.insert("\(cell.row):\(cell.column)")
+            if cell.column == 0 {
+                return [self.line("Fixed", x: 0.10, y: 0.20, width: 0.20, confidence: 90)]
+            }
+            return [self.line("Worse", x: 0.60, y: 0.20, width: 0.20, confidence: 10)]
+        }
+        #expect(cropped == ["0:0", "0:1"])
+        let fixed = try #require(structure.cell(coveringRow: 0, column: 0))
+        #expect(fixed.text == "Fixed")
+        #expect(fixed.confidence == 90)
+        let kept = try #require(structure.cell(coveringRow: 0, column: 1))
+        #expect(kept.text == "G00d")
+        #expect(kept.confidence == 30)
+    }
+
     @Test func ruledAssemblePropagatesCancellationDuringCellOCR() async {
         let geometry = RuledGridGeometry(
             width: 200, height: 100,
@@ -220,6 +288,96 @@ struct TableStructureEngineTests {
                 fullLines: []
             ) { _ in throw CancellationError() }
         }
+    }
+
+    @Test func textRefinerRetriesLowConfidenceAndEmptyCellsUsingHigherConfidenceCrops() async throws {
+        func cell(_ column: Int, _ text: String, _ confidence: Int) -> TableStructureCell {
+            TableStructureCell(
+                row: 0, column: column, rowSpan: 1, colSpan: 1,
+                rect: CGRect(x: Double(column) / 3.0, y: 0, width: 1.0 / 3.0, height: 1),
+                text: text, lines: [], confidence: confidence
+            )
+        }
+        let structure = TableStructure(
+            rowCount: 1, columnCount: 3,
+            cells: [cell(0, "", 0), cell(1, "Old", 50), cell(2, "Keep", 90)],
+            engine: .macDocument
+        )
+        let recognizer = FakeTableRecognizer(lines: [
+            line("New", x: 0.10, y: 0.20, width: 0.30, height: 0.05, confidence: 90)
+        ])
+        let refined = try await TableCellTextRefiner.refine(
+            structure: structure,
+            image: Self.blankImage(width: 300, height: 100),
+            options: TableRecognitionOptions(),
+            recognizer: recognizer
+        )
+        #expect(refined.cell(coveringRow: 0, column: 0)?.text == "New")
+        #expect(refined.cell(coveringRow: 0, column: 0)?.confidence == 90)
+        #expect(refined.cell(coveringRow: 0, column: 1)?.text == "New")
+        #expect(refined.cell(coveringRow: 0, column: 2)?.text == "Keep")
+        #expect(refined.cell(coveringRow: 0, column: 2)?.confidence == 90)
+    }
+
+    @Test func textRefinerKeepsOriginalWhenCropConfidenceIsLower() async throws {
+        let cell = TableStructureCell(
+            row: 0, column: 0, rowSpan: 1, colSpan: 1,
+            rect: CGRect(x: 0, y: 0, width: 1, height: 1),
+            text: "Old", lines: [], confidence: 50
+        )
+        let structure = TableStructure(
+            rowCount: 1, columnCount: 1, cells: [cell], engine: .macDocument
+        )
+        let recognizer = FakeTableRecognizer(lines: [
+            line("Worse", x: 0.1, y: 0.2, width: 0.3, height: 0.05, confidence: 30)
+        ])
+        let refined = try await TableCellTextRefiner.refine(
+            structure: structure,
+            image: Self.blankImage(width: 200, height: 100),
+            options: TableRecognitionOptions(),
+            recognizer: recognizer
+        )
+        #expect(refined.cell(coveringRow: 0, column: 0)?.text == "Old")
+        #expect(refined.cell(coveringRow: 0, column: 0)?.confidence == 50)
+    }
+
+    @Test func textRefinerSkipsExplicitlyEmptyCellsAndPreservesStructureMetadata() async throws {
+        let emptyCell = TableStructureCell(
+            row: 0, column: 0, rowSpan: 1, colSpan: 1,
+            rect: CGRect(x: 0, y: 0, width: 0.5, height: 1),
+            text: "", lines: [], confidence: 0, isExplicitlyEmpty: true
+        )
+        let lowCell = TableStructureCell(
+            row: 0, column: 1, rowSpan: 1, colSpan: 1,
+            rect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1),
+            text: "Old", lines: [], confidence: 40
+        )
+        let structure = TableStructure(
+            rowCount: 1, columnCount: 2, cells: [emptyCell, lowCell],
+            headerRowIndex: 0, columnEdges: [0, 0.5, 1], rowEdges: [0, 1],
+            engine: .macDocument, warnings: [.lowConfidence],
+            tableRect: CGRect(x: 0, y: 0, width: 1, height: 1)
+        )
+        let recognizer = FakeTableRecognizer(lines: [
+            line("New", x: 0.10, y: 0.20, width: 0.30, height: 0.05, confidence: 90)
+        ])
+        let refined = try await TableCellTextRefiner.refine(
+            structure: structure,
+            image: Self.blankImage(width: 200, height: 100),
+            options: TableRecognitionOptions(),
+            recognizer: recognizer
+        )
+        #expect(refined.cell(coveringRow: 0, column: 0)?.text == "")
+        #expect(refined.cell(coveringRow: 0, column: 0)?.isExplicitlyEmpty == true)
+        #expect(refined.cell(coveringRow: 0, column: 1)?.text == "New")
+        #expect(refined.cell(coveringRow: 0, column: 1)?.rowSpan == 1)
+        #expect(refined.cell(coveringRow: 0, column: 1)?.colSpan == 1)
+        #expect(refined.headerRowIndex == 0)
+        #expect(refined.columnEdges == [0, 0.5, 1])
+        #expect(refined.rowEdges == [0, 1])
+        #expect(refined.engine == .macDocument)
+        #expect(refined.warnings == [.lowConfidence])
+        #expect(refined.tableRect == CGRect(x: 0, y: 0, width: 1, height: 1))
     }
 
     private static func blankImage(width: Int, height: Int) -> CGImage {

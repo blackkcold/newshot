@@ -17,8 +17,16 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
         return false
     }
 
+    private let textRecognizer: any TableOCRRecognizing
+
     /// Creates the local Apple document-table engine.
-    public init() {}
+    public init() {
+        self.textRecognizer = VisionTableOCRRecognizer()
+    }
+
+    init(recognizer: any TableOCRRecognizing) {
+        self.textRecognizer = recognizer
+    }
 
     /// Recognizes a table with Apple Vision, reconciling spans with a ruled
     /// grid when the screenshot has one.
@@ -46,7 +54,8 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
             guard
                 let result = DocumentTableStructureBuilder.build(
                     snapshot: snapshot,
-                    geometry: geometry
+                    geometry: geometry,
+                    preserveLineBreaks: options.preserveLayout
                 )
             else {
                 throw TableStructureEngineError.invalidStructure(
@@ -58,14 +67,28 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
                     "Apple table missed inked cells"
                 )
             }
-            return result.structure
+            return try await TableCellTextRefiner.refine(
+                structure: result.structure,
+                image: image,
+                options: options,
+                recognizer: textRecognizer
+            )
         }
 
-        guard let direct = DocumentTableStructureBuilder.build(snapshot: snapshot, geometry: nil)
+        guard let direct = DocumentTableStructureBuilder.build(
+            snapshot: snapshot,
+            geometry: nil,
+            preserveLineBreaks: options.preserveLayout
+        )
         else {
             throw TableStructureEngineError.invalidStructure("Apple table structure is incomplete")
         }
-        return direct.structure
+        return try await TableCellTextRefiner.refine(
+            structure: direct.structure,
+            image: image,
+            options: options,
+            recognizer: textRecognizer
+        )
     }
 
     @available(macOS 26.0, *)

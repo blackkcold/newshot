@@ -65,12 +65,17 @@ enum DocumentTableStructureBuilder {
     static func build(
         snapshot: DocumentTableSnapshot,
         geometry: RuledGridGeometry?,
-        engine: TableStructureEngineDescriptor = .macDocument
+        engine: TableStructureEngineDescriptor = .macDocument,
+        preserveLineBreaks: Bool = false
     ) -> DocumentTableBuildResult? {
         if let geometry {
-            return reconcile(snapshot: snapshot, geometry: geometry, engine: engine)
+            return reconcile(
+                snapshot: snapshot, geometry: geometry, engine: engine,
+                preserveLineBreaks: preserveLineBreaks)
         }
-        return direct(snapshot: snapshot, engine: engine)
+        return direct(
+            snapshot: snapshot, engine: engine,
+            preserveLineBreaks: preserveLineBreaks)
     }
 
     // MARK: - Ruled-grid reconciliation
@@ -78,7 +83,8 @@ enum DocumentTableStructureBuilder {
     private static func reconcile(
         snapshot: DocumentTableSnapshot,
         geometry: RuledGridGeometry,
-        engine: TableStructureEngineDescriptor
+        engine: TableStructureEngineDescriptor,
+        preserveLineBreaks: Bool = false
     ) -> DocumentTableBuildResult? {
         guard snapshot.rowCount == geometry.rowCount,
             snapshot.columnCount == geometry.columnCount
@@ -124,7 +130,10 @@ enum DocumentTableStructureBuilder {
                     ]
                 }
             }
-            let text = lines.isEmpty ? "" : TableCellTextAssembler.assemble(lines)
+            let text = lines.isEmpty
+                ? ""
+                : TableCellTextAssembler.assemble(
+                    lines, preserveLineBreaks: preserveLineBreaks)
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let explicitEmpty = trimmed.isEmpty && !gridCell.hasInk
             if gridCell.hasInk, trimmed.isEmpty {
@@ -177,7 +186,8 @@ enum DocumentTableStructureBuilder {
 
     private static func direct(
         snapshot: DocumentTableSnapshot,
-        engine: TableStructureEngineDescriptor
+        engine: TableStructureEngineDescriptor,
+        preserveLineBreaks: Bool = false
     ) -> DocumentTableBuildResult? {
         guard snapshot.rowCount > 0, snapshot.columnCount > 0 else { return nil }
         var occupied = Set<Int>()
@@ -208,7 +218,8 @@ enum DocumentTableStructureBuilder {
             let text =
                 lines.isEmpty
                 ? cell.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                : TableCellTextAssembler.assemble(lines)
+                : TableCellTextAssembler.assemble(
+                    lines, preserveLineBreaks: preserveLineBreaks)
             let rect = usableRect(cell.rect, cell: cell, snapshot: snapshot, tableRect: tableRect)
             let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
             // Direct document snapshots have no pixel-ink evidence, so an empty

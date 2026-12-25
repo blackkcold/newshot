@@ -3,14 +3,23 @@ import Foundation
 
 /// Converts visual OCR lines inside one logical cell into logical cell text.
 ///
-/// Wrapped visual lines are joined back together; explicit list/section
-/// markers keep their line breaks; URLs drop OCR-inserted whitespace. The
-/// result is a single string stored inside one cell, never additional rows.
+/// Legacy mode joins soft-wrapped visual lines and keeps explicit list/section
+/// markers and URL rules. Preserve-line-breaks mode keeps each non-URL visual
+/// line separated by `\n` for Excel/format-layer fidelity. URLs drop
+/// OCR-inserted whitespace; the result is one string inside one cell, never
+/// additional rows.
 public enum TableCellTextAssembler {
     /// Assembles visual lines from one cell into logical text.
-    /// - Parameter lines: Visual OCR lines, in any order.
-    /// - Returns: Logical cell text with intentional line breaks preserved.
-    public static func assemble(_ lines: [TableStructureLine]) -> String {
+    /// - Parameters:
+    ///   - lines: Visual OCR lines, in any order.
+    ///   - preserveLineBreaks: When true, preserve each non-URL visual line as
+    ///     its own logical line (`\n`). Default false keeps legacy soft-wrap
+    ///     joining for existing callers.
+    /// - Returns: Logical cell text.
+    public static func assemble(
+        _ lines: [TableStructureLine],
+        preserveLineBreaks: Bool = false
+    ) -> String {
         let visualLines = mergeVisualLines(lines)
         var logical: [String] = []
         for visual in visualLines {
@@ -43,7 +52,11 @@ public enum TableCellTextAssembler {
                 logical.append(text)
                 continue
             }
-            logical[logical.count - 1] = joinLanguageAware(previous, text)
+            if preserveLineBreaks {
+                logical.append(text)
+            } else {
+                logical[logical.count - 1] = joinLanguageAware(previous, text)
+            }
         }
         return logical.map(normalizeURLWhitespace).joined(separator: "\n")
     }
