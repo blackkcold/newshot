@@ -141,28 +141,50 @@ enum RuledGridDetector {
         let bytes = pointer.assumingMemoryBound(to: UInt8.self)
         var border = [UInt8](repeating: 0, count: width * height)
         var ink = [UInt8](repeating: 0, count: width * height)
+
+        // Estimate the dominant (background) colour instead of assuming a white
+        // canvas. Absolute luminance thresholds would mark every pixel of a dark
+        // theme as either border or ink and miss the actual grid.
+        var counts = [Int](repeating: 0, count: 4096)
+        var redSum = [Int](repeating: 0, count: 4096)
+        var greenSum = [Int](repeating: 0, count: 4096)
+        var blueSum = [Int](repeating: 0, count: 4096)
         for y in 0..<height {
             for x in 0..<width {
                 let offset = y * bytesPerRow + x * 4
                 let red = Int(bytes[offset])
                 let green = Int(bytes[offset + 1])
                 let blue = Int(bytes[offset + 2])
-                let luminance = 0.299 * Double(red) + 0.587 * Double(green) + 0.114 * Double(blue)
-                let brightest = max(red, green, blue)
-                let darkest = min(red, green, blue)
-                let chroma = brightest - darkest
-                let isDark = luminance < 140 && chroma < 45
-                let isGreenHighlight =
-                    green > 95 && green - red > 35 && green - blue > 18
-                let isBlueHighlight =
-                    blue > 95 && blue - red > 35 && blue - green > 18
-                let isLightNeutralLine = luminance < 235 && chroma < 30
-                let isBorder =
-                    isDark || isGreenHighlight || isBlueHighlight
-                    || isLightNeutralLine
-                let isInk = luminance < 245 || chroma > 16
-                border[y * width + x] = isBorder ? 1 : 0
-                ink[y * width + x] = isInk ? 1 : 0
+                let bucket = ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4)
+                counts[bucket] += 1
+                redSum[bucket] += red
+                greenSum[bucket] += green
+                blueSum[bucket] += blue
+            }
+        }
+        var backgroundBucket = 0
+        for bucket in 1..<4096 where counts[bucket] > counts[backgroundBucket] {
+            backgroundBucket = bucket
+        }
+        let backgroundCount = max(1, Double(counts[backgroundBucket]))
+        let backgroundRed = Double(redSum[backgroundBucket]) / backgroundCount
+        let backgroundGreen = Double(greenSum[backgroundBucket]) / backgroundCount
+        let backgroundBlue = Double(blueSum[backgroundBucket]) / backgroundCount
+
+        for y in 0..<height {
+            for x in 0..<width {
+                let offset = y * bytesPerRow + x * 4
+                let red = Int(bytes[offset])
+                let green = Int(bytes[offset + 1])
+                let blue = Int(bytes[offset + 2])
+                let delta =
+                    abs(Double(red) - backgroundRed)
+                    + abs(Double(green) - backgroundGreen)
+                    + abs(Double(blue) - backgroundBlue)
+                // Relative contrast preserves light-theme behaviour while
+                // supporting dark themes and colour-tinted grid strokes.
+                border[y * width + x] = delta >= 48.0 ? 1 : 0
+                ink[y * width + x] = delta >= 20.0 ? 1 : 0
             }
         }
         return Raster(width: width, height: height, border: border, ink: ink)

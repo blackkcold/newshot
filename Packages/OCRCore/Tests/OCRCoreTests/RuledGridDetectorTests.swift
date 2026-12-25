@@ -12,8 +12,13 @@ struct RuledGridDetectorTests {
     private let white: RGB = (255, 255, 255)
     private let green: RGB = (30, 170, 60)
 
-    private func makeImage(width: Int, height: Int, paint: (inout [RGB]) -> Void) -> CGImage {
-        var pixels = [RGB](repeating: white, count: width * height)
+    private func makeImage(
+        width: Int,
+        height: Int,
+        background: RGB? = nil,
+        paint: (inout [RGB]) -> Void
+    ) -> CGImage {
+        var pixels = [RGB](repeating: background ?? white, count: width * height)
         paint(&pixels)
         let rgba = pixels.flatMap { [$0.r, $0.g, $0.b, UInt8(255)] }
         let data = Data(rgba) as CFData
@@ -162,6 +167,28 @@ struct RuledGridDetectorTests {
         #expect(blueCell.hasInk)
         #expect(grayCell.hasInk)
         #expect(orangeCell.hasInk)
+    }
+
+    @Test func detectsRuledGridOnDarkBackground() throws {
+        let background: RGB = (18, 24, 38)
+        let line: RGB = (74, 96, 124)
+        let image = makeImage(width: 220, height: 140, background: background) { pixels in
+            horizontal(&pixels, width: 220, y: 10, xRange: 10...210, color: line)
+            horizontal(&pixels, width: 220, y: 70, xRange: 10...210, color: line)
+            horizontal(&pixels, width: 220, y: 130, xRange: 10...210, color: line)
+            vertical(&pixels, width: 220, x: 10, yRange: 10...130, color: line)
+            vertical(&pixels, width: 220, x: 110, yRange: 10...130, color: line)
+            vertical(&pixels, width: 220, x: 210, yRange: 10...130, color: line)
+        }
+        let geometry = try #require(RuledGridDetector.detect(in: image))
+        #expect(geometry.columnCount == 2)
+        #expect(geometry.rowCount == 2)
+        #expect(geometry.cells.count == 4)
+    }
+
+    @Test func blankDarkImageDoesNotFormGrid() {
+        let image = makeImage(width: 220, height: 140, background: (18, 24, 38)) { _ in }
+        #expect(RuledGridDetector.detect(in: image) == nil)
     }
 
     @Test func detectsLightGrayGridAndBlueSelectionStroke() throws {
