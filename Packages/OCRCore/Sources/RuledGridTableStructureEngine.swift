@@ -48,7 +48,8 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
 
         return try await Self.assemble(
             geometry: geometry,
-            fullLines: fullLines
+            fullLines: fullLines,
+            preserveLineBreaks: options.preserveLayout
         ) { cell in
             try Task.checkCancellation()
             guard let crop = TableImageTools.croppedCellImage(from: image, cellRect: cell.rect)
@@ -79,13 +80,17 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
     }
 
     /// Above this many inked cells, one whole-image OCR pass is cheaper; only
-    /// cells whose line crossed a boundary or was missed are re-OCR'd.
+    /// cells whose line crossed a boundary, was missed, or whose assigned OCR
+    /// confidence is low are re-OCR'd (with a bounded low-confidence retry set).
     static let maxCellsForDirectOCR = 24
+    static let lowConfidenceCropThreshold = 60
+    static let maxLowConfidenceCellOCR = 24
 
     /// Pure assignment/assembly core, injectable for tests.
     static func assemble(
         geometry: RuledGridGeometry,
         fullLines: [TableStructureLine],
+        preserveLineBreaks: Bool = false,
         cellOCR: (RuledGridCell) async throws -> [TableStructureLine]
     ) async throws -> TableStructure {
         struct CellState {
@@ -125,6 +130,22 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
             states[owner, default: CellState()].lines.append(line)
         }
 
+        typealias LowConfidenceCandidate = (index: Int, confidence: Double)
+        let lowConfidenceCandidates = geometry.cells.indices.compactMap { index -> LowConfidenceCandidate? in
+            guard let state = states[index], !state.needsCrop,
+                !state.lines.isEmpty, geometry.cells[index].hasInk
+            else { return nil }
+            let average = Self.averageConfidence(state.lines)
+            guard average < Double(Self.lowConfidenceCropThreshold) else { return nil }
+            return (index: index, confidence: average)
+        }.sorted { left, right in
+            if left.confidence != right.confidence { return left.confidence < right.confidence }
+            return left.index < right.index
+        }
+        let lowConfidenceCropIndices = Set(
+            lowConfidenceCandidates.prefix(Self.maxLowConfidenceCellOCR).map(\.index)
+        )
+
         var tableCells: [TableStructureCell] = []
         tableCells.reserveCapacity(geometry.cells.count)
         var hasLowConfidence = false
@@ -132,8 +153,17 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
             try Task.checkCancellation()
             var lines = states[index]?.lines ?? []
             let explicitEmpty = !cell.hasInk && lines.isEmpty
-            if !explicitEmpty, states[index]?.needsCrop == true || lines.isEmpty {
-                lines = try await cellOCR(cell)
+            let mandatoryCrop = states[index]?.needsCrop == true || lines.isEmpty
+            if !explicitEmpty, mandatoryCrop || lowConfidenceCropIndices.contains(index) {
+                let existing = lines
+                let cropLines = try await cellOCR(cell)
+                if mandatoryCrop || existing.isEmpty {
+                    lines = cropLines
+                } else if !cropLines.isEmpty,
+                    Self.averageConfidence(cropLines) > Self.averageConfidence(existing)
+                {
+                    lines = cropLines
+                }
             }
             let sorted = lines.sorted { left, right in
                 if abs(left.rect.minY - right.rect.minY) > 0.004 {
@@ -141,7 +171,11 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
                 }
                 return left.rect.minX < right.rect.minX
             }
-            let text = explicitEmpty ? "" : TableCellTextAssembler.assemble(sorted)
+            let text =
+                explicitEmpty
+                ? ""
+                : TableCellTextAssembler.assemble(
+                    sorted, preserveLineBreaks: preserveLineBreaks)
             let confidence: Int
             if explicitEmpty {
                 confidence = 100
@@ -185,6 +219,12 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
         )
         structure.headerRowIndex = TableStructureHeuristics.inferHeaderRowIndex(in: structure)
         return structure
+    }
+
+    private static func averageConfidence(_ lines: [TableStructureLine]) -> Double {
+        guard !lines.isEmpty else { return -1 }
+        let total = lines.reduce(0) { $0 + $1.confidence }
+        return Double(total) / Double(lines.count)
     }
 }
 // swiftlint:enable identifier_name cyclomatic_complexity function_body_length

@@ -208,6 +208,24 @@ struct TableStructureCoreTests {
         #expect(text == "2）【0327中文】2023年年会部分确认嘉宾名单.pdf")
     }
 
+    @Test func assemblerPreservesEveryVisualLineWhenLineBreaksRequested() {
+        func line(_ text: String, y: Double) -> TableStructureLine {
+            TableStructureLine(
+                text: text,
+                rect: CGRect(x: 0.1, y: y, width: 0.4, height: 0.04),
+                confidence: 80
+            )
+        }
+        let lines = [
+            line("Left part", y: 0.10),
+            line("第二段", y: 0.20),
+        ]
+        let legacy = TableCellTextAssembler.assemble(lines)
+        let preserved = TableCellTextAssembler.assemble(lines, preserveLineBreaks: true)
+        #expect(legacy == "Left part第二段")
+        #expect(preserved == "Left part\n第二段")
+    }
+
     @Test func assemblerKeepsRemarksAndSecondURLSeparateFromFirstURL() {
         func line(_ text: String, y: Double) -> TableStructureLine {
             TableStructureLine(

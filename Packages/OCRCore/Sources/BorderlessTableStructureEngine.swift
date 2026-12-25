@@ -105,6 +105,7 @@ public struct BorderlessTableStructureEngine: TableStructureEngine {
 
         var tableCells: [TableStructureCell] = []
         tableCells.reserveCapacity(rows.count * columns.count)
+        var hasLowConfidence = false
         for (rowIndex, row) in rows.enumerated() {
             let assignments = assign(row.cells, to: columns, edges: edges)
             for columnIndex in 0..<columns.count {
@@ -120,11 +121,11 @@ public struct BorderlessTableStructureEngine: TableStructureEngine {
                 )
                 let assigned = assignments[columnIndex]
                 let text = assigned?.text ?? ""
-                let confidence: Int
-                if let assigned {
-                    confidence = assigned.confidence
-                } else {
-                    confidence = 100
+                let confidence = assigned?.confidence ?? 0
+                if assigned == nil {
+                    // Text-layout OCR has no pixel-ink evidence: an absent
+                    // column hit could be empty or unread, never "explicitly empty".
+                    hasLowConfidence = true
                 }
                 tableCells.append(
                     TableStructureCell(
@@ -136,7 +137,7 @@ public struct BorderlessTableStructureEngine: TableStructureEngine {
                             [TableStructureLine(text: $0.text, rect: $0.rect, confidence: $0.confidence)]
                         } ?? [],
                         confidence: confidence,
-                        isExplicitlyEmpty: assigned == nil
+                        isExplicitlyEmpty: false
                     )
                 )
             }
@@ -149,7 +150,8 @@ public struct BorderlessTableStructureEngine: TableStructureEngine {
             headerRowIndex: headerIndex,
             columnEdges: edges,
             rowEdges: rowEdges(for: rows),
-            engine: .borderlessFallback
+            engine: .borderlessFallback,
+            warnings: hasLowConfidence ? [.lowConfidence] : []
         )
         guard structure.isValid else {
             throw TableStructureEngineError.invalidStructure("borderless structure invalid")

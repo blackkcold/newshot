@@ -155,6 +155,26 @@ struct DocumentTableBuilderTests {
         #expect(DocumentTableStructureBuilder.build(snapshot: incomplete, geometry: nil) == nil)
     }
 
+    @Test func directEmptyCellWithoutPixelInkEvidenceIsNotExplicitEmpty() throws {
+        let snapshot = DocumentTableSnapshot(
+            rowCount: 2,
+            columnCount: 2,
+            cells: [
+                snapshotCell(0, 0, lines: [line("Price", x: 0.04, y: 0.10)]),
+                snapshotCell(0, 1, lines: [line("Note", x: 0.35, y: 0.10)]),
+                snapshotCell(1, 0, lines: [line("5999", x: 0.04, y: 0.45)]),
+                snapshotCell(1, 1, text: ""),
+            ]
+        )
+        let result = try #require(
+            DocumentTableStructureBuilder.build(snapshot: snapshot, geometry: nil)
+        )
+        let unknownEmpty = try #require(result.structure.cell(coveringRow: 1, column: 1))
+        #expect(unknownEmpty.text.isEmpty)
+        #expect(!unknownEmpty.isExplicitlyEmpty)
+        #expect(unknownEmpty.confidence == 0)
+    }
+
     @Test func availabilityMatchesCompileTimeOSAndDefaultCatalog() {
         let expected: Bool
         if #available(macOS 26.0, *) {

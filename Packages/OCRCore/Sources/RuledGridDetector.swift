@@ -1,4 +1,4 @@
-// swiftlint:disable identifier_name for_where
+// swiftlint:disable identifier_name
 import CoreGraphics
 import Foundation
 
@@ -34,24 +34,31 @@ struct RuledGridGeometry: Sendable, Equatable {
 /// selection outlines aligned to the grid, missing internal edges (merged
 /// cells), and cropped open bottom edges.
 enum RuledGridDetector {
-    static let maxRasterDimension = 2400
     private static let horizontalRunRatio = 0.08
     private static let verticalRunRatio = 0.16
     private static let edgeSupportThreshold = 0.55
 
-    private struct Raster {
-        let width: Int
-        let height: Int
-        let border: [UInt8]
-        let ink: [UInt8]
-    }
-
     /// Detects a ruled grid; returns `nil` when no credible 2x2 grid exists.
     static func detect(in image: CGImage) -> RuledGridGeometry? {
-        guard let raster = makeRaster(image) else { return nil }
+        guard let raster = RuledGridRaster.make(image) else { return nil }
         let xs = cluster(lines(in: raster, horizontal: false))
-        let ys = cluster(lines(in: raster, horizontal: true))
-        guard xs.count >= 3, ys.count >= 2 else { return nil }
+        let rawYs = cluster(lines(in: raster, horizontal: true))
+        guard xs.count >= 3 else { return nil }
+        let tableLeft = xs[0]
+        let tableRight = xs[xs.count - 1]
+        // A real row rule crosses most of the table width (including dashed
+        // and dotted rules). Long text inside a merged cell can contain short
+        // gap-bridged runs of ink, but those runs do not span the table and
+        // must not create phantom rows.
+        let ys = rawYs.filter { y in
+            let yLow = max(0, y - 3)
+            let yHigh = min(raster.height - 1, y + 3)
+            let presence = (tableLeft...tableRight).map { x in
+                (yLow...yHigh).contains { raster.border[$0 * raster.width + x] != 0 }
+            }
+            return bridgedSpanRatio(presence) >= 0.30
+        }
+        guard ys.count >= 2 else { return nil }
         let columnCount = xs.count - 1
         let rowCount = ys.count - 1
         guard columnCount >= 2, rowCount >= 1 else { return nil }
@@ -111,66 +118,9 @@ enum RuledGridDetector {
         )
     }
 
-    // MARK: - Raster
-
-    private static func makeRaster(_ image: CGImage) -> Raster? {
-        let sourceWidth = max(1, image.width)
-        let sourceHeight = max(1, image.height)
-        let longest = max(sourceWidth, sourceHeight)
-        let scale =
-            longest > maxRasterDimension
-            ? CGFloat(maxRasterDimension) / CGFloat(longest)
-            : 1
-        let width = max(2, Int((CGFloat(sourceWidth) * scale).rounded()))
-        let height = max(2, Int((CGFloat(sourceHeight) * scale).rounded()))
-        let bytesPerRow = width * 4
-        guard
-            let context = CGContext(
-                data: nil,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let pointer = context.data else { return nil }
-        let bytes = pointer.assumingMemoryBound(to: UInt8.self)
-        var border = [UInt8](repeating: 0, count: width * height)
-        var ink = [UInt8](repeating: 0, count: width * height)
-        for y in 0..<height {
-            for x in 0..<width {
-                let offset = y * bytesPerRow + x * 4
-                let red = Int(bytes[offset])
-                let green = Int(bytes[offset + 1])
-                let blue = Int(bytes[offset + 2])
-                let luminance = 0.299 * Double(red) + 0.587 * Double(green) + 0.114 * Double(blue)
-                let brightest = max(red, green, blue)
-                let darkest = min(red, green, blue)
-                let chroma = brightest - darkest
-                let isDark = luminance < 140 && chroma < 45
-                let isGreenHighlight =
-                    green > 95 && green - red > 35 && green - blue > 18
-                let isBlueHighlight =
-                    blue > 95 && blue - red > 35 && blue - green > 18
-                let isLightNeutralLine = luminance < 235 && chroma < 30
-                let isBorder =
-                    isDark || isGreenHighlight || isBlueHighlight
-                    || isLightNeutralLine
-                let isInk = luminance < 245 || chroma > 16
-                border[y * width + x] = isBorder ? 1 : 0
-                ink[y * width + x] = isInk ? 1 : 0
-            }
-        }
-        return Raster(width: width, height: height, border: border, ink: ink)
-    }
-
     // MARK: - Candidate lines
 
-    private static func lines(in raster: Raster, horizontal: Bool) -> [(position: Int, weight: Int)] {
+    private static func lines(in raster: RuledGridRaster, horizontal: Bool) -> [(position: Int, weight: Int)] {
         if horizontal {
             let minimum = max(40, Int(Double(raster.width) * horizontalRunRatio))
             var result: [(Int, Int)] = []
@@ -212,13 +162,18 @@ enum RuledGridDetector {
         var best = 0
         var start = -1
         var last = -1
+        // Bridge the small periodic gaps of dashed (on 6 / off 4) and dotted
+        // (on 1 / off 3) table rules; solid lines are unaffected. Text strokes
+        // still need a long coherent span and enough vertical structure before
+        // they can form a grid.
+        let maxGap = 5
         for position in 0..<count {
             let offset = horizontal ? index * width + position : position * width + index
             guard mask[offset] != 0 else { continue }
             if start < 0 {
                 start = position
                 last = position
-            } else if position - last <= 2 {
+            } else if position - last <= maxGap {
                 last = position
             } else {
                 best = max(best, last - start + 1)
@@ -258,7 +213,7 @@ enum RuledGridDetector {
 
     // MARK: - Open edges
 
-    private static func shouldCloseOpenBottom(raster: Raster, xs: [Int], ys: [Int]) -> Bool {
+    private static func shouldCloseOpenBottom(raster: RuledGridRaster, xs: [Int], ys: [Int]) -> Bool {
         guard let lastY = ys.last, let lastX = xs.last, let firstX = xs.first else { return false }
         guard raster.height - 1 - lastY > max(8, Int(Double(raster.height) * 0.02)) else {
             return false
@@ -288,7 +243,7 @@ enum RuledGridDetector {
 
     // swiftlint:disable:next cyclomatic_complexity
     private static func mergedSlots(
-        raster: Raster,
+        raster: RuledGridRaster,
         xs: [Int],
         ys: [Int],
         rowCount: Int,
@@ -374,41 +329,87 @@ enum RuledGridDetector {
         return (componentsResult, hadNonRectangular)
     }
 
-    private static func verticalSupport(raster: Raster, x: Int, y0: Int, y1: Int) -> Double {
+    private static func verticalSupport(raster: RuledGridRaster, x: Int, y0: Int, y1: Int) -> Double {
         let inset = 4
         let start = max(0, y0 + inset)
         let end = min(raster.height, y1 - inset)
         guard end > start else { return 0 }
         let low = max(0, x - 3)
         let high = min(raster.width - 1, x + 3)
-        var supported = 0
-        for y in start..<end {
-            if (low...high).contains(where: { raster.border[y * raster.width + $0] != 0 }) {
-                supported += 1
-            }
+        let presence = (start..<end).map { y in
+            (low...high).contains { raster.border[y * raster.width + $0] != 0 }
         }
-        return Double(supported) / Double(end - start)
+        return edgeSupport(presence)
     }
 
-    private static func horizontalSupport(raster: Raster, y: Int, x0: Int, x1: Int) -> Double {
+    private static func horizontalSupport(raster: RuledGridRaster, y: Int, x0: Int, x1: Int) -> Double {
         let inset = 4
         let start = max(0, x0 + inset)
         let end = min(raster.width, x1 - inset)
         guard end > start else { return 0 }
         let low = max(0, y - 3)
         let high = min(raster.height - 1, y + 3)
-        var supported = 0
-        for x in start..<end {
-            if (low...high).contains(where: { raster.border[$0 * raster.width + x] != 0 }) {
-                supported += 1
+        let presence = (start..<end).map { x in
+            (low...high).contains { raster.border[$0 * raster.width + x] != 0 }
+        }
+        return edgeSupport(presence)
+    }
+
+    private static func bridgedSpanRatio(_ presence: [Bool]) -> Double {
+        guard !presence.isEmpty else { return 0 }
+        var start = -1
+        var last = -1
+        var best = 0
+        for (index, present) in presence.enumerated() where present {
+            if start < 0 {
+                start = index
+                last = index
+            } else if index - last <= 5 {
+                last = index
+            } else {
+                best = max(best, last - start + 1)
+                start = index
+                last = index
             }
         }
-        return Double(supported) / Double(end - start)
+        if start >= 0 { best = max(best, last - start + 1) }
+        return Double(best) / Double(presence.count)
+    }
+
+    /// Measures how much of a cell edge is backed by pixels. Solid rules keep
+    /// the raw coverage; dashed/dotted rules may cover only a fraction of the
+    /// samples but bridge the whole span with small periodic gaps. Text rows
+    /// do not reach the edge band and do not satisfy the extra bridged-span
+    /// test unless they actually trace the boundary.
+    private static func edgeSupport(_ presence: [Bool]) -> Double {
+        guard !presence.isEmpty else { return 0 }
+        let supported = presence.reduce(0) { $0 + ($1 ? 1 : 0) }
+        let coverage = Double(supported) / Double(presence.count)
+        if coverage >= edgeSupportThreshold { return coverage }
+        guard coverage >= 0.12 else { return coverage }
+        var start = -1
+        var last = -1
+        var best = 0
+        for (index, present) in presence.enumerated() where present {
+            if start < 0 {
+                start = index
+                last = index
+            } else if index - last <= 5 {
+                last = index
+            } else {
+                best = max(best, last - start + 1)
+                start = index
+                last = index
+            }
+        }
+        if start >= 0 { best = max(best, last - start + 1) }
+        let bridged = Double(best) / Double(presence.count)
+        return bridged >= edgeSupportThreshold ? bridged : coverage
     }
 
     private static func hasInk(
         slot: (row: Int, column: Int),
-        raster: Raster,
+        raster: RuledGridRaster,
         xs: [Int],
         ys: [Int]
     ) -> Bool {
@@ -428,4 +429,4 @@ enum RuledGridDetector {
         return false
     }
 }
-// swiftlint:enable identifier_name for_where
+// swiftlint:enable identifier_name
