@@ -1,4 +1,4 @@
-// swiftlint:disable identifier_name for_where
+// swiftlint:disable identifier_name
 import CoreGraphics
 import Foundation
 
@@ -34,21 +34,13 @@ struct RuledGridGeometry: Sendable, Equatable {
 /// selection outlines aligned to the grid, missing internal edges (merged
 /// cells), and cropped open bottom edges.
 enum RuledGridDetector {
-    static let maxRasterDimension = 2400
     private static let horizontalRunRatio = 0.08
     private static let verticalRunRatio = 0.16
     private static let edgeSupportThreshold = 0.55
 
-    private struct Raster {
-        let width: Int
-        let height: Int
-        let border: [UInt8]
-        let ink: [UInt8]
-    }
-
     /// Detects a ruled grid; returns `nil` when no credible 2x2 grid exists.
     static func detect(in image: CGImage) -> RuledGridGeometry? {
-        guard let raster = makeRaster(image) else { return nil }
+        guard let raster = RuledGridRaster.make(image) else { return nil }
         let xs = cluster(lines(in: raster, horizontal: false))
         let rawYs = cluster(lines(in: raster, horizontal: true))
         guard xs.count >= 3 else { return nil }
@@ -126,112 +118,9 @@ enum RuledGridDetector {
         )
     }
 
-    // MARK: - Raster
-
-    private static func makeRaster(_ image: CGImage) -> Raster? {
-        let sourceWidth = max(1, image.width)
-        let sourceHeight = max(1, image.height)
-        let longest = max(sourceWidth, sourceHeight)
-        let scale =
-            longest > maxRasterDimension
-            ? CGFloat(maxRasterDimension) / CGFloat(longest)
-            : 1
-        let width = max(2, Int((CGFloat(sourceWidth) * scale).rounded()))
-        let height = max(2, Int((CGFloat(sourceHeight) * scale).rounded()))
-        let bytesPerRow = width * 4
-        guard
-            let context = CGContext(
-                data: nil,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let pointer = context.data else { return nil }
-        let bytes = pointer.assumingMemoryBound(to: UInt8.self)
-        var border = [UInt8](repeating: 0, count: width * height)
-        var ink = [UInt8](repeating: 0, count: width * height)
-
-        // Estimate the dominant (background) colour instead of assuming a white
-        // canvas. Absolute luminance thresholds would mark every pixel of a dark
-        // theme as either border or ink and miss the actual grid.
-        var counts = [Int](repeating: 0, count: 4096)
-        var redSum = [Int](repeating: 0, count: 4096)
-        var greenSum = [Int](repeating: 0, count: 4096)
-        var blueSum = [Int](repeating: 0, count: 4096)
-        for y in 0..<height {
-            for x in 0..<width {
-                let offset = y * bytesPerRow + x * 4
-                let red = Int(bytes[offset])
-                let green = Int(bytes[offset + 1])
-                let blue = Int(bytes[offset + 2])
-                let bucket = ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4)
-                counts[bucket] += 1
-                redSum[bucket] += red
-                greenSum[bucket] += green
-                blueSum[bucket] += blue
-            }
-        }
-        var backgroundBucket = 0
-        for bucket in 1..<4096 where counts[bucket] > counts[backgroundBucket] {
-            backgroundBucket = bucket
-        }
-        let backgroundCount = max(1, Double(counts[backgroundBucket]))
-        let backgroundRed = Double(redSum[backgroundBucket]) / backgroundCount
-        let backgroundGreen = Double(greenSum[backgroundBucket]) / backgroundCount
-        let backgroundBlue = Double(blueSum[backgroundBucket]) / backgroundCount
-
-        for y in 0..<height {
-            for x in 0..<width {
-                let offset = y * bytesPerRow + x * 4
-                let red = Int(bytes[offset])
-                let green = Int(bytes[offset + 1])
-                let blue = Int(bytes[offset + 2])
-                let delta =
-                    abs(Double(red) - backgroundRed)
-                    + abs(Double(green) - backgroundGreen)
-                    + abs(Double(blue) - backgroundBlue)
-                // Relative contrast preserves light-theme behaviour while
-                // supporting dark themes and colour-tinted grid strokes.
-                let borderCandidate = delta >= 48.0
-                let inkCandidate = delta >= 20.0
-                func sameColor(_ offset: Int, tolerance: Int) -> Bool {
-                    abs(red - Int(bytes[offset]))
-                        + abs(green - Int(bytes[offset + 1]))
-                        + abs(blue - Int(bytes[offset + 2])) <= tolerance
-                }
-                func isFlatFill(radius: Int) -> Bool {
-                    // Tinted header/alternating row fills differ from the canvas
-                    // background but are large flat rectangles, not ruling lines
-                    // or text ink. Their interior is uniform in both axes; a thin
-                    // rule or glyph stroke has a different pixel nearby in at
-                    // least one axis.
-                    let xLow = max(0, x - radius)
-                    let xHigh = min(width - 1, x + radius)
-                    let yLow = max(0, y - radius)
-                    let yHigh = min(height - 1, y + radius)
-                    return sameColor(yLow * bytesPerRow + x * 4, tolerance: 24)
-                        && sameColor(yHigh * bytesPerRow + x * 4, tolerance: 24)
-                        && sameColor(y * bytesPerRow + xLow * 4, tolerance: 24)
-                        && sameColor(y * bytesPerRow + xHigh * 4, tolerance: 24)
-                }
-                let borderFlat = borderCandidate && isFlatFill(radius: 4)
-                let inkFlat = inkCandidate && isFlatFill(radius: 2)
-                border[y * width + x] = borderCandidate && !borderFlat ? 1 : 0
-                ink[y * width + x] = inkCandidate && !inkFlat ? 1 : 0
-            }
-        }
-        return Raster(width: width, height: height, border: border, ink: ink)
-    }
-
     // MARK: - Candidate lines
 
-    private static func lines(in raster: Raster, horizontal: Bool) -> [(position: Int, weight: Int)] {
+    private static func lines(in raster: RuledGridRaster, horizontal: Bool) -> [(position: Int, weight: Int)] {
         if horizontal {
             let minimum = max(40, Int(Double(raster.width) * horizontalRunRatio))
             var result: [(Int, Int)] = []
@@ -324,7 +213,7 @@ enum RuledGridDetector {
 
     // MARK: - Open edges
 
-    private static func shouldCloseOpenBottom(raster: Raster, xs: [Int], ys: [Int]) -> Bool {
+    private static func shouldCloseOpenBottom(raster: RuledGridRaster, xs: [Int], ys: [Int]) -> Bool {
         guard let lastY = ys.last, let lastX = xs.last, let firstX = xs.first else { return false }
         guard raster.height - 1 - lastY > max(8, Int(Double(raster.height) * 0.02)) else {
             return false
@@ -354,7 +243,7 @@ enum RuledGridDetector {
 
     // swiftlint:disable:next cyclomatic_complexity
     private static func mergedSlots(
-        raster: Raster,
+        raster: RuledGridRaster,
         xs: [Int],
         ys: [Int],
         rowCount: Int,
@@ -440,7 +329,7 @@ enum RuledGridDetector {
         return (componentsResult, hadNonRectangular)
     }
 
-    private static func verticalSupport(raster: Raster, x: Int, y0: Int, y1: Int) -> Double {
+    private static func verticalSupport(raster: RuledGridRaster, x: Int, y0: Int, y1: Int) -> Double {
         let inset = 4
         let start = max(0, y0 + inset)
         let end = min(raster.height, y1 - inset)
@@ -453,7 +342,7 @@ enum RuledGridDetector {
         return edgeSupport(presence)
     }
 
-    private static func horizontalSupport(raster: Raster, y: Int, x0: Int, x1: Int) -> Double {
+    private static func horizontalSupport(raster: RuledGridRaster, y: Int, x0: Int, x1: Int) -> Double {
         let inset = 4
         let start = max(0, x0 + inset)
         let end = min(raster.width, x1 - inset)
@@ -520,7 +409,7 @@ enum RuledGridDetector {
 
     private static func hasInk(
         slot: (row: Int, column: Int),
-        raster: Raster,
+        raster: RuledGridRaster,
         xs: [Int],
         ys: [Int]
     ) -> Bool {
@@ -540,4 +429,4 @@ enum RuledGridDetector {
         return false
     }
 }
-// swiftlint:enable identifier_name for_where
+// swiftlint:enable identifier_name

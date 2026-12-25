@@ -130,14 +130,14 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
             states[owner, default: CellState()].lines.append(line)
         }
 
-        let lowConfidenceCandidates = geometry.cells.indices.compactMap {
-            index -> (index: Int, confidence: Double)? in
+        typealias LowConfidenceCandidate = (index: Int, confidence: Double)
+        let lowConfidenceCandidates = geometry.cells.indices.compactMap { index -> LowConfidenceCandidate? in
             guard let state = states[index], !state.needsCrop,
                 !state.lines.isEmpty, geometry.cells[index].hasInk
             else { return nil }
             let average = Self.averageConfidence(state.lines)
             guard average < Double(Self.lowConfidenceCropThreshold) else { return nil }
-            return (index, average)
+            return (index: index, confidence: average)
         }.sorted { left, right in
             if left.confidence != right.confidence { return left.confidence < right.confidence }
             return left.index < right.index
