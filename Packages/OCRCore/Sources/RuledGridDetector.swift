@@ -50,8 +50,23 @@ enum RuledGridDetector {
     static func detect(in image: CGImage) -> RuledGridGeometry? {
         guard let raster = makeRaster(image) else { return nil }
         let xs = cluster(lines(in: raster, horizontal: false))
-        let ys = cluster(lines(in: raster, horizontal: true))
-        guard xs.count >= 3, ys.count >= 2 else { return nil }
+        let rawYs = cluster(lines(in: raster, horizontal: true))
+        guard xs.count >= 3 else { return nil }
+        let tableLeft = xs[0]
+        let tableRight = xs[xs.count - 1]
+        // A real row rule crosses most of the table width (including dashed
+        // and dotted rules). Long text inside a merged cell can contain short
+        // gap-bridged runs of ink, but those runs do not span the table and
+        // must not create phantom rows.
+        let ys = rawYs.filter { y in
+            let yLow = max(0, y - 3)
+            let yHigh = min(raster.height - 1, y + 3)
+            let presence = (tableLeft...tableRight).map { x in
+                (yLow...yHigh).contains { raster.border[$0 * raster.width + x] != 0 }
+            }
+            return bridgedSpanRatio(presence) >= 0.30
+        }
+        guard ys.count >= 2 else { return nil }
         let columnCount = xs.count - 1
         let rowCount = ys.count - 1
         guard columnCount >= 2, rowCount >= 1 else { return nil }
@@ -183,8 +198,32 @@ enum RuledGridDetector {
                     + abs(Double(blue) - backgroundBlue)
                 // Relative contrast preserves light-theme behaviour while
                 // supporting dark themes and colour-tinted grid strokes.
-                border[y * width + x] = delta >= 48.0 ? 1 : 0
-                ink[y * width + x] = delta >= 20.0 ? 1 : 0
+                let borderCandidate = delta >= 48.0
+                let inkCandidate = delta >= 20.0
+                func sameColor(_ offset: Int, tolerance: Int) -> Bool {
+                    abs(red - Int(bytes[offset]))
+                        + abs(green - Int(bytes[offset + 1]))
+                        + abs(blue - Int(bytes[offset + 2])) <= tolerance
+                }
+                func isFlatFill(radius: Int) -> Bool {
+                    // Tinted header/alternating row fills differ from the canvas
+                    // background but are large flat rectangles, not ruling lines
+                    // or text ink. Their interior is uniform in both axes; a thin
+                    // rule or glyph stroke has a different pixel nearby in at
+                    // least one axis.
+                    let xLow = max(0, x - radius)
+                    let xHigh = min(width - 1, x + radius)
+                    let yLow = max(0, y - radius)
+                    let yHigh = min(height - 1, y + radius)
+                    return sameColor(yLow * bytesPerRow + x * 4, tolerance: 24)
+                        && sameColor(yHigh * bytesPerRow + x * 4, tolerance: 24)
+                        && sameColor(y * bytesPerRow + xLow * 4, tolerance: 24)
+                        && sameColor(y * bytesPerRow + xHigh * 4, tolerance: 24)
+                }
+                let borderFlat = borderCandidate && isFlatFill(radius: 4)
+                let inkFlat = inkCandidate && isFlatFill(radius: 2)
+                border[y * width + x] = borderCandidate && !borderFlat ? 1 : 0
+                ink[y * width + x] = inkCandidate && !inkFlat ? 1 : 0
             }
         }
         return Raster(width: width, height: height, border: border, ink: ink)
@@ -234,13 +273,18 @@ enum RuledGridDetector {
         var best = 0
         var start = -1
         var last = -1
+        // Bridge the small periodic gaps of dashed (on 6 / off 4) and dotted
+        // (on 1 / off 3) table rules; solid lines are unaffected. Text strokes
+        // still need a long coherent span and enough vertical structure before
+        // they can form a grid.
+        let maxGap = 5
         for position in 0..<count {
             let offset = horizontal ? index * width + position : position * width + index
             guard mask[offset] != 0 else { continue }
             if start < 0 {
                 start = position
                 last = position
-            } else if position - last <= 2 {
+            } else if position - last <= maxGap {
                 last = position
             } else {
                 best = max(best, last - start + 1)
@@ -403,13 +447,10 @@ enum RuledGridDetector {
         guard end > start else { return 0 }
         let low = max(0, x - 3)
         let high = min(raster.width - 1, x + 3)
-        var supported = 0
-        for y in start..<end {
-            if (low...high).contains(where: { raster.border[y * raster.width + $0] != 0 }) {
-                supported += 1
-            }
+        let presence = (start..<end).map { y in
+            (low...high).contains { raster.border[y * raster.width + $0] != 0 }
         }
-        return Double(supported) / Double(end - start)
+        return edgeSupport(presence)
     }
 
     private static func horizontalSupport(raster: Raster, y: Int, x0: Int, x1: Int) -> Double {
@@ -419,13 +460,62 @@ enum RuledGridDetector {
         guard end > start else { return 0 }
         let low = max(0, y - 3)
         let high = min(raster.height - 1, y + 3)
-        var supported = 0
-        for x in start..<end {
-            if (low...high).contains(where: { raster.border[$0 * raster.width + x] != 0 }) {
-                supported += 1
+        let presence = (start..<end).map { x in
+            (low...high).contains { raster.border[$0 * raster.width + x] != 0 }
+        }
+        return edgeSupport(presence)
+    }
+
+    private static func bridgedSpanRatio(_ presence: [Bool]) -> Double {
+        guard !presence.isEmpty else { return 0 }
+        var start = -1
+        var last = -1
+        var best = 0
+        for (index, present) in presence.enumerated() where present {
+            if start < 0 {
+                start = index
+                last = index
+            } else if index - last <= 5 {
+                last = index
+            } else {
+                best = max(best, last - start + 1)
+                start = index
+                last = index
             }
         }
-        return Double(supported) / Double(end - start)
+        if start >= 0 { best = max(best, last - start + 1) }
+        return Double(best) / Double(presence.count)
+    }
+
+    /// Measures how much of a cell edge is backed by pixels. Solid rules keep
+    /// the raw coverage; dashed/dotted rules may cover only a fraction of the
+    /// samples but bridge the whole span with small periodic gaps. Text rows
+    /// do not reach the edge band and do not satisfy the extra bridged-span
+    /// test unless they actually trace the boundary.
+    private static func edgeSupport(_ presence: [Bool]) -> Double {
+        guard !presence.isEmpty else { return 0 }
+        let supported = presence.reduce(0) { $0 + ($1 ? 1 : 0) }
+        let coverage = Double(supported) / Double(presence.count)
+        if coverage >= edgeSupportThreshold { return coverage }
+        guard coverage >= 0.12 else { return coverage }
+        var start = -1
+        var last = -1
+        var best = 0
+        for (index, present) in presence.enumerated() where present {
+            if start < 0 {
+                start = index
+                last = index
+            } else if index - last <= 5 {
+                last = index
+            } else {
+                best = max(best, last - start + 1)
+                start = index
+                last = index
+            }
+        }
+        if start >= 0 { best = max(best, last - start + 1) }
+        let bridged = Double(best) / Double(presence.count)
+        return bridged >= edgeSupportThreshold ? bridged : coverage
     }
 
     private static func hasInk(

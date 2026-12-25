@@ -191,6 +191,121 @@ struct RuledGridDetectorTests {
         #expect(RuledGridDetector.detect(in: image) == nil)
     }
 
+    private func dashedHorizontal(
+        _ pixels: inout [RGB], width: Int, y: Int, xRange: ClosedRange<Int>, color: RGB
+    ) {
+        for start in stride(from: xRange.lowerBound, through: xRange.upperBound, by: 10) {
+            for dx in 0..<6 where start + dx <= xRange.upperBound {
+                fill(&pixels, width: width, x: start + dx, y: y, color: color)
+            }
+        }
+    }
+
+    private func dashedVertical(
+        _ pixels: inout [RGB], width: Int, x: Int, yRange: ClosedRange<Int>, color: RGB
+    ) {
+        for start in stride(from: yRange.lowerBound, through: yRange.upperBound, by: 10) {
+            for dy in 0..<6 where start + dy <= yRange.upperBound {
+                fill(&pixels, width: width, x: x, y: start + dy, color: color)
+            }
+        }
+    }
+
+    private func dottedHorizontal(
+        _ pixels: inout [RGB], width: Int, y: Int, xRange: ClosedRange<Int>, color: RGB
+    ) {
+        for x in stride(from: xRange.lowerBound, through: xRange.upperBound, by: 4) {
+            fill(&pixels, width: width, x: x, y: y, color: color)
+        }
+    }
+
+    private func dottedVertical(
+        _ pixels: inout [RGB], width: Int, x: Int, yRange: ClosedRange<Int>, color: RGB
+    ) {
+        for y in stride(from: yRange.lowerBound, through: yRange.upperBound, by: 4) {
+            fill(&pixels, width: width, x: x, y: y, color: color)
+        }
+    }
+
+    @Test func detectsRuledGridWithTintedRowFillsAndDoesNotCountFillsAsInk() throws {
+        let headerFill: RGB = (220, 232, 248)
+        let altFill: RGB = (247, 250, 255)
+        let line: RGB = (45, 55, 65)
+        let image = makeImage(width: 300, height: 160) { pixels in
+            for y in 11..<60 {
+                for x in 11..<150 { fill(&pixels, width: 300, x: x, y: y, color: headerFill) }
+                for x in 151..<290 { fill(&pixels, width: 300, x: x, y: y, color: headerFill) }
+            }
+            for y in 61..<110 {
+                for x in 11..<150 { fill(&pixels, width: 300, x: x, y: y, color: altFill) }
+                for x in 151..<290 { fill(&pixels, width: 300, x: x, y: y, color: altFill) }
+            }
+            horizontal(&pixels, width: 300, y: 10, xRange: 10...290, color: line)
+            horizontal(&pixels, width: 300, y: 60, xRange: 10...290, color: line)
+            horizontal(&pixels, width: 300, y: 110, xRange: 10...290, color: line)
+            horizontal(&pixels, width: 300, y: 150, xRange: 10...290, color: line)
+            vertical(&pixels, width: 300, x: 10, yRange: 10...150, color: line)
+            vertical(&pixels, width: 300, x: 150, yRange: 10...150, color: line)
+            vertical(&pixels, width: 300, x: 290, yRange: 10...150, color: line)
+        }
+        let geometry = try #require(RuledGridDetector.detect(in: image))
+        #expect(geometry.rowCount == 3)
+        #expect(geometry.columnCount == 2)
+        #expect(geometry.cells.count == 6)
+        #expect(geometry.cells.allSatisfy { !$0.hasInk })
+    }
+
+    @Test func shortDashedInkInsideOneColumnDoesNotBecomeARulingLine() throws {
+        let line: RGB = (45, 55, 65)
+        let image = makeImage(width: 300, height: 160) { pixels in
+            horizontal(&pixels, width: 300, y: 10, xRange: 10...290, color: line)
+            horizontal(&pixels, width: 300, y: 80, xRange: 10...290, color: line)
+            horizontal(&pixels, width: 300, y: 150, xRange: 10...290, color: line)
+            vertical(&pixels, width: 300, x: 10, yRange: 10...150, color: line)
+            vertical(&pixels, width: 300, x: 150, yRange: 10...150, color: line)
+            vertical(&pixels, width: 300, x: 290, yRange: 10...150, color: line)
+            // Long-text-like small gaps spanning only a fraction of the table.
+            dashedHorizontal(&pixels, width: 300, y: 45, xRange: 120...180, color: line)
+            dashedHorizontal(&pixels, width: 300, y: 115, xRange: 120...180, color: line)
+        }
+        let geometry = try #require(RuledGridDetector.detect(in: image))
+        #expect(geometry.rowCount == 2)
+        #expect(geometry.columnCount == 2)
+        #expect(geometry.cells.count == 4)
+    }
+
+    @Test func detectsDashedRuledGrid() throws {
+        let line: RGB = (45, 55, 65)
+        let image = makeImage(width: 260, height: 150) { pixels in
+            dashedHorizontal(&pixels, width: 260, y: 10, xRange: 10...250, color: line)
+            dashedHorizontal(&pixels, width: 260, y: 70, xRange: 10...250, color: line)
+            dashedHorizontal(&pixels, width: 260, y: 130, xRange: 10...250, color: line)
+            dashedVertical(&pixels, width: 260, x: 10, yRange: 10...130, color: line)
+            dashedVertical(&pixels, width: 260, x: 130, yRange: 10...130, color: line)
+            dashedVertical(&pixels, width: 260, x: 250, yRange: 10...130, color: line)
+        }
+        let geometry = try #require(RuledGridDetector.detect(in: image))
+        #expect(geometry.columnCount == 2)
+        #expect(geometry.rowCount == 2)
+        #expect(geometry.cells.count == 4)
+    }
+
+    @Test func detectsDottedRuledGrid() throws {
+        let line: RGB = (45, 55, 65)
+        let image = makeImage(width: 260, height: 150) { pixels in
+            dottedHorizontal(&pixels, width: 260, y: 10, xRange: 10...250, color: line)
+            dottedHorizontal(&pixels, width: 260, y: 70, xRange: 10...250, color: line)
+            dottedHorizontal(&pixels, width: 260, y: 130, xRange: 10...250, color: line)
+            dottedVertical(&pixels, width: 260, x: 10, yRange: 10...130, color: line)
+            dottedVertical(&pixels, width: 260, x: 130, yRange: 10...130, color: line)
+            dottedVertical(&pixels, width: 260, x: 250, yRange: 10...130, color: line)
+        }
+        let geometry = try #require(RuledGridDetector.detect(in: image))
+        #expect(geometry.columnCount == 2)
+        #expect(geometry.rowCount == 2)
+        #expect(geometry.cells.count == 4)
+    }
+
     @Test func detectsLightGrayGridAndBlueSelectionStroke() throws {
         let gray: RGB = (205, 205, 210)
         let blue: RGB = (40, 110, 230)
