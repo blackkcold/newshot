@@ -75,11 +75,12 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
             )
         }
 
-        guard let direct = DocumentTableStructureBuilder.build(
-            snapshot: snapshot,
-            geometry: nil,
-            preserveLineBreaks: options.preserveLayout
-        )
+        guard
+            let direct = DocumentTableStructureBuilder.build(
+                snapshot: snapshot,
+                geometry: nil,
+                preserveLineBreaks: options.preserveLayout
+            )
         else {
             throw TableStructureEngineError.invalidStructure("Apple table structure is incomplete")
         }

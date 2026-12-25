@@ -70,8 +70,7 @@ enum TableCellTextRefiner {
             let trimmedNew = newText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedNew.isEmpty else { continue }
             let newConfidence = Int(
-                (Double(sorted.reduce(0) { $0 + $1.confidence }) /
-                 Double(sorted.count)).rounded()
+                (Double(sorted.reduce(0) { $0 + $1.confidence }) / Double(sorted.count)).rounded()
             )
             let oldText = cell.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard oldText.isEmpty || newConfidence > cell.confidence else { continue }

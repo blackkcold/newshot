@@ -171,7 +171,8 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
                 }
                 return left.rect.minX < right.rect.minX
             }
-            let text = explicitEmpty
+            let text =
+                explicitEmpty
                 ? ""
                 : TableCellTextAssembler.assemble(
                     sorted, preserveLineBreaks: preserveLineBreaks)

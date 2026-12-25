@@ -163,7 +163,7 @@ struct DocumentTableBuilderTests {
                 snapshotCell(0, 0, lines: [line("Price", x: 0.04, y: 0.10)]),
                 snapshotCell(0, 1, lines: [line("Note", x: 0.35, y: 0.10)]),
                 snapshotCell(1, 0, lines: [line("5999", x: 0.04, y: 0.45)]),
-                snapshotCell(1, 1, text: "")
+                snapshotCell(1, 1, text: ""),
             ]
         )
         let result = try #require(

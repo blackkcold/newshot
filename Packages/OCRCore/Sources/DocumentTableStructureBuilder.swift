@@ -130,7 +130,8 @@ enum DocumentTableStructureBuilder {
                     ]
                 }
             }
-            let text = lines.isEmpty
+            let text =
+                lines.isEmpty
                 ? ""
                 : TableCellTextAssembler.assemble(
                     lines, preserveLineBreaks: preserveLineBreaks)
