@@ -147,6 +147,29 @@ struct TableStructureEngineTests {
         }
     }
 
+    @Test func borderlessUnassignedColumnIsLowConfidenceNotExplicitlyEmpty() async throws {
+        let recognizer = FakeTableRecognizer(lines: [
+            line("Price", x: 0.04, y: 0.10, width: 0.12),
+            line("Model", x: 0.35, y: 0.10, width: 0.15),
+            line("Note", x: 0.66, y: 0.10, width: 0.10),
+            line("5999", x: 0.04, y: 0.45, width: 0.10),
+            line("A12", x: 0.35, y: 0.45, width: 0.08),
+            line("4999", x: 0.04, y: 0.78, width: 0.10),
+            line("A13", x: 0.35, y: 0.78, width: 0.08),
+            line("ok", x: 0.66, y: 0.78, width: 0.06),
+        ])
+        let engine = BorderlessTableStructureEngine(recognizer: recognizer)
+        let structure = try await engine.recognizeTable(
+            in: Self.blankImage(width: 900, height: 300),
+            options: TableRecognitionOptions()
+        )
+        let unassigned = try #require(structure.cell(coveringRow: 1, column: 2))
+        #expect(unassigned.text.isEmpty)
+        #expect(!unassigned.isExplicitlyEmpty)
+        #expect(unassigned.confidence == 0)
+        #expect(structure.warnings.contains(.lowConfidence))
+    }
+
     @Test func ruledAssembleKeepsInkedUnreadCellAsLowConfidenceNotEmpty() async throws {
         let cells = [
             RuledGridCell(

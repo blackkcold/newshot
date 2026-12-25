@@ -210,10 +210,13 @@ enum DocumentTableStructureBuilder {
                 ? cell.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
                 : TableCellTextAssembler.assemble(lines)
             let rect = usableRect(cell.rect, cell: cell, snapshot: snapshot, tableRect: tableRect)
-            let explicitEmpty = text.isEmpty
+            let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Direct document snapshots have no pixel-ink evidence, so an empty
+            // result must remain unread/low-confidence rather than "explicitly empty".
+            let explicitEmpty = false
             let confidence: Int
-            if explicitEmpty {
-                confidence = 100
+            if trimmedText.isEmpty {
+                confidence = 0
             } else if lines.isEmpty {
                 confidence = 80
             } else {
