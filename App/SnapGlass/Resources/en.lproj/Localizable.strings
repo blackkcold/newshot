@@ -262,11 +262,11 @@
 "Build" = "Build";
 "macOS version" = "macOS version";
 "Licenses" = "Licenses";
-"NewShot is open source under this license." = "NewShot is open source under this license.";
+"NewShot source is available under this license." = "NewShot source is available under this license.";
 "Attribution and third-party components." = "Attribution and third-party components.";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT).";
 "This build is missing the license file." = "This build is missing the license file.";
-"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors. Licensed under the Apache License 2.0.";
+"Copyright © NewShot Contributors. Licensed under MITNC-1.0." = "Copyright © NewShot Contributors. Licensed under MITNC-1.0.";
 "Update" = "Update";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving.";
 "Theme" = "Theme";
