@@ -162,7 +162,7 @@ fi
 mkdir -p "$OUTPUT_DIR"
 ditto "$ARM64_APP" "$OUTPUT_APP"
 
-# The Apache License requires a copy of the license to travel with the work, and
+# The current license requires a copy of the license to travel with the work, and
 # its NOTICE to travel with any distribution. Bundling both into the app means a
 # downloaded DMG is compliant on its own, without the repository at hand.
 for legal_document in LICENSE NOTICE TRADEMARK.md; do

@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Beyond a screenshot. Capture, create, and share.</strong><br>
-  <sub>Open-source screenshot, scrolling capture, OCR, barcode, screen &amp; audio recording for macOS.<br>Offline-first · No telemetry · On-device Apple Vision</sub>
+  <sub>Source-available screenshot, scrolling capture, OCR, barcode, screen &amp; audio recording for macOS.<br>Offline-first · No telemetry · On-device Apple Vision</sub>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/newshot/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/newshot?style=flat-square" alt="Apache-2.0 License">
+    <img src="https://img.shields.io/badge/license-MITNC--1.0-blue?style=flat-square" alt="MITNC-1.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -540,8 +540,8 @@ Contributions are welcome. Please read the [Contributing Guide](Docs/CONTRIBUTIN
 
 ## License
 
-[Apache License 2.0](LICENSE) © SnapGlass Contributors
+[MITNC-1.0](LICENSE) © SnapGlass Contributors
 
-Open source under Apache-2.0: use it commercially, modify it, redistribute it. Distributions must keep `LICENSE` and [NOTICE](NOTICE) and state which files were changed. The name and icon are not licensed with the code — see [TRADEMARK.md](TRADEMARK.md).
+Project-owned material that the maintainers may relicense is under `LicenseRef-MITNC-1.0`, an MIT-style source-available license with an Anthropic exclusion (not an OSI-approved open-source license). Eligible licensees may use, modify and redistribute it, including commercially; distributions keep `LICENSE` and [NOTICE](NOTICE). Third-party components keep their own licenses; see [TRADEMARK.md](TRADEMARK.md) for the project name and icon.
 
-Versions up to v1.11.0 were published under the MIT License and are unaffected by this change. First-time contributors agree to the [CLA](Docs/CLA.md), and every commit needs a `Signed-off-by` line.
+Versions up to v1.11.0 were published under MIT; later copies already published under Apache-2.0 retain those grants. Neither prior grant is revoked by this migration. First-time contributors agree to the [CLA](Docs/CLA.md), and every commit needs a `Signed-off-by` line.

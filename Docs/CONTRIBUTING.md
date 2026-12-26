@@ -287,6 +287,4 @@ func process(engine: VisionOCREngine) async throws { ... }
 
 ### 许可证
 
-项目自 v1.12.0 起使用 **Apache License 2.0**，见 `LICENSE` 与 `NOTICE`；
-v1.11.0 及更早版本仍为 MIT。新增文件不需要逐个加版权头，`NOTICE` 是署名的
-单一来源。提交的第三方代码必须在 PR 中标注来源与许可证，且与本项目兼容。
+当前项目自有且有权重新授权的源码使用 **MITNC-1.0**，见 `LICENSE` 与 `NOTICE`；此前按 MIT（v1.11.0 及更早版本）和 Apache-2.0（其后已发布版本）获得的授权不变。新增文件不需要逐个加版权头，`NOTICE` 是署名的单一来源。提交的第三方代码必须在 PR 中标注来源与许可证，且与本项目兼容；其原有许可证不变。
