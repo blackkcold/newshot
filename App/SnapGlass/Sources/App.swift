@@ -23,6 +23,10 @@ enum SnapGlassLauncher {
             return
         }
 
+        // Normal launches are single-instance per bundle identifier. The agent
+        // channel returns above, so its `open -n` isolated runs still work.
+        SingleInstanceGuard.enforceForNormalLaunch()
+
         // Build-time injected extension startup, before `SnapGlassApp.main()`
         // builds any scene. The public build uses the no-op entry; a linked
         // closed extension installs its service and UI seams from there.
