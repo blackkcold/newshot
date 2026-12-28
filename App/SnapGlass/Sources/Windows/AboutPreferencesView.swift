@@ -101,8 +101,8 @@ struct AboutPreferencesView: View {
             PreferencesCardHeader(systemImage: "doc.text", title: "Licenses")
 
             legalRow(
-                title: Text(verbatim: "Apache License 2.0"),
-                detail: AppLocalization.string("NewShot is open source under this license."),
+                title: Text(verbatim: "MITNC-1.0"),
+                detail: AppLocalization.string("NewShot source is available under this license."),
                 document: .license
             )
 
@@ -159,7 +159,7 @@ struct AboutPreferencesView: View {
     }
 
     private var copyright: LocalizedStringKey {
-        "Copyright © NewShot Contributors. Licensed under the Apache License 2.0."
+        "Copyright © NewShot Contributors. Licensed under MITNC-1.0."
     }
 
     // MARK: Actions

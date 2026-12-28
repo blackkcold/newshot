@@ -167,7 +167,7 @@ private func drawBrandLockup(icon: NSImage, canvasHeight: CGFloat) {
 
     _ = drawText(
         TextLine(
-            text: "MACOS · OFFLINE-FIRST · APACHE-2.0",
+            text: "MACOS · OFFLINE-FIRST · MITNC-1.0",
             font: .systemFont(ofSize: 14, weight: .semibold),
             color: srgb("#73737D"),
             originX: 92,

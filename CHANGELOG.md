@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- 自有且有权重新授权的公开核心源码迁移至 MITNC-1.0（源码公开，排除 Anthropic）；保留历史 MIT、Apache-2.0 既有授权及第三方许可。同步当前许可证、文档及关于页；不修改已发布版本或标签。
+
 ## [1.22.0] - 2026-12-28
 
 > 本版增强表格结构识别的共享像素证据、路由预检与线网格检测；公开构建的表格自动化仍按 AI Plus 能力门控默认锁定/不可用。

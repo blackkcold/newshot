@@ -262,11 +262,11 @@
 "Build" = "ビルド番号";
 "macOS version" = "macOS バージョン";
 "Licenses" = "ライセンス";
-"NewShot is open source under this license." = "NewShot はこのライセンスの下でオープンソースです。";
+"NewShot source is available under this license." = "NewShot のソースコードはこのライセンスの下で公開されています。";
 "Attribution and third-party components." = "表示義務とサードパーティ製コンポーネント。";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "サードパーティ製コンポーネント: KeyboardShortcuts (MIT)、Sparkle (MIT)。";
 "This build is missing the license file." = "このビルドにはライセンスファイルが含まれていません。";
-"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors。Apache License 2.0 の下で公開されています。";
+"Copyright © NewShot Contributors. Licensed under MITNC-1.0." = "Copyright © NewShot Contributors。MITNC-1.0 の下で公開されています。";
 "Update" = "アップデート";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "アップデートはGitHub Releasesページからダウンロードされ、保存前にSHA-256で検証されます。";
 "Theme" = "テーマ";
