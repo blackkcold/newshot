@@ -30,9 +30,44 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
         options: TableRecognitionOptions
     ) async throws -> TableStructure {
         try Task.checkCancellation()
-        guard let geometry = RuledGridDetector.detect(in: image) else {
+        let session = TableRecognitionSession()
+        return try await recognizeTable(
+            in: image,
+            options: options,
+            session: session
+        )
+    }
+
+    /// Internal session/evidence entry used by the automatic chain so the
+    /// pixel raster and OCR line cache are built at most once per recognition.
+    func recognizeTable(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        session: TableRecognitionSession
+    ) async throws -> TableStructure {
+        try Task.checkCancellation()
+        guard let evidence = session.pixelEvidence(for: image) else {
             throw TableStructureEngineError.noTableFound
         }
+        return try await recognizeTable(
+            in: image,
+            options: options,
+            evidence: evidence,
+            session: session
+        )
+    }
+
+    func recognizeTable(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        evidence: TablePixelEvidence,
+        session: TableRecognitionSession?
+    ) async throws -> TableStructure {
+        try Task.checkCancellation()
+        guard let geometry = RuledGridDetector.detect(in: evidence) else {
+            throw TableStructureEngineError.noTableFound
+        }
+        session?.recordTrace("ruled.detected.geometry")
         let inkedCellCount = geometry.cells.count { $0.hasInk }
         let fullLines: [TableStructureLine]
         if inkedCellCount <= Self.maxCellsForDirectOCR {
@@ -42,7 +77,16 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
             fullLines = []
         } else {
             let upscaled = TableImageTools.upscaledForTableOCR(image)
-            fullLines = try await recognizer.recognize(upscaled, options: options)
+            if let session {
+                fullLines = try await session.recognizeLines(
+                    upscaled,
+                    scope: .tableUpscaled,
+                    options: options,
+                    recognizer: recognizer
+                )
+            } else {
+                fullLines = try await recognizer.recognize(upscaled, options: options)
+            }
         }
         try Task.checkCancellation()
 
@@ -56,7 +100,17 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
             else { return [] }
             let cropLines: [TableStructureLine]
             do {
-                cropLines = try await recognizer.recognize(crop, options: options)
+                if let session {
+                    cropLines = try await session.recognizeUncached(
+                        crop,
+                        kind: .cellCrop,
+                        traceName: "cell.\(cell.row).\(cell.column)",
+                        options: options,
+                        recognizer: recognizer
+                    )
+                } else {
+                    cropLines = try await recognizer.recognize(crop, options: options)
+                }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

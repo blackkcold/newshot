@@ -34,6 +34,24 @@ public struct BorderlessTableStructureEngine: TableStructureEngine {
         return try Self.assemble(lines: lines)
     }
 
+    /// Internal session overload reusing the shared OCR line cache.
+    func recognizeTable(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        session: TableRecognitionSession
+    ) async throws -> TableStructure {
+        try Task.checkCancellation()
+        let upscaled = TableImageTools.upscaledForTableOCR(image)
+        let lines = try await session.recognizeLines(
+            upscaled,
+            scope: .tableUpscaled,
+            options: options,
+            recognizer: recognizer
+        )
+        session.recordTrace("borderless.assemble")
+        return try Self.assemble(lines: lines)
+    }
+
     private struct CellLine {
         var text: String
         var rect: CGRect
