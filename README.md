@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>不止于截图。截取、处理、分享。</strong><br>
-  <sub>macOS 开源截图 · 滚动截图 · OCR · 条码 · 录屏与录音<br>离线优先 · 无遥测 · Apple Vision 本地识别</sub>
+  <sub>macOS 源码公开截图 · 滚动截图 · OCR · 条码 · 录屏与录音<br>离线优先 · 无遥测 · Apple Vision 本地识别</sub>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
     <img src="https://img.shields.io/github/actions/workflow/status/blackkcold/newshot/ci.yml?style=flat-square&label=CI" alt="CI">
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/github/license/blackkcold/newshot?style=flat-square" alt="Apache-2.0 License">
+    <img src="https://img.shields.io/badge/license-MITNC--1.0-blue?style=flat-square" alt="MITNC-1.0 License">
   </a>
   <a href="https://www.apple.com/macos/">
     <img src="https://img.shields.io/badge/macOS-13.0%2B-blue?style=flat-square" alt="macOS 13.0+">
@@ -541,8 +541,8 @@ SnapGlass/
 
 ## 许可证
 
-[Apache License 2.0](LICENSE) © SnapGlass Contributors
+[MITNC-1.0](LICENSE) © SnapGlass Contributors
 
-代码在 Apache-2.0 下开源，可商用、可修改、可再分发。分发时需保留 `LICENSE` 与 [NOTICE](NOTICE)，并标注你改动过的文件；名称与图标不随代码授权，见 [TRADEMARK.md](TRADEMARK.md)。
+本项目可重新授权的自有源码采用 `LicenseRef-MITNC-1.0`（MIT 风格、排除 Anthropic 的源码公开许可证，非 OSI 认可开源许可证）。符合许可条件的其他用户可商用、修改与再分发；分发时保留 `LICENSE` 和 [NOTICE](NOTICE)。第三方组件继续适用各自原许可；名称与图标遵循 [TRADEMARK.md](TRADEMARK.md)。
 
-v1.11.0 及更早版本以 MIT 发布，那部分不受本次变更影响。首次贡献需同意 [CLA](Docs/CLA.md)，每个提交需带 `Signed-off-by`。
+v1.11.0 及更早版本以 MIT 发布，此后已按 Apache-2.0 发布的版本与此前已分发副本的既有授权均不受此次迁移影响。首次贡献需同意 [CLA](Docs/CLA.md)，每个提交需带 `Signed-off-by`。

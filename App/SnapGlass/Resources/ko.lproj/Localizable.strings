@@ -262,11 +262,11 @@
 "Build" = "빌드 번호";
 "macOS version" = "macOS 버전";
 "Licenses" = "라이선스";
-"NewShot is open source under this license." = "NewShot는 이 라이선스로 오픈 소스입니다.";
+"NewShot source is available under this license." = "NewShot의 소스 코드는 이 라이선스에 따라 공개됩니다.";
 "Attribution and third-party components." = "저작자 표시 및 타사 구성 요소.";
 "Third-party components: KeyboardShortcuts (MIT), Sparkle (MIT)." = "타사 구성 요소: KeyboardShortcuts(MIT), Sparkle(MIT).";
 "This build is missing the license file." = "이 빌드에는 라이선스 파일이 없습니다.";
-"Copyright © NewShot Contributors. Licensed under the Apache License 2.0." = "Copyright © NewShot Contributors. Apache License 2.0에 따라 배포됩니다.";
+"Copyright © NewShot Contributors. Licensed under MITNC-1.0." = "Copyright © NewShot Contributors. MITNC-1.0에 따라 배포됩니다.";
 "Update" = "업데이트";
 "Updates are downloaded from the GitHub Releases page and verified with SHA-256 before saving." = "업데이트는 GitHub Releases 페이지에서 다운로드되며 저장 전에 SHA-256으로 검증됩니다.";
 "Theme" = "테마";
