@@ -50,6 +50,8 @@
 
 ---
 
+NewShot 是本项目现名（原 SnapGlass），已有安装与更新路径见[改名记录](CHANGELOG.md)。在 Mac 上需要滚动网页截图、本机 OCR、标注或录屏时，可先体验[官网](https://blackkcold.github.io/newshot/)或查看下方的实际操作。
+
 ## 为什么是 NewShot
 
 系统截图给你一张图片，NewShot 给你一条完成后的工作流：

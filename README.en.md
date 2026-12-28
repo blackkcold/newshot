@@ -50,6 +50,8 @@
 
 ---
 
+NewShot is the current project name (formerly SnapGlass). See the [rename history](CHANGELOG.md). For scrolling webpage capture, on-device OCR, annotation or recording on macOS, visit the [official website](https://blackkcold.github.io/newshot/en/) or follow the steps below.
+
 ## Why NewShot
 
 The system screenshot gives you an image. NewShot gives you a finished workflow:
