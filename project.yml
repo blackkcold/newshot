@@ -229,6 +229,7 @@ targets:
       - path: App/SnapGlass/Sources/AppWindowPresenter.swift
       - path: App/SnapGlass/Sources/WindowPresentationCoordinator.swift
       - path: App/SnapGlass/Sources/Launch/DockIconPolicyProvider.swift
+      - path: App/SnapGlass/Sources/Launch/SingleInstancePolicy.swift
       - path: App/SnapGlass/Sources/AppWindowFocusing.swift
       - path: App/SnapGlass/Sources/Recording/RecordingQuitFlow.swift
       - path: App/SnapGlass/Sources/Recording/RecordingPermissionDecision.swift

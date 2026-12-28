@@ -96,7 +96,7 @@ env HOME="$run/home" CFFIXED_USER_HOME="$run/home" TMPDIR="$run/tmp/" \
 
 ## Agent 后台临时测试
 
-Agent 通道用于需要真实进程/真实录制管线的场景。它通过 `open -n` 启动第二个实例，使用独立的录制根与输出目录，正常启动路径完全不进入该通道。
+Agent 通道用于需要真实进程/真实录制管线的场景。它通过 `open -n` 启动第二个实例，使用独立的录制根与输出目录，正常启动路径完全不进入该通道。正常启动路径启用了同 bundle ID 单实例守卫：已有同 bundle ID 的 App 运行时，新进程只激活已有实例并退出，不会终止已有进程；`AgentMode` 在守卫之前分流，因此 `open -n` 隔离通道与 TestLab（不同 bundle ID）不受影响。
 
 ```bash
 # 场景文件见 scripts/agent-scenarios/

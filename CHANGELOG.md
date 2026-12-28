@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - 自动链路对强规则网格优先使用确定性线网引擎；其余路径先经过正文/双栏/列表/分隔线/空白/UI 卡片与 4×4 对齐预检，自动模式拒绝时返回 `noTableFound`；显式引擎选择保持既有行为。
 
 ### Fixed
+- 正常启动增加同 bundle ID 单实例守卫：已有同 bundle ID 实例运行时只激活已有实例并退出，避免不同版本实例共存；`AgentMode` 隔离通道与不同 bundle ID 构建不受影响。
 - 线网格检测适配暗色/低清/双线表格与开放边，避免拆开底行合并格，并减少无框 4×4 表误走 `ruledGrid`。
 - 预检与证据构建在一次识别内复用像素栅格和 OCR 行结果，减少重复计算。
 
