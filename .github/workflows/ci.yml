@@ -226,7 +226,8 @@ jobs:
               OCRCore)
                 # 跳过依赖真实 Vision OCR 的集成测试：无头 CI runner 上 Vision 首次初始化可能挂起。
                 # 本地仍完整运行这些测试（见 scripts/test.sh）。详见 Docs/CI.md。
-                swift test --package-path "Packages/$pkg" \
+                # 隔离并行顶层测试的调度争用；保留 scheduler 用例内部的并发和原超时断言。
+                swift test --package-path "Packages/$pkg" --no-parallel \
                   --skip VisionIntegrationTests \
                   --skip pipelineFallsBackToVisionWhenTesseractDataIsMissing
                 ;;
