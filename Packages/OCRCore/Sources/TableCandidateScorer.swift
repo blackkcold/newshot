@@ -54,8 +54,8 @@ struct TableCandidateSelection: Sendable, Equatable {
 }
 
 /// Deterministic candidate scoring and fallback. Candidates are never mixed;
-/// the highest-scoring valid candidate wins, with explicit deterministic
-/// tie-breaks (prior, engine id, topology signature).
+/// valid candidates are ranked deterministically, with pixel-backed text
+/// completions allowed to break a borderless routing preference.
 enum TableCandidateScorer {
     static let defaultMinimumScore = 0.2
 
@@ -262,7 +262,7 @@ enum TableCandidateScorer {
             return topologySignature(candidates[left].structure)
                 < topologySignature(candidates[right].structure)
         }
-        guard let chosen = ranked.first else {
+        guard let leader = ranked.first else {
             trace.append("fallback:none")
             return TableCandidateSelection(
                 chosenIndex: nil,
@@ -273,6 +273,14 @@ enum TableCandidateScorer {
                 invalidIndices: invalidIndices
             )
         }
+        let chosen =
+            ranked.dropFirst().first { index in
+                candidates[index].prior == candidates[leader].prior
+                    && scores[index].components["gridFit"] == scores[leader].components["gridFit"]
+                    && scores[index].components["textFit"] == scores[leader].components["textFit"]
+                    && completesText(
+                        candidates[index].structure, over: candidates[leader].structure, context: context)
+            } ?? leader
         trace.append(
             "choose:\(chosen):\(candidates[chosen].structure.engine.id):"
                 + String(format: "%.4f", scores[chosen].total)
@@ -285,6 +293,43 @@ enum TableCandidateScorer {
             rejectedLowScoreIndices: lowScoreIndices,
             invalidIndices: invalidIndices
         )
+    }
+
+    private static func completesText(
+        _ candidate: TableStructure, over leader: TableStructure, context: TableScoringContext
+    ) -> Bool {
+        guard context.preflight?.decision == .borderlessLikely,
+            let evidence = context.evidence,
+            let grid = context.inferredGrid, grid.usedPixelEvidence,
+            grid.rowCount == leader.rowCount, grid.columnCount == leader.columnCount,
+            topologySignature(candidate) == topologySignature(leader)
+        else { return false }
+        let cellsBySlot = Dictionary(
+            uniqueKeysWithValues: candidate.cells.map { ($0.row * candidate.columnCount + $0.column, $0) }
+        )
+        var addsText = false
+        for original in leader.cells {
+            let slot = original.row * leader.columnCount + original.column
+            guard let filled = cellsBySlot[slot] else { return false }
+            let previous = original.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let next = filled.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if previous == next {
+                if original.isExplicitlyEmpty && !filled.isExplicitlyEmpty { return false }
+                continue
+            }
+            guard previous.isEmpty, !next.isEmpty,
+                !original.isExplicitlyEmpty, !filled.isExplicitlyEmpty,
+                filled.confidence >= 80, !filled.lines.isEmpty,
+                filled.lines.allSatisfy({ line in
+                    line.confidence >= 80 && !line.rect.isEmpty
+                        && line.rect != filled.rect
+                        && original.rect.contains(line.rect) && filled.rect.contains(line.rect)
+                        && evidence.hasInk(inNormalizedRect: line.rect, minimumPixels: 3)
+                })
+            else { return false }
+            addsText = true
+        }
+        return addsText
     }
 
     private static func topologySignature(_ structure: TableStructure) -> String {
