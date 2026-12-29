@@ -64,9 +64,15 @@ public struct RuledGridTableStructureEngine: TableStructureEngine {
         session: TableRecognitionSession?
     ) async throws -> TableStructure {
         try Task.checkCancellation()
-        guard let geometry = RuledGridDetector.detect(in: evidence) else {
+        guard let detected = RuledGridDetector.detect(in: evidence) else {
             throw TableStructureEngineError.noTableFound
         }
+        let lineEvidence = GridLineEvidence.extract(from: evidence)
+        let geometry = TableSpanArbiter.reconcileRuledGeometry(
+            detected,
+            evidence: evidence,
+            lineEvidence: lineEvidence
+        )
         session?.recordTrace("ruled.detected.geometry")
         let inkedCellCount = geometry.cells.count { $0.hasInk }
         let fullLines: [TableStructureLine]

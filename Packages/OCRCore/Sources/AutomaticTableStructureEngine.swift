@@ -191,6 +191,17 @@ public struct AutomaticTableStructureEngine: TableStructureEngine {
 
         var warnings: [TableStructureWarning] = []
         var textFallbackAttempted = false
+        let inferredGrid = try? BorderlessGridInference.infer(
+            lines: lines,
+            evidence: evidence,
+            lineEvidence: result.lineEvidence
+        )
+        let scoringContext = TableScoringContext(
+            evidence: evidence,
+            lines: lines,
+            preflight: result,
+            inferredGrid: inferredGrid
+        )
         for candidate in result.candidateOrder {
             try Task.checkCancellation()
             switch candidate {
@@ -218,13 +229,46 @@ public struct AutomaticTableStructureEngine: TableStructureEngine {
                     continue
                 }
                 do {
-                    var structure = try await primary.recognizeTable(in: image, options: options)
-                    guard structure.isValid else {
+                    let primaryStructure = try await runPrimary(
+                        in: image,
+                        options: options,
+                        evidence: evidence,
+                        lines: lines
+                    )
+                    guard primaryStructure.isValid else {
                         throw TableStructureEngineError.invalidStructure(
                             "primary structure invalid")
                     }
-                    Self.append(warnings, to: &structure)
-                    return structure
+                    var selectedStructure = primaryStructure
+                    if Self.isRealDocumentEngine(primary) {
+                        if let borderlessStructure = try await tryBorderlessCandidate(
+                            in: image,
+                            options: options,
+                            session: session
+                        ), borderlessStructure.isValid {
+                            let selection = TableCandidateScorer.select(
+                                from: [
+                                    TableCandidate(structure: primaryStructure),
+                                    TableCandidate(structure: borderlessStructure),
+                                ],
+                                context: scoringContext,
+                                minimumScore: 0.2
+                            )
+                            for entry in selection.trace {
+                                session.recordTrace("auto.candidate.\(entry)")
+                            }
+                            if let chosen = selection.chosen?.structure {
+                                selectedStructure = chosen
+                                if chosen.engine.id
+                                    == TableStructureEngineID.borderlessFallback.rawValue
+                                {
+                                    Self.append([.borderlessFallback], to: &selectedStructure)
+                                }
+                            }
+                        }
+                    }
+                    Self.append(warnings, to: &selectedStructure)
+                    return selectedStructure
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
@@ -242,6 +286,19 @@ public struct AutomaticTableStructureEngine: TableStructureEngine {
                         options: options,
                         session: session
                     )
+                    let selection = TableCandidateScorer.select(
+                        from: [TableCandidate(structure: structure)],
+                        context: scoringContext,
+                        minimumScore: 0.1
+                    )
+                    for entry in selection.trace {
+                        session.recordTrace("auto.candidate.\(entry)")
+                    }
+                    guard let chosen = selection.chosen?.structure else {
+                        if Task.isCancelled { throw CancellationError() }
+                        continue
+                    }
+                    structure = chosen
                     if candidate == .horizontalWhitespace {
                         session.recordTrace("auto.horizontalWhitespace.usedBorderless")
                     }
@@ -260,6 +317,48 @@ public struct AutomaticTableStructureEngine: TableStructureEngine {
         throw TableStructureEngineError.noTableFound
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
+
+    private func runPrimary(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        evidence: TablePixelEvidence,
+        lines: [TableStructureLine]
+    ) async throws -> TableStructure {
+        guard let primary else {
+            throw TableStructureEngineError.noTableFound
+        }
+        if let document = primary as? DocumentTableStructureEngine {
+            return try await document.recognizeTable(
+                in: image,
+                options: options,
+                evidence: evidence,
+                lines: lines
+            )
+        }
+        return try await primary.recognizeTable(in: image, options: options)
+    }
+
+    private func tryBorderlessCandidate(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        session: TableRecognitionSession
+    ) async throws -> TableStructure? {
+        try Task.checkCancellation()
+        do {
+            let structure = try await runBorderless(
+                in: image,
+                options: options,
+                session: session
+            )
+            if Task.isCancelled { throw CancellationError() }
+            return structure
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if Task.isCancelled { throw CancellationError() }
+            return nil
+        }
+    }
 
     private func runRuled(
         in image: CGImage,

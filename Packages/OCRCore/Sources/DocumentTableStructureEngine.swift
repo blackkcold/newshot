@@ -34,6 +34,22 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
         in image: CGImage,
         options: TableRecognitionOptions
     ) async throws -> TableStructure {
+        try await recognizeTable(
+            in: image,
+            options: options,
+            evidence: TablePixelEvidence.make(image),
+            lines: []
+        )
+    }
+
+    /// Internal overload reusing the automatic chain's pixel evidence and OCR
+    /// lines for direct-path span arbitration.
+    func recognizeTable(
+        in image: CGImage,
+        options: TableRecognitionOptions,
+        evidence: TablePixelEvidence?,
+        lines: [TableStructureLine]
+    ) async throws -> TableStructure {
         guard #available(macOS 26.0, *) else {
             throw TableStructureEngineError.unavailable(.macDocument)
         }
@@ -50,12 +66,30 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
         }
         try Task.checkCancellation()
 
-        if let geometry = RuledGridDetector.detect(in: image) {
+        let geometry: RuledGridGeometry?
+        if let evidence {
+            geometry = RuledGridDetector.detect(in: evidence)
+        } else {
+            geometry = RuledGridDetector.detect(in: image)
+        }
+        if let geometry {
+            let reconciled: RuledGridGeometry
+            if let evidence {
+                reconciled = TableSpanArbiter.reconcileRuledGeometry(
+                    geometry,
+                    evidence: evidence,
+                    lineEvidence: GridLineEvidence.extract(from: evidence)
+                )
+            } else {
+                reconciled = geometry
+            }
             guard
                 let result = DocumentTableStructureBuilder.build(
                     snapshot: snapshot,
-                    geometry: geometry,
-                    preserveLineBreaks: options.preserveLayout
+                    geometry: reconciled,
+                    preserveLineBreaks: options.preserveLayout,
+                    evidence: evidence,
+                    lines: lines
                 )
             else {
                 throw TableStructureEngineError.invalidStructure(
@@ -79,7 +113,9 @@ public struct DocumentTableStructureEngine: TableStructureEngine {
             let direct = DocumentTableStructureBuilder.build(
                 snapshot: snapshot,
                 geometry: nil,
-                preserveLineBreaks: options.preserveLayout
+                preserveLineBreaks: options.preserveLayout,
+                evidence: evidence,
+                lines: lines
             )
         else {
             throw TableStructureEngineError.invalidStructure("Apple table structure is incomplete")
