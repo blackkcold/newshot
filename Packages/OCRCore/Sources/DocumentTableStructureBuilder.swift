@@ -254,11 +254,13 @@ enum DocumentTableStructureBuilder {
         for (index, cell) in snapshot.cells.enumerated() {
             snapshotByRect[snapshotRects[index]] = cell
         }
-        var snapshotByAnchor: [Int: (rect: TableSpanRect, cell: DocumentTableCellSnapshot)] = [:]
-        for (index, cell) in snapshot.cells.enumerated() {
-            let anchor = cell.row * snapshot.columnCount + cell.column
-            snapshotByAnchor[anchor] = (snapshotRects[index], cell)
+        let splitGrid = inferredGrid.flatMap { grid in
+            grid.usedPixelEvidence && grid.rowCount == snapshot.rowCount
+                && grid.columnCount == snapshot.columnCount ? grid : nil
         }
+        let splitLines = splitSnapshotLines(
+            snapshotByRect: snapshotByRect, grid: splitGrid
+        )
         var tableCells: [TableStructureCell] = []
         tableCells.reserveCapacity(decision.resolutions.count)
         for resolution in decision.resolutions {
@@ -303,65 +305,34 @@ enum DocumentTableStructureBuilder {
                 )
                 continue
             }
-            let anchor = rect.row * snapshot.columnCount + rect.column
-            if rect.isSingle, let origin = snapshotByAnchor[anchor] {
-                // Split part of an Apple span: the anchor keeps the text, the
-                // covered slots become conservative low-confidence empty cells.
-                let lines = snapshotLines(origin.cell).sorted { left, right in
-                    if abs(left.rect.minY - right.rect.minY) > 0.004 {
-                        return left.rect.minY < right.rect.minY
-                    }
-                    return left.rect.minX < right.rect.minX
+            let lines = (splitLines[rect] ?? []).sorted { left, right in
+                if abs(left.rect.minY - right.rect.minY) > 0.004 {
+                    return left.rect.minY < right.rect.minY
                 }
-                let text =
-                    lines.isEmpty
-                    ? origin.cell.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                    : TableCellTextAssembler.assemble(
-                        lines, preserveLineBreaks: preserveLineBreaks)
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let confidence: Int
-                if trimmed.isEmpty {
-                    confidence = 0
-                } else if lines.isEmpty {
-                    confidence = 80
-                } else {
-                    let total = lines.reduce(0) { $0 + $1.confidence }
-                    confidence = Int((Double(total) / Double(lines.count)).rounded())
-                }
-                let cellRect = slotRect(
-                    row: rect.row, column: rect.column,
-                    snapshot: snapshot, tableRect: tableRect
-                )
-                tableCells.append(
-                    TableStructureCell(
-                        row: rect.row,
-                        column: rect.column,
-                        rect: cellRect,
-                        text: text,
-                        lines: lines,
-                        confidence: confidence,
-                        isExplicitlyEmpty: false
-                    )
-                )
-            } else {
-                let cellRect = slotRect(
-                    row: rect.row, column: rect.column,
-                    snapshot: snapshot, tableRect: tableRect
-                )
-                tableCells.append(
-                    TableStructureCell(
-                        row: rect.row,
-                        column: rect.column,
-                        rowSpan: rect.rowSpan,
-                        colSpan: rect.colSpan,
-                        rect: cellRect,
-                        text: "",
-                        lines: [],
-                        confidence: 0,
-                        isExplicitlyEmpty: false
-                    )
-                )
+                return left.rect.minX < right.rect.minX
             }
+            let text = TableCellTextAssembler.assemble(lines, preserveLineBreaks: preserveLineBreaks)
+            let total = lines.reduce(0) { $0 + $1.confidence }
+            let confidence = lines.isEmpty ? 0 : Int((Double(total) / Double(lines.count)).rounded())
+            let cellRect =
+                splitGrid.map { splitSlotRect(rect, grid: $0) }
+                ?? slotRect(
+                    row: rect.row, column: rect.column,
+                    snapshot: snapshot, tableRect: tableRect
+                )
+            tableCells.append(
+                TableStructureCell(
+                    row: rect.row,
+                    column: rect.column,
+                    rowSpan: rect.rowSpan,
+                    colSpan: rect.colSpan,
+                    rect: cellRect,
+                    text: text,
+                    lines: lines,
+                    confidence: confidence,
+                    isExplicitlyEmpty: false
+                )
+            )
         }
 
         var structure = TableStructure(
@@ -383,6 +354,45 @@ enum DocumentTableStructureBuilder {
             ).isValid
         else { return nil }
         return DocumentTableBuildResult(structure: structure, isComplete: true)
+    }
+
+    private static func splitSnapshotLines(
+        snapshotByRect: [TableSpanRect: DocumentTableCellSnapshot],
+        grid: BorderlessGridInferenceResult?
+    ) -> [TableSpanRect: [TableStructureLine]] {
+        var result: [TableSpanRect: [TableStructureLine]] = [:]
+        for (span, cell) in snapshotByRect where !span.isSingle {
+            let anchor = TableSpanRect(row: span.row, column: span.column, rowSpan: 1, colSpan: 1)
+            let lines = snapshotLines(cell)
+            guard let grid, !cell.lines.isEmpty else {
+                result[anchor] = lines
+                continue
+            }
+            var slots: [(key: TableSpanRect, bounds: CGRect)] = []
+            for row in span.row..<(span.row + span.rowSpan) {
+                for column in span.column..<(span.column + span.colSpan) {
+                    let slot = TableSpanRect(row: row, column: column, rowSpan: 1, colSpan: 1)
+                    slots.append((slot, splitSlotRect(slot, grid: grid)))
+                }
+            }
+            for line in lines {
+                // Crossing or unlocated text stays at the original anchor.
+                // Only a whole observed line can move; never split its text.
+                let slot = slots.first { !line.rect.isEmpty && $0.bounds.contains(line.rect) }?.key
+                result[slot ?? anchor, default: []].append(line)
+            }
+        }
+        return result
+    }
+
+    private static func splitSlotRect(_ rect: TableSpanRect, grid: BorderlessGridInferenceResult) -> CGRect {
+        let left = grid.columnEdges[rect.column]
+        let top = grid.rowEdges[rect.row]
+        return CGRect(
+            x: left, y: top,
+            width: grid.columnEdges[rect.column + rect.colSpan] - left,
+            height: grid.rowEdges[rect.row + rect.rowSpan] - top
+        )
     }
 
     private static func slotRect(

@@ -330,6 +330,41 @@ struct Phase3BorderlessInferenceTests {
         )
         #expect(summarySpan.colSpan == 3 && summarySpan.lines.count == 3)
         #expect(summary.cells.count == 4)
+        #expect(summary.cells.map(\.text) == ["A", "B", "C", "Long 1 Long 2 Long 3"])
+    }
+
+    @Test func lastRowAmountStaysInItsColumn() throws {
+        let image = Phase2TestImages.makeImage(width: 400, height: 300) { pixels in
+            for y in [40, 105] {
+                for x in [20, 160, 280] {
+                    Phase2TestImages.fillRect(
+                        &pixels, width: 400, x: x, y: y, rectWidth: 25, rectHeight: 6,
+                        color: Phase2TestImages.black)
+                }
+            }
+            Phase2TestImages.fillRect(
+                &pixels, width: 400, x: 280, y: 220, rectWidth: 25, rectHeight: 9,
+                color: Phase2TestImages.black)
+        }
+        let evidence = try #require(TablePixelEvidence.make(image))
+        let lines = [
+            phase3Line("A", x: 0.05, y: 40.0 / 300, width: 0.0625, height: 0.02),
+            phase3Line("B", x: 0.40, y: 40.0 / 300, width: 0.0625, height: 0.02),
+            phase3Line("C", x: 0.70, y: 40.0 / 300, width: 0.0625, height: 0.02),
+            phase3Line("Item", x: 0.05, y: 0.35, width: 0.0625, height: 0.02),
+            phase3Line("1", x: 0.40, y: 0.35, width: 0.0625, height: 0.02),
+            phase3Line("$12.00", x: 0.70, y: 0.35, width: 0.0625, height: 0.02),
+            phase3Line("$12.00", x: 0.70, y: 220.0 / 300, width: 0.0625, height: 0.03),
+        ]
+        let grid = try BorderlessGridInference.infer(lines: lines, evidence: evidence)
+        #expect(grid.usedPixelEvidence)
+        #expect(grid.rowCount == 3 && grid.columnCount == 3)
+        #expect(grid.rowPixelIntervals.last?.count == 1)
+        #expect(grid.rowEdges[3] - grid.rowEdges[2] > 1.75 * 0.02)
+        let table = BorderlessGridInference.structure(from: grid)
+        #expect(table.isValid)
+        #expect(table.cells.map(\.text) == ["A", "B", "C", "Item", "1", "$12.00", "", "", "$12.00"])
+        #expect(table.cells.allSatisfy { $0.colSpan == 1 && $0.rowSpan == 1 })
     }
 
     @Test func noPixelEvidenceNeverFabricatesSpans() throws {
@@ -549,6 +584,86 @@ struct Phase3SpanArbiterTests {
 }
 
 struct Phase3CandidateScorerTests {
+    @Test func pixelBackedCellCompletionWinsWithoutOverwritingOtherText() throws {
+        let image = Phase2TestImages.foregroundBlocksImage()
+        let evidence = try #require(TablePixelEvidence.make(image))
+        var allLines: [TableStructureLine] = []
+        for row in 0..<4 {
+            for column in 0..<4 {
+                let x = Double(30 + column * 85) / 400.0
+                let y = Double(25 + row * 62) / 300.0
+                allLines.append(phase3Line("r\(row)c\(column)", x: x, y: y, width: 0.035, height: 0.02))
+            }
+        }
+        let missing = 10
+        let lines = allLines.enumerated().filter { $0.offset != missing }.map(\.element)
+        let preflight = TablePreflight.evaluate(evidence: evidence, lines: lines)
+        #expect(preflight.decision == .borderlessLikely)
+        #expect(preflight.candidateOrder == [.macDocument, .borderlessFallback])
+        let grid = try BorderlessGridInference.infer(
+            lines: lines, evidence: evidence, lineEvidence: preflight.lineEvidence
+        )
+        let borderless = BorderlessGridInference.structure(from: grid)
+        try #require(borderless.cells.count == 16)
+        #expect(borderless.cells[missing].text.isEmpty)
+        let context = TableScoringContext(
+            evidence: evidence, lines: lines, preflight: preflight, inferredGrid: grid
+        )
+        let noInk = phase3Line("r2c2", x: 0.55, y: 0.54, width: 0.02, height: 0.01)
+        #expect(borderless.cells[missing].rect.contains(noInk.rect))
+        #expect(!evidence.hasInk(inNormalizedRect: noInk.rect))
+        struct Variant {
+            let replacement: TableStructureLine
+            var conflict = false
+            var wins = false
+        }
+        let variants = [
+            Variant(replacement: allLines[missing], wins: true),
+            Variant(replacement: noInk),
+            Variant(
+                replacement: phase3Line("r2c2", x: 0.50, y: 149.0 / 300, width: 0.035, height: 0.02, confidence: 40)),
+            Variant(replacement: allLines[missing], conflict: true),
+        ]
+        for variant in variants {
+            let cells = borderless.cells.enumerated().map { index, cell in
+                let original = allLines[index]
+                let line =
+                    index == missing
+                    ? variant.replacement
+                    : (variant.conflict && index == 0
+                        ? TableStructureLine(text: "other", rect: original.rect, confidence: 90)
+                        : original)
+                return DocumentTableCellSnapshot(
+                    row: cell.row, column: cell.column, rect: cell.rect,
+                    lines: [line], transcript: line.text
+                )
+            }
+            let document = try #require(
+                DocumentTableStructureBuilder.build(
+                    snapshot: DocumentTableSnapshot(rowCount: 4, columnCount: 4, cells: cells),
+                    geometry: nil, evidence: evidence, lines: lines
+                )
+            ).structure
+            #expect(
+                TableCandidateScorer.score(document, context: context).components["textFit"]
+                    == TableCandidateScorer.score(borderless, context: context).components["textFit"])
+            let result = TableCandidateScorer.select(
+                from: [TableCandidate(structure: document), TableCandidate(structure: borderless)],
+                context: context
+            )
+            let chosen = try #require(result.chosen?.structure)
+            #expect(chosen == (variant.wins ? document : borderless))
+            #expect(chosen.engine == (variant.wins ? .macDocument : .borderlessFallback))
+            var texts = [
+                "r0c0", "r0c1", "r0c2", "r0c3", "r1c0", "r1c1", "r1c2", "r1c3",
+                "r2c0", "r2c1", "r2c2", "r2c3", "r3c0", "r3c1", "r3c2", "r3c3",
+            ]
+            if !variant.wins { texts[missing] = "" }
+            #expect(chosen.cells.map(\.text) == texts)
+            #expect(chosen.isValid)
+        }
+    }
+
     @Test func tieBreakIsDeterministicAndInvalidCandidatesFallBack() {
         let candidateA = TableCandidate(
             structure: phase3Structure(engine: TableStructureEngineDescriptor(id: "a", displayName: "A"))
@@ -632,6 +747,61 @@ struct Phase3CandidateScorerTests {
 }
 
 struct Phase3DocumentDirectSpanTests {
+    @Test(arguments: [false, true], [false, true])
+    func splitDocumentTextSurvivesCropSuccessOrFailure(cropSucceeds: Bool, includesCrossingLine: Bool) async throws {
+        let image = Phase2TestImages.makeImage(width: 400, height: 300) { pixels in
+            for y in [50, 200] {
+                for x in [70, 290] {
+                    Phase2TestImages.fillRect(
+                        &pixels, width: 400, x: x, y: y, rectWidth: 30, rectHeight: 8,
+                        color: Phase2TestImages.black)
+                }
+            }
+        }
+        let evidence = try #require(TablePixelEvidence.make(image))
+        let left = phase3Line("A", x: 0.175, y: 0.17, width: 0.075, height: 0.02, confidence: 95)
+        let right = phase3Line("B", x: 0.725, y: 0.17, width: 0.075, height: 0.02, confidence: 88)
+        let crossing = phase3Line("keep together", x: 0.40, y: 0.22, width: 0.20, height: 0.02, confidence: 95)
+        let sourceLines = includesCrossingLine ? [right, crossing, left] : [right, left]
+        let base = snapshotCell(row: 0, column: 0, colSpan: 2)
+        let snapshot = DocumentTableSnapshot(
+            rowCount: 2, columnCount: 2,
+            cells: [
+                DocumentTableCellSnapshot(
+                    row: 0, column: 0, colSpan: 2, rect: base.rect, lines: sourceLines, transcript: ""
+                ),
+                snapshotCell(row: 1, column: 0, text: "C"),
+                snapshotCell(row: 1, column: 1, text: "D"),
+            ],
+            tableRect: CGRect(x: 0, y: 0, width: 1, height: 1)
+        )
+        let lines = [
+            left, right,
+            phase3Line("C", x: 0.175, y: 0.67, width: 0.075, height: 0.02),
+            phase3Line("D", x: 0.725, y: 0.67, width: 0.075, height: 0.02),
+        ]
+        let direct = try #require(
+            DocumentTableStructureBuilder.build(
+                snapshot: snapshot, geometry: nil, preserveLineBreaks: true,
+                evidence: evidence, lines: lines
+            )
+        ).structure
+        let recognizer = Phase3CountingRecognizer(
+            lines: [phase3Line("B", x: 0.2, y: 0.2, width: 0.15)],
+            failure: cropSucceeds ? nil : TableStructureEngineError.noTableFound
+        )
+        let result = try await TableCellTextRefiner.refine(
+            structure: direct, image: image, options: TableRecognitionOptions(), recognizer: recognizer
+        )
+        #expect(result.isValid)
+        let anchorText = includesCrossingLine ? "A\nkeep together" : "A"
+        #expect(result.cells.map(\.text) == [anchorText, "B", "C", "D"])
+        #expect(result.cells.map(\.confidence) == [95, 88, 80, 80])
+        #expect(result.cells[0].lines == (includesCrossingLine ? [left, crossing] : [left]))
+        #expect(result.cells[1].lines == [right])
+        #expect(recognizer.callCount == 0)
+    }
+
     private func snapshotCell(
         row: Int,
         column: Int,

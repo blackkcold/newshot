@@ -834,7 +834,9 @@ enum BorderlessGridInference {
             let rowHeight = rowEdges[row + 1] - rowEdges[row]
             let ratio = rowHeight / medianLineHeight
             let intervals = rowPixelIntervals[row]
-            if ratio > 1.75, !intervals.isEmpty, intervals.count < columnCount {
+            if ratio > 1.75, let first = intervals.first, intervals.count < columnCount,
+                first.lowerBound < columnEdges[1], first.upperBound > columnEdges[0]
+            {
                 if intervals.count == 1 {
                     spans.append(
                         TableSpanRect(
