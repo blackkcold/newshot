@@ -66,16 +66,18 @@ enum DocumentTableStructureBuilder {
         snapshot: DocumentTableSnapshot,
         geometry: RuledGridGeometry?,
         engine: TableStructureEngineDescriptor = .macDocument,
-        preserveLineBreaks: Bool = false
+        preserveLineBreaks: Bool = false,
+        evidence: TablePixelEvidence? = nil,
+        lines: [TableStructureLine] = []
     ) -> DocumentTableBuildResult? {
         if let geometry {
             return reconcile(
                 snapshot: snapshot, geometry: geometry, engine: engine,
-                preserveLineBreaks: preserveLineBreaks)
+                preserveLineBreaks: preserveLineBreaks, evidence: evidence)
         }
         return direct(
             snapshot: snapshot, engine: engine,
-            preserveLineBreaks: preserveLineBreaks)
+            preserveLineBreaks: preserveLineBreaks, evidence: evidence, lines: lines)
     }
 
     // MARK: - Ruled-grid reconciliation
@@ -84,7 +86,8 @@ enum DocumentTableStructureBuilder {
         snapshot: DocumentTableSnapshot,
         geometry: RuledGridGeometry,
         engine: TableStructureEngineDescriptor,
-        preserveLineBreaks: Bool = false
+        preserveLineBreaks: Bool = false,
+        evidence: TablePixelEvidence? = nil
     ) -> DocumentTableBuildResult? {
         guard snapshot.rowCount == geometry.rowCount,
             snapshot.columnCount == geometry.columnCount
@@ -180,6 +183,20 @@ enum DocumentTableStructureBuilder {
         )
         structure.headerRowIndex = TableStructureHeuristics.inferHeaderRowIndex(in: structure)
         guard structure.isValid else { return nil }
+        let rects = tableCells.map {
+            TableSpanRect(
+                row: $0.row, column: $0.column,
+                rowSpan: $0.rowSpan, colSpan: $0.colSpan
+            )
+        }
+        guard
+            TableSpanArbiter.validateSemantics(
+                rowCount: geometry.rowCount,
+                columnCount: geometry.columnCount,
+                rects: rects
+            ).isValid
+        else { return nil }
+        _ = evidence
         return DocumentTableBuildResult(structure: structure, isComplete: isComplete)
     }
 
@@ -188,7 +205,9 @@ enum DocumentTableStructureBuilder {
     private static func direct(
         snapshot: DocumentTableSnapshot,
         engine: TableStructureEngineDescriptor,
-        preserveLineBreaks: Bool = false
+        preserveLineBreaks: Bool = false,
+        evidence: TablePixelEvidence? = nil,
+        lines: [TableStructureLine] = []
     ) -> DocumentTableBuildResult? {
         guard snapshot.rowCount > 0, snapshot.columnCount > 0 else { return nil }
         var occupied = Set<Int>()
@@ -208,46 +227,141 @@ enum DocumentTableStructureBuilder {
         guard occupied.count == snapshot.rowCount * snapshot.columnCount else { return nil }
 
         let tableRect = normalizedTableRect(snapshot.tableRect)
-        var tableCells: [TableStructureCell] = []
-        for cell in snapshot.cells {
-            let lines = snapshotLines(cell).sorted { left, right in
-                if abs(left.rect.minY - right.rect.minY) > 0.004 {
-                    return left.rect.minY < right.rect.minY
-                }
-                return left.rect.minX < right.rect.minX
-            }
-            let text =
-                lines.isEmpty
-                ? cell.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-                : TableCellTextAssembler.assemble(
-                    lines, preserveLineBreaks: preserveLineBreaks)
-            let rect = usableRect(cell.rect, cell: cell, snapshot: snapshot, tableRect: tableRect)
-            let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Direct document snapshots have no pixel-ink evidence, so an empty
-            // result must remain unread/low-confidence rather than "explicitly empty".
-            let explicitEmpty = false
-            let confidence: Int
-            if trimmedText.isEmpty {
-                confidence = 0
-            } else if lines.isEmpty {
-                confidence = 80
-            } else {
-                let total = lines.reduce(0) { $0 + $1.confidence }
-                confidence = Int((Double(total) / Double(lines.count)).rounded())
-            }
-            tableCells.append(
-                TableStructureCell(
-                    row: cell.row,
-                    column: cell.column,
-                    rowSpan: cell.rowSpan,
-                    colSpan: cell.colSpan,
-                    rect: rect,
-                    text: text,
-                    lines: lines,
-                    confidence: confidence,
-                    isExplicitlyEmpty: explicitEmpty
-                )
+        let snapshotRects = snapshot.cells.map {
+            TableSpanRect(
+                row: $0.row, column: $0.column,
+                rowSpan: $0.rowSpan, colSpan: $0.colSpan
             )
+        }
+        let inferenceLines =
+            lines.isEmpty ? snapshot.cells.flatMap(snapshotLines) : lines
+        let inferredGrid: BorderlessGridInferenceResult? = evidence.flatMap { evidence in
+            try? BorderlessGridInference.infer(
+                lines: inferenceLines,
+                evidence: evidence,
+                preserveLineBreaks: preserveLineBreaks
+            )
+        }
+        let decision = TableSpanArbiter.resolveDocumentSpans(
+            rowCount: snapshot.rowCount,
+            columnCount: snapshot.columnCount,
+            snapshotRects: snapshotRects,
+            evidence: evidence,
+            inferredGrid: inferredGrid
+        )
+        guard decision.semanticValidation.isValid else { return nil }
+        var snapshotByRect: [TableSpanRect: DocumentTableCellSnapshot] = [:]
+        for (index, cell) in snapshot.cells.enumerated() {
+            snapshotByRect[snapshotRects[index]] = cell
+        }
+        var snapshotByAnchor: [Int: (rect: TableSpanRect, cell: DocumentTableCellSnapshot)] = [:]
+        for (index, cell) in snapshot.cells.enumerated() {
+            let anchor = cell.row * snapshot.columnCount + cell.column
+            snapshotByAnchor[anchor] = (snapshotRects[index], cell)
+        }
+        var tableCells: [TableStructureCell] = []
+        tableCells.reserveCapacity(decision.resolutions.count)
+        for resolution in decision.resolutions {
+            let rect = resolution.rect
+            if let exact = snapshotByRect[rect] {
+                let lines = snapshotLines(exact).sorted { left, right in
+                    if abs(left.rect.minY - right.rect.minY) > 0.004 {
+                        return left.rect.minY < right.rect.minY
+                    }
+                    return left.rect.minX < right.rect.minX
+                }
+                let text =
+                    lines.isEmpty
+                    ? exact.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                    : TableCellTextAssembler.assemble(
+                        lines, preserveLineBreaks: preserveLineBreaks)
+                let cellRect = usableRect(
+                    exact.rect, cell: exact, snapshot: snapshot, tableRect: tableRect
+                )
+                let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let confidence: Int
+                if trimmedText.isEmpty {
+                    confidence = 0
+                } else if lines.isEmpty {
+                    confidence = 80
+                } else {
+                    let total = lines.reduce(0) { $0 + $1.confidence }
+                    confidence = Int((Double(total) / Double(lines.count)).rounded())
+                }
+                tableCells.append(
+                    TableStructureCell(
+                        row: rect.row,
+                        column: rect.column,
+                        rowSpan: rect.rowSpan,
+                        colSpan: rect.colSpan,
+                        rect: cellRect,
+                        text: text,
+                        lines: lines,
+                        confidence: confidence,
+                        isExplicitlyEmpty: false
+                    )
+                )
+                continue
+            }
+            let anchor = rect.row * snapshot.columnCount + rect.column
+            if rect.isSingle, let origin = snapshotByAnchor[anchor] {
+                // Split part of an Apple span: the anchor keeps the text, the
+                // covered slots become conservative low-confidence empty cells.
+                let lines = snapshotLines(origin.cell).sorted { left, right in
+                    if abs(left.rect.minY - right.rect.minY) > 0.004 {
+                        return left.rect.minY < right.rect.minY
+                    }
+                    return left.rect.minX < right.rect.minX
+                }
+                let text =
+                    lines.isEmpty
+                    ? origin.cell.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                    : TableCellTextAssembler.assemble(
+                        lines, preserveLineBreaks: preserveLineBreaks)
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let confidence: Int
+                if trimmed.isEmpty {
+                    confidence = 0
+                } else if lines.isEmpty {
+                    confidence = 80
+                } else {
+                    let total = lines.reduce(0) { $0 + $1.confidence }
+                    confidence = Int((Double(total) / Double(lines.count)).rounded())
+                }
+                let cellRect = slotRect(
+                    row: rect.row, column: rect.column,
+                    snapshot: snapshot, tableRect: tableRect
+                )
+                tableCells.append(
+                    TableStructureCell(
+                        row: rect.row,
+                        column: rect.column,
+                        rect: cellRect,
+                        text: text,
+                        lines: lines,
+                        confidence: confidence,
+                        isExplicitlyEmpty: false
+                    )
+                )
+            } else {
+                let cellRect = slotRect(
+                    row: rect.row, column: rect.column,
+                    snapshot: snapshot, tableRect: tableRect
+                )
+                tableCells.append(
+                    TableStructureCell(
+                        row: rect.row,
+                        column: rect.column,
+                        rowSpan: rect.rowSpan,
+                        colSpan: rect.colSpan,
+                        rect: cellRect,
+                        text: "",
+                        lines: [],
+                        confidence: 0,
+                        isExplicitlyEmpty: false
+                    )
+                )
+            }
         }
 
         var structure = TableStructure(
@@ -260,7 +374,30 @@ enum DocumentTableStructureBuilder {
         )
         structure.headerRowIndex = TableStructureHeuristics.inferHeaderRowIndex(in: structure)
         guard structure.isValid else { return nil }
+        let resolvedRects = decision.resolutions.map(\.rect)
+        guard
+            TableSpanArbiter.validateSemantics(
+                rowCount: snapshot.rowCount,
+                columnCount: snapshot.columnCount,
+                rects: resolvedRects
+            ).isValid
+        else { return nil }
         return DocumentTableBuildResult(structure: structure, isComplete: true)
+    }
+
+    private static func slotRect(
+        row: Int,
+        column: Int,
+        snapshot: DocumentTableSnapshot,
+        tableRect: CGRect?
+    ) -> CGRect {
+        let base = tableRect ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        return CGRect(
+            x: base.minX + CGFloat(column) / CGFloat(snapshot.columnCount) * base.width,
+            y: base.minY + CGFloat(row) / CGFloat(snapshot.rowCount) * base.height,
+            width: base.width / CGFloat(snapshot.columnCount),
+            height: base.height / CGFloat(snapshot.rowCount)
+        )
     }
 
     private static func snapshotLines(_ cell: DocumentTableCellSnapshot) -> [TableStructureLine] {
