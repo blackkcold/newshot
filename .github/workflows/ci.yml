@@ -7,8 +7,12 @@ name: CI
 # 只占用一轮调度；library-cli 合进 build，不再为它重复 checkout + xcodegen；
 # 没有任何 job 消费的 SnapGlass-app 构建产物不再上传。
 #
-# 只改 Docs/、*.md、site/ 的 PR 不跑 macOS：changes 输出 code=false，四个必需
-# 检查各自在 runner 启动后立即成功退出。必需检查的名字不变，分支保护无需调整。
+# 四个已知静态文档入口的安全变更用 Linux 实际校验；其他 PR 与 main push 仍走
+# 原 macOS 路径。未知、重命名、模式变化、HTML 可执行面变化一律走完整路径。
+# 必需检查名称与分支保护规则不变。
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -33,51 +37,95 @@ jobs:
         with:
           # 需要 merge-base 才能算三点 diff；仓库只有几十 MB，ubuntu 上全量克隆很便宜。
           fetch-depth: 0
-      - name: 判断改动是否涉及代码
+          persist-credentials: false
+      - name: Classify exact merge (unknown means full CI)
         id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
         run: |
-          set -uo pipefail
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
+          set -euo pipefail
+          code=true
+          # Fixed pre-classifier guard: no candidate script/test is invoked
+          # before the output route is decided. Missing base checker => full.
+          if [ "$EVENT" = "pull_request" ]; then
+            guard="$(python3 -I - "$BASE" "$PR_HEAD" "$MERGE" <<'PY_GUARD'
+          import re, subprocess, sys
+          allowed = {b"README.md", b"README.en.md", b"site/index.html", b"site/en/index.html"}
+          def git(*args):
+              return subprocess.check_output(["git", *args], stderr=subprocess.PIPE)
+          def eligible_diff(base, tip):
+              fields = git("diff", "--raw", "-z", "--no-renames", base, tip, "--").split(b"\0")
+              if fields[-1] or len(fields) < 3 or (len(fields) - 1) % 2:
+                  return False
+              for i in range(0, len(fields) - 1, 2):
+                  info = fields[i].split()
+                  if len(info) != 5 or info[:2] != [b":100644", b"100644"] or info[-1] != b"M" or fields[i+1] not in allowed:
+                      return False
+              return True
+          try:
+              base, head, merge = sys.argv[1:]
+              exact = all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head, merge))
+              exact = exact and git("rev-parse", "HEAD").decode().strip() == merge
+              exact = exact and git("show", "-s", "--format=%P", merge).decode().split() == [base, head]
+              common = git("merge-base", base, head).decode().strip() if exact else ""
+              allowed_change = exact and eligible_diff(base, merge) and eligible_diff(common, head)
+              print("eligible" if allowed_change else "full")
+          except (OSError, ValueError, subprocess.CalledProcessError, UnicodeError):
+              print("full")
+          PY_GUARD
+            )" || guard=full
+            if [ "$guard" = "eligible" ]; then
+              trusted="$(mktemp -d "$RUNNER_TEMP/newshot-docs-base.XXXXXX")"
+              mkdir -p "$trusted/scripts/tests" "$trusted/.github/workflows"
+              # Materialize exact base files, never the candidate classifier.
+              if git show "$BASE:scripts/check-docs-ci.py" > "$trusted/scripts/check-docs-ci.py" &&
+                 git show "$BASE:scripts/tests/test-docs-ci.py" > "$trusted/scripts/tests/test-docs-ci.py" &&
+                 git show "$BASE:.github/workflows/ci.yml" > "$trusted/.github/workflows/ci.yml" &&
+                 python3 -I "$trusted/scripts/tests/test-docs-ci.py" &&
+                 candidate="$(python3 -I "$trusted/scripts/check-docs-ci.py" classify --base "$BASE" --head "$PR_HEAD" --merge "$MERGE")" &&
+                 [ "$candidate" = "false" ]; then
+                code=false
+              fi
+            fi
           fi
-          base="${{ github.base_ref }}"
-          if ! git fetch --no-tags --quiet origin "+refs/heads/${base}:refs/remotes/origin/${base}"; then
-            echo "::warning::无法获取 ${base}，按代码改动处理"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # 任何非文档文件都算代码改动；diff 失败时按代码改动处理，宁可多跑。
-          code_files="$(git diff --name-only "origin/${base}...HEAD" -- . \
-            ':(exclude)Docs/**' ':(exclude)*.md' ':(exclude)site/**')" || code_files="__diff_failed__"
-          if [ -z "$code_files" ]; then
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "只有文档/站点改动，跳过 macOS 测试矩阵"
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "非文档改动："
-            printf '%s\n' "$code_files" | head -20 || true
-          fi
-          exit 0
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "CI code tier: $code"
+      - name: Test candidate classifier (full tier only)
+        if: steps.detect.outputs.code != 'false'
+        run: python3 -I scripts/tests/test-docs-ci.py
 
   lint:
     # PR-only; see the header comment.
     needs: changes
     if: github.event_name == 'pull_request'
-    runs-on: macos-latest
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: River boundary
         run: bash scripts/check-river-boundary.sh
-      - name: 仅文档改动，跳过
-        if: needs.changes.outputs.code != 'true'
-        run: echo "只有文档/站点改动，跳过 lint"
+      - name: Validate immutable documentation tier
+        if: needs.changes.outputs.code == 'false'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          trusted="$(mktemp -d "$RUNNER_TEMP/newshot-docs-check.XXXXXX")"
+          git show "$BASE:scripts/check-docs-ci.py" > "$trusted/check-docs-ci.py"
+          python3 -I "$trusted/check-docs-ci.py" lint --base "$BASE" --head "$PR_HEAD" --merge "$MERGE"
       # The pin lives in .swiftlint-version: SwiftLint changes rules between
       # minor releases, so `brew install swiftlint` would make this job depend
       # on whatever the runner image happens to resolve that day.
       - name: Install pinned SwiftLint
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: |
           VERSION="$(grep -vE '^[[:space:]]*(#|$)' .swiftlint-version | head -1)"
           curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
@@ -87,40 +135,51 @@ jobs:
           chmod +x "$RUNNER_TEMP/swiftlint/swiftlint"
           echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
       - name: Verify SwiftLint version
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: bash scripts/check-swiftlint-version.sh
       # swift-format ships inside Xcode. The wrapper verifies the toolchain pin
       # and enforces the ratcheting diagnostic budget; raw `lint` would always
       # exit 0 and could never be a gate.
       - name: swift-format gate
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: bash scripts/check-swift-format.sh
       - name: SwiftLint
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: swiftlint lint --strict --config .swiftlint.yml
       - name: Localization keys
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: bash scripts/check-localization.sh
 
   build:
     # 兼做三件事：Release 冒烟构建、library-cli 契约测试。合并成一个 job 是因为
     # 三者都要 checkout + xcodegen，分开跑等于把同一段准备重复三遍。
     needs: changes
-    runs-on: macos-latest
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: 仅文档改动，跳过
-        if: needs.changes.outputs.code != 'true'
-        run: echo "只有文档/站点改动，跳过构建"
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate immutable documentation tier
+        if: needs.changes.outputs.code == 'false'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          trusted="$(mktemp -d "$RUNNER_TEMP/newshot-docs-check.XXXXXX")"
+          git show "$BASE:scripts/check-docs-ci.py" > "$trusted/check-docs-ci.py"
+          python3 -I "$trusted/check-docs-ci.py" build --base "$BASE" --head "$PR_HEAD" --merge "$MERGE"
       - name: Install XcodeGen
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: brew install xcodegen
       - name: Generate project
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: xcodegen generate
       - name: Build Release
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: |
           xcodebuild \
             -project SnapGlass.xcodeproj \
@@ -131,7 +190,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO
       - name: Library CLI contract tests
-        if: needs.changes.outputs.code == 'true' && github.event_name == 'pull_request'
+        if: needs.changes.outputs.code != 'false' && github.event_name == 'pull_request'
         timeout-minutes: 8
         run: bash scripts/test-library-cli.sh
 
@@ -140,7 +199,7 @@ jobs:
   packages:
     name: packages (${{ matrix.shard.name }})
     needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code != 'false'
     runs-on: macos-latest
     timeout-minutes: 35
     strategy:
@@ -167,7 +226,8 @@ jobs:
               OCRCore)
                 # 跳过依赖真实 Vision OCR 的集成测试：无头 CI runner 上 Vision 首次初始化可能挂起。
                 # 本地仍完整运行这些测试（见 scripts/test.sh）。详见 Docs/CI.md。
-                swift test --package-path "Packages/$pkg" \
+                # 隔离并行顶层测试的调度争用；保留 scheduler 用例内部的并发和原超时断言。
+                swift test --package-path "Packages/$pkg" --no-parallel \
                   --skip VisionIntegrationTests \
                   --skip pipelineFallsBackToVisionWhenTesseractDataIsMissing
                 ;;
@@ -191,18 +251,29 @@ jobs:
     name: app-tests
     needs: changes
     if: github.event_name == 'pull_request'
-    runs-on: macos-latest
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: 仅文档改动，跳过
-        if: needs.changes.outputs.code != 'true'
-        run: echo "只有文档/站点改动，跳过 app 测试"
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate immutable documentation tier
+        if: needs.changes.outputs.code == 'false'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          trusted="$(mktemp -d "$RUNNER_TEMP/newshot-docs-check.XXXXXX")"
+          git show "$BASE:scripts/check-docs-ci.py" > "$trusted/check-docs-ci.py"
+          python3 -I "$trusted/check-docs-ci.py" app-tests --base "$BASE" --head "$PR_HEAD" --merge "$MERGE"
       - name: Install XcodeGen
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         run: brew install xcodegen && xcodegen generate
       - name: App scheme tests
-        if: needs.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code != 'false'
         timeout-minutes: 15
         run: |
           xcodebuild test -project SnapGlass.xcodeproj -scheme EditorInteractionTests \
